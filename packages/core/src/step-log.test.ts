@@ -1,0 +1,265 @@
+import { mkdir, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { ContextItem } from "@mane/shared";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { recoverInterruptedSteps } from "./recovery.js";
+import { SnapshotRepository } from "./snapshot-repo.js";
+import { StepLog, type NewStep, type StepResult } from "./step-log.js";
+import { makeTempDir, removeDir, writeFiles } from "./test-helpers.js";
+
+let base: string;
+let file: string;
+let log: StepLog;
+let sessionId: string;
+
+beforeEach(async () => {
+  base = await makeTempDir();
+  file = join(base, "steps.db");
+  log = StepLog.open(file);
+  sessionId = log.createSession({
+    folder: base,
+    model: "model",
+    params: { max_tokens: 10 },
+  }).id;
+});
+
+afterEach(async () => {
+  log.close();
+  await removeDir(base);
+});
+
+const item: ContextItem = {
+  id: "item-1",
+  kind: "user",
+  source: "message",
+  enteredAtStep: null,
+  content: "Fix the bug",
+  state: "on",
+};
+
+const request = {
+  model: "model",
+  messages: [{ role: "user", content: "è\r\n\u2028 😀" }],
+};
+
+const newStep = (overrides: Partial<NewStep> = {}): NewStep => ({
+  sessionId,
+  parentId: null,
+  items: [item],
+  request,
+  filesBefore: "a".repeat(40),
+  ...overrides,
+});
+
+const done: StepResult = {
+  status: "done",
+  response: { stop_reason: "end_turn" },
+  usage: { inputTokens: 10, outputTokens: 2, costUsd: 0.001 },
+  filesAfter: "b".repeat(40),
+  edits: [
+    { path: "new.ts", before: null, after: "new" },
+    { path: "a.ts", before: "old", after: "changed" },
+  ],
+};
+
+/** Runs SQL on the database from outside, as buggy code would. */
+function sql(statement: string): void {
+  const db = new DatabaseSync(file);
+  try {
+    db.exec("PRAGMA recursive_triggers = ON");
+    db.exec(statement);
+  } finally {
+    db.close();
+  }
+}
+
+describe("StepLog", () => {
+  it("saves a pending step and closes it with its edits", () => {
+    const pending = log.createStep(newStep());
+
+    expect(pending).toMatchObject({
+      ...newStep(),
+      status: "pending",
+      response: null,
+    });
+
+    const closed = log.completeStep(pending.id, done);
+
+    const { edits, ...result } = done;
+    expect(closed).toEqual({ ...pending, ...result });
+    expect(log.listEdits(pending.id)).toMatchObject(edits);
+  });
+
+  // Invariant 1: the saved request is identical to the one sent.
+  it("gives back the request with exactly the saved text", () => {
+    const step = log.createStep(newStep());
+
+    const db = new DatabaseSync(file);
+    const saved = db.prepare("SELECT request FROM steps").get()?.request;
+    db.close();
+
+    expect(saved).toBe(JSON.stringify(request));
+    expect(JSON.stringify(step.request)).toBe(saved);
+  });
+
+  it("keeps everything after closing and reopening", () => {
+    const step = log.createStep(newStep());
+    log.completeStep(step.id, done);
+    log.close();
+    log = StepLog.open(file);
+
+    expect(log.listSteps(sessionId)).toHaveLength(1);
+    expect(log.listEdits(step.id)).toHaveLength(2);
+  });
+
+  // Invariant 2: saved steps are never changed or deleted.
+  describe("saved steps", () => {
+    it.each(["done", "failed", "cancelled"] as const)(
+      "cannot close a %s step again",
+      (status) => {
+        const step = log.createStep(newStep());
+        const closed = log.completeStep(step.id, {
+          ...done,
+          status,
+          edits: [],
+        });
+
+        expect(() => log.completeStep(step.id, done)).toThrow("closed step");
+        expect(log.getStep(step.id)).toEqual(closed);
+        expect(log.listEdits(step.id)).toEqual([]);
+      },
+    );
+
+    it.each([
+      "UPDATE steps SET status = 'pending'",
+      "UPDATE steps SET response = '{}'",
+      "DELETE FROM steps",
+      "INSERT OR REPLACE INTO steps SELECT * FROM steps",
+      "UPDATE edits SET after = 'x'",
+      "DELETE FROM edits",
+      "INSERT INTO edits SELECT 'x', step_id, path, before, after FROM edits LIMIT 1",
+      "DELETE FROM sessions",
+    ])("are protected by the database: %s", (statement) => {
+      log.completeStep(log.createStep(newStep()).id, done);
+
+      expect(() => {
+        sql(statement);
+      }).toThrow();
+      expect(log.listSteps(sessionId)).toMatchObject([{ status: "done" }]);
+      expect(log.listEdits(log.listSteps(sessionId)[0]?.id ?? "")).toHaveLength(
+        2,
+      );
+    });
+
+    it.each([
+      "request = '{}'",
+      "items = '[]'",
+      "files_before = 'x'",
+      "parent_id = id",
+    ])("cannot change what was sent, even while pending: %s", (assignment) => {
+      const step = log.createStep(newStep());
+
+      expect(() => {
+        sql(`UPDATE steps SET ${assignment}`);
+      }).toThrow("What was sent");
+      expect(log.getStep(step.id)).toEqual(step);
+    });
+  });
+
+  it("saves nothing if closing fails half way", () => {
+    const step = log.createStep(newStep());
+    const invalid = {
+      ...done,
+      edits: [...done.edits, { path: "x", before: null, after: null }],
+    };
+
+    expect(() =>
+      log.completeStep(step.id, invalid as unknown as StepResult),
+    ).toThrow();
+    expect(log.getStep(step.id)).toEqual(step);
+    expect(log.listEdits(step.id)).toEqual([]);
+  });
+
+  it("allows one pending step per session", () => {
+    log.createStep(newStep());
+    const other = log.createSession({
+      folder: base,
+      model: "model",
+      params: {},
+    });
+
+    expect(() => log.createStep(newStep())).toThrow("UNIQUE");
+    expect(log.createStep(newStep({ sessionId: other.id })).status).toBe(
+      "pending",
+    );
+  });
+
+  it("accepts as parent only a step of the same session", () => {
+    const parent = log.completeStep(log.createStep(newStep()).id, done);
+    const other = log.createSession({
+      folder: base,
+      model: "model",
+      params: {},
+    });
+
+    expect(() => log.createStep(newStep({ parentId: "missing" }))).toThrow(
+      "FOREIGN KEY",
+    );
+    expect(() =>
+      log.createStep(newStep({ sessionId: other.id, parentId: parent.id })),
+    ).toThrow("FOREIGN KEY");
+    expect(log.createStep(newStep({ parentId: parent.id })).parentId).toBe(
+      parent.id,
+    );
+  });
+
+  it("rejects an unknown step or database version", () => {
+    expect(() => log.completeStep("missing", { ...done, edits: [] })).toThrow(
+      "Unknown step",
+    );
+    expect(log.getStep("missing")).toBeNull();
+
+    sql("PRAGMA user_version = 99");
+    expect(() => StepLog.open(file)).toThrow("version");
+  });
+});
+
+describe("recoverInterruptedSteps", { timeout: 30_000 }, () => {
+  it("restores the files and fails the pending step after a restart", async () => {
+    const workTree = join(base, "copy");
+    await mkdir(workTree);
+    await writeFiles(workTree, { "a.ts": "before\r\n" });
+    const options = { dataDir: join(base, "data"), workTree };
+    const filesBefore = await (await SnapshotRepository.open(options)).save();
+    const step = log.createStep(newStep({ filesBefore }));
+
+    // The app stops while the tools are changing files.
+    await writeFiles(workTree, { "a.ts": "half done", "new.ts": "new" });
+    log.close();
+    log = StepLog.open(file);
+    const snapshots = await SnapshotRepository.open(options);
+    const recovered = await recoverInterruptedSteps(log, sessionId, snapshots);
+
+    expect(recovered).toMatchObject([
+      { id: step.id, status: "failed", request },
+    ]);
+    expect(await readFile(join(workTree, "a.ts"), "utf8")).toBe("before\r\n");
+    await expect(rm(join(workTree, "new.ts"))).rejects.toThrow("ENOENT");
+    await expect(
+      recoverInterruptedSteps(log, sessionId, snapshots),
+    ).resolves.toEqual([]);
+  });
+
+  it("leaves the step pending if the files cannot be restored", async () => {
+    log.createStep(newStep());
+    const snapshots = {
+      restore: () => Promise.reject(new Error("disk error")),
+    };
+
+    await expect(
+      recoverInterruptedSteps(log, sessionId, snapshots),
+    ).rejects.toThrow("disk error");
+    expect(log.listSteps(sessionId)).toMatchObject([{ status: "pending" }]);
+  });
+});

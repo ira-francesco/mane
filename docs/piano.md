@@ -25,7 +25,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: dopo il ripristino i file sono identici byte per byte, anche con CRLF, `.gitattributes`, file nuovi e file cancellati. Il `.git` dell'utente non cambia.
 - [x] **1.4 Strumenti:** `read_file`, `search`, `edit_file`.
   Verifica: test su testo assente, testo ripetuto, file nuovo, file binario.
-- [ ] **1.5 Registro dei passi** in SQLite.
+- [x] **1.5 Registro dei passi** in SQLite.
   Verifica: un passo chiuso non si può modificare; i passi `pending` si recuperano al riavvio.
 - [ ] **1.6 `buildRequest` e `FakeModelClient`.**
   Verifica: la richiesta ricostruita dagli elementi salvati è uguale a quella inviata.

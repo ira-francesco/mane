@@ -29,3 +29,6 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Fine riga in `edit_file`.** Il modello scrive `\n` anche per file CRLF: se il file usa solo CRLF, si convertono il testo cercato e quello nuovo. Scartato il confronto esatto, che su Windows farebbe fallire molte modifiche. I file con fine riga misti non si convertono.
 - **`read_file` senza numeri di riga.** Il modello può copiare il testo così com'è in `old_text`. Scartata la numerazione: finirebbe nei testi da sostituire.
 - **Un solo schema `zod` per strumento:** controlla l'input e genera la descrizione inviata al modello. Scartato lo schema JSON scritto a mano, che col tempo diverge dal controllo.
+- **L'immutabilità dei passi la impongono dei trigger di SQLite.** Scartato il controllo solo nel codice: un errore potrebbe riscrivere la cronologia. Serve `recursive_triggers`, altrimenti `INSERT OR REPLACE` cancella righe senza attivarli.
+- **Un solo passo `pending` per sessione,** con un indice unico. L'agente lavora in sequenza: due passi aperti sono un errore.
+- **Recupero: prima i file, poi lo stato del passo.** Al contrario, un arresto a metà lascerebbe un passo chiuso con i file non ripristinati.

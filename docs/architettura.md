@@ -104,7 +104,7 @@ type HunkDecision = { editPath: string; hunkId: string; decision: 'accepted' | '
 type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per riga del file
 ```
 
-`Step` in SQLite: `items`, `request` e `response` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più.
+`Step` in SQLite: `items`, `request` e `response` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri. Schemi e tipi sono in `packages/shared`.
 
 ## Ciclo dell'agente
 

@@ -1,0 +1,78 @@
+// Shapes of the step log, shared by the agent and the window.
+// See docs/architettura.md; ContextItem is refined in task 2.1.
+import * as z from "zod";
+
+export const contextItemSchema = z.strictObject({
+  /** Stable across steps: the same file read stays the same item. */
+  id: z.string().min(1),
+  kind: z.enum([
+    "instruction",
+    "user",
+    "assistant",
+    "file",
+    "search",
+    "tool-error",
+  ]),
+  /** Path, query or name of the instruction. */
+  source: z.string(),
+  enteredAtStep: z.string().nullable(),
+  /** Text, or the original blocks for assistant messages. */
+  content: z.unknown(),
+  /** Links a tool result to its call. */
+  toolUseId: z.string().optional(),
+  state: z.enum(["on", "off", "edited"]),
+  editedText: z.string().optional(),
+});
+
+export const stepStatusSchema = z.enum([
+  "pending",
+  "done",
+  "failed",
+  "cancelled",
+]);
+
+export const usageSchema = z.strictObject({
+  inputTokens: z.int().nonnegative(),
+  outputTokens: z.int().nonnegative(),
+  costUsd: z.number().nonnegative(),
+});
+
+export const sessionSchema = z.strictObject({
+  id: z.string().min(1),
+  folder: z.string().min(1),
+  model: z.string().min(1),
+  params: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+});
+
+export const stepSchema = z.strictObject({
+  id: z.string().min(1),
+  sessionId: z.string().min(1),
+  parentId: z.string().nullable(),
+  createdAt: z.string(),
+  status: stepStatusSchema,
+  items: z.array(contextItemSchema),
+  /** Exact JSON body sent to the model, without headers. */
+  request: z.unknown(),
+  response: z.unknown(),
+  usage: usageSchema.nullable(),
+  /** Snapshot of the files before the step ran. */
+  filesBefore: z.string().min(1),
+  filesAfter: z.string().nullable(),
+});
+
+export const editSchema = z.strictObject({
+  id: z.string().min(1),
+  stepId: z.string().min(1),
+  path: z.string().min(1),
+  /** `null` for a new file. */
+  before: z.string().nullable(),
+  after: z.string(),
+});
+
+export type ContextItem = z.output<typeof contextItemSchema>;
+export type StepStatus = z.output<typeof stepStatusSchema>;
+export type Usage = z.output<typeof usageSchema>;
+export type Session = z.output<typeof sessionSchema>;
+export type Step = z.output<typeof stepSchema>;
+export type Edit = z.output<typeof editSchema>;

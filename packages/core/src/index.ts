@@ -19,3 +19,10 @@ export {
   type ToolDefinition,
   type ToolResult,
 } from "./tools/index.js";
+export { recoverInterruptedSteps } from "./recovery.js";
+export {
+  StepLog,
+  type NewSession,
+  type NewStep,
+  type StepResult,
+} from "./step-log.js";
