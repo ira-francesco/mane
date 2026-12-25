@@ -1,0 +1,251 @@
+# Architettura
+
+App desktop con Electron, divisa in tre processi. Il pezzo centrale è il **registro dei passi**: senza, non si può tornare indietro.
+
+```
+Finestra (Angular, isolata, senza accesso a Node)
+  passi e rami | editor Monaco | pannello contesto
+        |
+        |  AppBridge -> preload -> messaggi IPC
+        v
+Processo principale (Electron)
+  finestra, scelta della cartella, chiave API, controllo dei messaggi
+        |
+        |  utilityProcess, messaggi
+        v
+Processo agente (Node, usa packages/core)
+  ciclo dell'agente  -> API del modello
+  strumenti          -> copia di lavoro
+  registro dei passi -> SQLite + repository Git separato
+```
+
+L'agente ha un processo suo perché ricerche e database non blocchino la finestra, e perché un suo arresto non chiuda l'app.
+
+## Stack
+
+- Node 24 LTS (24.15 o successivo; Angular 22 lo richiede), npm workspaces
+- Electron 45, `electron-builder`, `@electron/fuses`
+- Angular 22, `monaco-editor`
+- `node:sqlite`, incluso in Node: nessun modulo nativo da ricompilare per Electron
+- `@anthropic-ai/sdk`, `diff`, `ignore`, `zod`
+- `vitest`, `eslint`, `prettier`; `@playwright/test` per la prova completa dentro Electron
+
+Git deve essere installato: si usa il comando `git`, senza librerie. L'app lo cerca all'avvio e, se manca, spiega come installarlo.
+
+## Cartelle
+
+```
+apps/desktop        Electron: processo principale, preload, processo agente
+apps/ui             interfaccia Angular
+packages/shared     tipi, schemi zod e interfaccia AppBridge
+packages/core       agente, strumenti, registro. Nessuna rete tranne ModelClient
+prova/              script di prova del contesto, indipendente dal resto
+docs/
+```
+
+## AppBridge
+
+L'interfaccia non sa di essere dentro Electron: usa un contratto con comandi (apri cartella, invia messaggio, annulla, accetta, rifiuta, riparti) e un flusso di eventi.
+
+- `ElectronBridge`: la versione vera, che passa dal preload.
+- `RecordedBridge`: riproduce una sessione salvata. Serve ai test dell'interfaccia e alla demo online, dove la stessa interfaccia gira in un sito statico.
+
+## Concetti
+
+- **Sessione:** una cartella aperta, con modello e parametri.
+- **Turno:** un messaggio dell'utente e tutti i passi fino alla risposta finale.
+- **Passo:** una richiesta al modello, la sua risposta e l'esecuzione degli strumenti chiesti.
+- **Elemento di contesto:** un pezzo della richiesta che si può mostrare e, se previsto, spegnere.
+- **Ramo:** un percorso nell'albero dei passi, dalla radice a una foglia.
+
+## Tipi principali
+
+Punto di partenza, da rifinire nel compito 2.1.
+
+```ts
+type ContextItem = {
+  id: string;             // stabile tra i passi: lo stesso file letto resta lo stesso elemento
+  kind: 'instruction' | 'user' | 'assistant' | 'file' | 'search' | 'tool-error';
+  source: string;         // percorso, query o nome dell'istruzione
+  enteredAtStep: string | null;
+  content: unknown;       // testo, oppure i blocchi originali per i messaggi dell'assistente
+  toolUseId?: string;     // collega il risultato alla chiamata
+  state: 'on' | 'off' | 'edited';
+  editedText?: string;
+};
+
+type Step = {
+  id: string;
+  sessionId: string;
+  parentId: string | null;
+  createdAt: string;
+  status: 'pending' | 'done' | 'failed' | 'cancelled';
+  items: ContextItem[];
+  request: unknown;       // corpo JSON esatto, senza header
+  response: unknown | null;
+  usage: { inputTokens: number; outputTokens: number; costUsd: number } | null;
+  filesBefore: string;    // hash del commit nel repository separato
+  filesAfter: string | null;
+};
+
+type Edit = {
+  id: string;
+  stepId: string;
+  path: string;
+  before: string | null;  // null = file nuovo
+  after: string;
+};
+
+type HunkDecision = { editPath: string; hunkId: string; decision: 'accepted' | 'rejected' };
+
+type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per riga del file
+```
+
+`Step` in SQLite: `items`, `request` e `response` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più.
+
+## Ciclo dell'agente
+
+```
+1. costruisci gli elementi di contesto
+2. request = buildRequest(items, params)       funzione pura
+3. salva lo stato dei file, poi il passo "pending" con la richiesta
+4. invia ESATTAMENTE la richiesta salvata
+5. esegui gli strumenti chiesti, nell'ordine
+6. salva risposta, costo e stato dei file; chiudi il passo
+7. se il modello ha chiesto strumenti, torna a 1; altrimenti fine del turno
+```
+
+- Limite di 20 passi per turno.
+- L'utente può annullare: il passo diventa `cancelled` e i file tornano a `filesBefore`.
+- All'avvio, i passi rimasti `pending` per un arresto improvviso diventano `failed`, con lo stesso ripristino.
+- Senza ragionamento il modello può saltare uno strumento o scriverlo come testo. In quel caso mostra la risposta com'è, senza interpretarla.
+- `stop_reason: 'max_tokens'` è un passo `failed`: non eseguire strumenti con input incompleto.
+- `ModelClient` è un'interfaccia con due versioni: Anthropic e `FakeModelClient`, che segue un copione.
+
+## Strumenti
+
+| Nome | Input | Note |
+| --- | --- | --- |
+| `read_file` | `path` | Massimo 200 KB. File binari rifiutati |
+| `search` | `query` | Testo semplice, massimo 50 risultati con percorso e riga |
+| `edit_file` | `path`, `old_text`, `new_text` | `old_text` deve comparire una sola volta. Vuoto = crea un file nuovo |
+
+Un errore dello strumento torna al modello come `tool_result` con `is_error: true`. Non interrompe il turno.
+
+## Copia di lavoro e file originali
+
+- All'apertura, i file si copiano nella cartella dati dell'app (`app.getPath('userData')`), **fuori** dal progetto dell'utente.
+- Si escludono: `.git`, `node_modules`, ciò che è in `.gitignore`, link simbolici, file oltre 1 MB, segreti (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`).
+- L'agente lavora solo sulla copia, quindi può proseguire prima che l'utente approvi.
+- Le decisioni si prendono a turno concluso. **Accetta** scrive il blocco nel file originale. **Rifiuta** lo toglie dalla copia e lo segnala all'agente nel messaggio successivo.
+- Prima di scrivere, confronta l'originale con la versione copiata all'inizio. Se è cambiato fuori dall'app, non sovrascrivere: mostra il conflitto.
+- La scrittura è atomica: file temporaneo nella stessa cartella, poi rinomina.
+
+## Repository separato
+
+- Sta nella cartella dati dell'app, con `GIT_DIR` e `GIT_WORK_TREE` espliciti. Il `.git` dell'utente non si tocca mai.
+- Va isolato dalla configurazione dell'utente: `GIT_CONFIG_GLOBAL` e `GIT_CONFIG_SYSTEM` su file vuoti, `core.hooksPath` su una cartella vuota, `core.autocrlf=false`.
+- In `info/attributes` metti `* -text -filter -ident`, altrimenti un `.gitattributes` del progetto può cambiare i fine riga e rompere il ripristino byte per byte.
+- Aggiungi i file con `git add -A -f`.
+- Passa gli argomenti come array a `execFile`, mai come stringa a una shell.
+
+## Dalla riga al passo
+
+Per ogni file si tiene un `LineOrigin` per riga. Dopo ogni modifica si confrontano le righe prima e dopo:
+
+- righe invariate: ereditano l'origine
+- righe aggiunte o cambiate dall'agente: prendono il passo corrente
+- righe cambiate dall'utente: tengono il passo, con `editedByUser: true`
+
+L'origine si calcola dagli stati salvati, quindi si può ricostruire.
+
+## Ripartire da un passo
+
+"Riparti da qui" sul passo N:
+
+1. ripristina i file a `filesBefore` di N
+2. copia gli elementi di N e applica gli interruttori
+3. crea un passo **fratello** di N, con lo stesso `parentId`
+4. prosegue il ciclo normale
+
+Regole per spegnere un elemento:
+
+| Tipo | Quando è spento |
+| --- | --- |
+| `instruction` | Si toglie dalla richiesta |
+| `file`, `search` | Il risultato resta, con testo `[content removed]`: la chiamata deve avere la sua risposta |
+| `user` | Non si spegne, si può modificare |
+| `assistant`, `tool-error` | Nella prima versione solo in lettura |
+
+**Esclusione nel ramo:** se un file è spento, `read_file` e `search` non devono restituirlo nei passi successivi di quel ramo. Altrimenti l'agente lo rilegge e la prova non vale più.
+
+**Tracce:** un messaggio dell'assistente scritto dopo la lettura può contenere ciò che è stato tolto. Se ce n'è uno tra l'elemento e il passo, mostra un avviso.
+
+**Decisioni già prese:** i file originali non tornano indietro da soli. Se un blocco era già stato accettato, avvisa e lascia scegliere all'utente.
+
+## Confronto (fase 4)
+
+- **Prova rapida:** ripete solo la richiesta del passo. **Prova completa:** riparte dal passo in cui l'elemento è entrato e lascia proseguire l'agente, ogni volta in una copia di lavoro propria.
+- Fino a 5 ripetizioni con l'elemento e 5 senza. Il gruppo di controllo si riusa: provare `m` elementi costa al massimo `5 + 5m` ripetizioni.
+- L'esito è una regola scelta dall'utente: il codice contiene, o non contiene, un testo.
+- Con uno scarto inferiore a 4 su 5 il risultato è "non conclusivo". Ci si ferma quando 4 non è più raggiungibile.
+- Mostra sempre i conteggi. Scrivi "causa probabile", mai "causa".
+- Prima di partire mostra il costo stimato e chiedi conferma.
+
+## Costi
+
+- Modello e prezzi stanno in un solo file di configurazione. Per Haiku 5.5 il prezzo aumenta oltre i 100.000 token di richiesta: controlla la [pagina dei prezzi](https://platform.claude.com/docs/en/about-claude/pricing).
+- Limiti predefiniti: 0,50 $ per sessione, 10 $ al mese. Al limite l'agente si ferma e lo dice.
+- Il conteggio usa i token restituiti dall'API, salvati a ogni passo.
+
+## Sicurezza
+
+Finestra ed Electron:
+
+- `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
+- Il preload espone poche funzioni con nome. Mai `ipcRenderer` intero.
+- Il processo principale controlla mittente e schema di ogni messaggio.
+- Le pagine si caricano da un protocollo proprio (`app://`), non da `file://`. In sviluppo è ammesso solo il server locale di Angular.
+- Content Security Policy restrittiva. Monaco usa worker e stili in linea: concedi solo quelli.
+- Navigazione e finestre nuove bloccate; i link esterni si aprono nel browser, solo se `https:`.
+- Nell'app distribuita disattiva i fuse `runAsNode`, `nodeOptions` e `nodeCliInspect`.
+
+Chiave API:
+
+- Si inserisce nell'app e si salva cifrata con `safeStorage`, usando le funzioni **asincrone**: quelle sincrone sono deprecate.
+- Su Linux, se `getSelectedStorageBackend()` restituisce `basic_text`, la cifratura non protegge: non salvarla e chiedila a ogni avvio.
+- Dopo l'inserimento non torna mai alla finestra: l'interfaccia sa solo se è presente. Il processo principale la passa all'agente.
+
+File e contenuti:
+
+- Percorsi: rifiuta quelli assoluti e con `..`, risolvi con `realpath` la cartella esistente più vicina e verifica che stia nella copia di lavoro.
+- La cartella da aprire arriva solo dalla finestra di sistema, mai come testo dall'interfaccia.
+- Il codice e le risposte del modello si mostrano come testo, mai come HTML.
+- I file del progetto sono contenuto non fidato: possono contenere istruzioni rivolte all'agente. Per questo non ha terminale né accesso alla rete.
+
+## Distribuzione
+
+- `electron-builder` crea i pacchetti; GitHub Actions li costruisce per Windows, macOS e Linux.
+- La prima versione **non è firmata**: Windows e macOS mostrano avvisi o bloccano l'avvio. Il README lo dice e spiega anche l'avvio dal codice sorgente.
+- Firma e aggiornamenti automatici sono rimandati.
+
+## Test
+
+- `core`: test unitari con `FakeModelClient` e cartelle temporanee vere.
+- Un test per ciascun invariante di `CLAUDE.md`.
+- `desktop`: messaggi con schema non valido o mittente sbagliato vengono rifiutati.
+- `ui`: componenti con `RecordedBridge`.
+- Playwright avvia l'app Electron ed esegue l'esempio guida di `docs/prodotto.md`, con il modello finto.
+
+## Decisioni e alternative scartate
+
+| Decisione | Alternativa | Perché |
+| --- | --- | --- |
+| App desktop con Electron | App web locale, estensione VS Code | Finestra e icona proprie, interfaccia libera; `AppBridge` lascia possibile la demo online |
+| Electron | Tauri | L'agente è in Node: con Tauri servirebbe comunque un processo Node a parte |
+| `node:sqlite` | `better-sqlite3` | Nessun modulo nativo da gestire nei pacchetti |
+| Ciclo dell'agente scritto da noi | SDK per agenti già pronti | Serve il controllo esatto di ogni richiesta |
+| Ragionamento spento | Modello che ragiona | La cronologia deve restare modificabile |
+| Git separato per i file | Copie complete a ogni passo | Meno spazio, ripristino già risolto |
+| SQLite | File JSON | L'albero dei passi si interroga meglio |
+| Copia di lavoro | Modifiche dirette ai file | L'agente prosegue senza toccare gli originali |

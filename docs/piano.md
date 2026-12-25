@@ -1,0 +1,95 @@
+# Piano di lavoro
+
+Un compito alla volta, in ordine. Spunta la casella solo dopo aver verificato il criterio scritto in **Verifica**.
+
+## Fase 0. Prova dell'idea
+
+Lo script esiste già: `prova/prova-contesto.ts`. Lo lancia Francesco, perché usa l'API a pagamento.
+
+- [ ] **0.1 Esegui lo script e leggi i risultati.**
+  Verifica: lo script finisce, `prova/risultati.md` esiste e la verifica della cronologia è riuscita.
+- [ ] **0.2 Decidi sulla fase 4** e annota la scelta in `docs/diario.md`.
+  Verifica: con almeno 4 casi su 5 la fase 4 resta nel piano. Un "errore non innescato" significa che va cambiato il caso, non l'idea.
+
+Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'approccio prima della fase 3. Le fasi 1 e 2 restano valide.
+
+## Fase 1. Nucleo e base
+
+### Nucleo, senza interfaccia
+
+- [ ] **1.1 Struttura del progetto:** workspaces, TypeScript, lint, test, `npm run check`.
+  Verifica: `npm run check` passa su un clone pulito.
+- [ ] **1.2 Copia di lavoro e percorsi sicuri.**
+  Verifica: test su `..`, percorsi assoluti, link simbolici e file segreti esclusi.
+- [ ] **1.3 Repository separato:** salva e ripristina lo stato dei file.
+  Verifica: dopo il ripristino i file sono identici byte per byte, anche con CRLF, `.gitattributes`, file nuovi e file cancellati. Il `.git` dell'utente non cambia.
+- [ ] **1.4 Strumenti:** `read_file`, `search`, `edit_file`.
+  Verifica: test su testo assente, testo ripetuto, file nuovo, file binario.
+- [ ] **1.5 Registro dei passi** in SQLite.
+  Verifica: un passo chiuso non si può modificare; i passi `pending` si recuperano al riavvio.
+- [ ] **1.6 `buildRequest` e `FakeModelClient`.**
+  Verifica: la richiesta ricostruita dagli elementi salvati è uguale a quella inviata.
+- [ ] **1.7 Ciclo dell'agente** con annullamento, limite di passi e limiti di spesa.
+  Verifica: con il modello finto, una richiesta legge due file e ne modifica due.
+- [ ] **1.8 Client Anthropic** e `npm run smoke`.
+  Verifica: Francesco lancia lo smoke test e vede una modifica vera e il suo costo.
+
+### Interfaccia
+
+- [ ] **1.9 App Electron:** finestra isolata, protocollo `app://`, processo agente, `AppBridge`.
+  Verifica: la finestra non ha accesso a Node; un messaggio non valido viene rifiutato; se l'agente si arresta, la finestra lo segnala e si può riavviare.
+- [ ] **1.10 Primo avvio:** chiave API cifrata, scelta della cartella, controllo di Git.
+  Verifica: la chiave non compare in database, log o messaggi verso la finestra.
+- [ ] **1.11 Interfaccia a tre pannelli** con file, editor Monaco e campo per il messaggio.
+  Verifica: si apre una cartella e si legge un file.
+- [ ] **1.12 Turno dal vivo:** passi e stato mentre l'agente lavora, con pulsante per annullare.
+  Verifica: i passi compaiono uno alla volta.
+- [ ] **1.13 Differenze da approvare**, blocco per blocco.
+  Verifica: accettare scrive sull'originale, rifiutare no; un file cambiato fuori dall'app genera un conflitto.
+- [ ] **1.14 Prova completa con Playwright dentro Electron.**
+  Verifica: una modifica su due file arriva dal prompt al disco.
+
+**Fermati qui.** Riassunto e prova a mano.
+
+## Fase 2. Cronologia
+
+- [ ] **2.1 Elementi di contesto** con tipo, origine, token e passo di ingresso. Rifinisci i tipi in `docs/architettura.md`.
+  Verifica: ogni parte della richiesta appartiene a un elemento.
+- [ ] **2.2 Origine delle righe.**
+  Verifica: test su righe inserite, cancellate, spostate da altre modifiche e corrette dall'utente.
+- [ ] **2.3 Clic sulla riga** che apre il passo.
+  Verifica: nell'esempio guida, la riga con `BehaviorSubject` porta al passo giusto.
+- [ ] **2.4 Pannello del contesto** in sola lettura, con vista della richiesta grezza.
+  Verifica: contenuto mostrato e richiesta salvata coincidono.
+
+**Fermati qui.**
+
+## Fase 3. Ritorno
+
+- [ ] **3.1 Interruttori e modifica del testo** per gli elementi che lo permettono.
+  Verifica: la richiesta risultante è valida per ogni tipo di elemento.
+- [ ] **3.2 "Riparti da qui"** con ramo nuovo.
+  Verifica: file identici a `filesBefore`, ramo originale invariato.
+- [ ] **3.3 Esclusione nel ramo e avviso sulle tracce.**
+  Verifica: un file spento non torna con `read_file` né con `search`.
+- [ ] **3.4 Vista dei rami** e confronto affiancato.
+  Verifica: si passa da un ramo all'altro e si vedono le differenze.
+- [ ] **3.5 Esempio guida completo con Playwright**, dalla riga al nuovo ramo.
+- [ ] **3.6 Pacchetti** per Windows, macOS e Linux con GitHub Actions.
+  Verifica: l'app installata su un computer pulito si apre e completa una modifica.
+- [ ] **3.7 Preparazione alla pubblicazione:** README in inglese con problema, video breve, installazione, avviso sull'app non firmata, avvio dal sorgente, limiti e ispirazioni; licenza; controllo che nella cronologia Git non ci siano segreti.
+  Verifica: una persona che non conosce il progetto riesce ad avviarlo seguendo solo il README.
+
+**Fermati qui.** Pubblicazione.
+
+## Dopo la pubblicazione
+
+Da dettagliare quando ci arriviamo.
+
+- [ ] **Fase 4. Confronto**, se la fase 0 è riuscita
+- [ ] **Demo online:** la stessa interfaccia con `RecordedBridge`, 2 o 3 sessioni registrate, codice inventato e nessuna chiamata al modello
+- [ ] **Case study** per il portfolio, a partire da `docs/diario.md`
+
+## Idee rimandate
+
+Nessuna, per ora.
