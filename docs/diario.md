@@ -26,3 +26,6 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Git lanciato dalla cartella dati, mai dalla copia di lavoro.** Su Windows Node cerca il programma prima nella cartella di lavoro del processo: un `git.exe` dentro il progetto verrebbe eseguito. Il test rimuove `NoDefaultCurrentDirectoryInExePath`, che in alcuni terminali nasconde il problema.
 - **Un riferimento per ogni stato salvato, senza catena di commit.** Scartata la catena: ripartendo da un passo vecchio alcuni stati resterebbero scollegati e la pulizia di Git potrebbe cancellarli.
 - **Ripristino con `add` e poi `read-tree --reset -u`.** Scartato `git clean`: lavora sulle regole di esclusione ed è più facile sbagliarlo.
+- **Fine riga in `edit_file`.** Il modello scrive `\n` anche per file CRLF: se il file usa solo CRLF, si convertono il testo cercato e quello nuovo. Scartato il confronto esatto, che su Windows farebbe fallire molte modifiche. I file con fine riga misti non si convertono.
+- **`read_file` senza numeri di riga.** Il modello può copiare il testo così com'è in `old_text`. Scartata la numerazione: finirebbe nei testi da sostituire.
+- **Un solo schema `zod` per strumento:** controlla l'input e genera la descrizione inviata al modello. Scartato lo schema JSON scritto a mano, che col tempo diverge dal controllo.

@@ -12,3 +12,10 @@ export {
   SnapshotRepository,
   type SnapshotRepositoryOptions,
 } from "./snapshot-repo.js";
+export {
+  executeTool,
+  toolDefinitions,
+  type FileEdit,
+  type ToolDefinition,
+  type ToolResult,
+} from "./tools/index.js";

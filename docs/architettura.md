@@ -135,6 +135,8 @@ type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per r
 
 Un errore dello strumento torna al modello come `tool_result` con `is_error: true`. Non interrompe il turno.
 
+`search` distingue maiuscole e minuscole e salta i file binari. `edit_file` non sovrascrive un file con `old_text` vuoto; se il file usa solo CRLF, converte `old_text` e `new_text`.
+
 ## Copia di lavoro e file originali
 
 - All'apertura, i file si copiano nella cartella dati dell'app (`app.getPath('userData')`), **fuori** dal progetto dell'utente.

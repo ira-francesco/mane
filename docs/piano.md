@@ -23,7 +23,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: test su `..`, percorsi assoluti, link simbolici e file segreti esclusi.
 - [x] **1.3 Repository separato:** salva e ripristina lo stato dei file.
   Verifica: dopo il ripristino i file sono identici byte per byte, anche con CRLF, `.gitattributes`, file nuovi e file cancellati. Il `.git` dell'utente non cambia.
-- [ ] **1.4 Strumenti:** `read_file`, `search`, `edit_file`.
+- [x] **1.4 Strumenti:** `read_file`, `search`, `edit_file`.
   Verifica: test su testo assente, testo ripetuto, file nuovo, file binario.
 - [ ] **1.5 Registro dei passi** in SQLite.
   Verifica: un passo chiuso non si può modificare; i passi `pending` si recuperano al riavvio.
