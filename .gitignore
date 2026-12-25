@@ -11,3 +11,4 @@ playwright-report/
 *.db
 prova/risultati.*
 CLAUDE.local.md
+*.tsbuildinfo

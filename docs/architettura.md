@@ -28,7 +28,10 @@ L'agente ha un processo suo perché ricerche e database non blocchino la finestr
 - Angular 22, `monaco-editor`
 - `node:sqlite`, incluso in Node: nessun modulo nativo da ricompilare per Electron
 - `@anthropic-ai/sdk`, `diff`, `ignore`, `zod`
-- `vitest`, `eslint`, `prettier`; `@playwright/test` per la prova completa dentro Electron
+- `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `prettier`; `@playwright/test` per la prova completa dentro Electron
+- `typescript` 6.0.x e `@types/node` 24.x. TypeScript resta alla 6.0 perché sia Angular 22 sia `typescript-eslint` richiedono `>=6.0 <6.1`
+
+Versioni esatte in `package.json` (`save-exact=true` in `.npmrc`) e `package-lock.json` nel repository. Con `engine-strict=true`, `npm install` si rifiuta di partire con un Node più vecchio di 24.15.
 
 Git deve essere installato: si usa il comando `git`, senza librerie. L'app lo cerca all'avvio e, se manca, spiega come installarlo.
 

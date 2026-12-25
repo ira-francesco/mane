@@ -1,0 +1,6 @@
+{
+  // Solution file: builds every package in dependency order with `tsc -b`.
+  "extends": "./tsconfig.base.json",
+  "files": [],
+  "references": [{ "path": "packages/shared" }, { "path": "packages/core" }]
+}

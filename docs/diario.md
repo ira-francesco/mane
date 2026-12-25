@@ -12,3 +12,10 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 
 - **App desktop con Electron.** Scartata l'app web locale: si vuole un programma con la sua finestra. La demo online resta possibile perché l'interfaccia passa da `AppBridge`.
 - **Nome: Mane.** Scelto da Francesco.
+- **Ogni configurazione viene dalla documentazione ufficiale** (typescript-eslint.io, vitest.dev, typescriptlang.org, prettier.io, docs.npmjs.com) e il `tsconfig` parte dal modello di `tsc --init` di TypeScript 6.0.3. Scartata la configurazione scritta a memoria: deve essere spiegabile e verificabile.
+- **TypeScript 6.0 e non 7.** La 7 è l'ultima uscita, ma Angular 22 e `typescript-eslint` accettano solo `>=6.0 <6.1`. Verificato sul registro npm.
+- **Versioni esatte e `engine-strict`.** Scartati gli intervalli `^`: chi clona il progetto installa esattamente le stesse versioni, e npm rifiuta un Node sbagliato invece di avvisare e basta.
+- **Project references (`tsc -b`) con i pacchetti compilati in `dist/`.** Scartato l'import diretto dei file `.ts` di un altro pacchetto: con `composite` TypeScript lo vieta, e il processo agente dovrà comunque girare su JavaScript compilato. Costo: i test compilano prima di partire.
+- **Progetti Vitest scritti uno per uno, non con un glob.** La documentazione di Vitest dice che i progetti trovati con un glob non ereditano le opzioni della radice: con `packages/*` girava anche la copia compilata dei test in `dist/`.
+- **Lint con le regole che usano i tipi** (`strictTypeChecked`). Scartato il solo `recommended`: trova promesse non gestite e controlli inutili, che contano in un ciclo dell'agente asincrono.
+- **Comandi creati quando servono.** `dev`, `package` e `smoke` nascono nei compiti 1.9, 3.6 e 1.8. Scartati gli script vuoti: farebbero credere che funzionino.

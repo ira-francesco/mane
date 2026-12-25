@@ -28,11 +28,16 @@ Se codice e documenti si contraddicono, fermati e chiedi. Se cambi una decisione
 
 Creali nel compito 1.1 e tieni aggiornato questo elenco:
 
-- `npm run dev`: apre l'app in sviluppo, con ricarica automatica
-- `npm test`: test di tutti i pacchetti
-- `npm run check`: typecheck, lint e test. Deve passare prima di ogni commit
-- `npm run package`: crea l'app installabile per il sistema in uso
-- `npm run smoke`: una prova con l'API vera. **A pagamento**
+Ogni comando nasce nel compito che lo rende possibile. Quelli segnati "da creare" non esistono ancora.
+
+- `npm test`: compila con `tsc -b` ed esegue i test di tutti i pacchetti
+- `npm run check`: formattazione, lint, typecheck e test. Deve passare prima di ogni commit
+- `npm run typecheck`: solo `tsc -b`
+- `npm run lint`: solo ESLint
+- `npm run format`: formatta i file con Prettier
+- `npm run smoke`: una prova con l'API vera. **A pagamento**. Da creare nel compito 1.8
+- `npm run dev`: apre l'app in sviluppo, con ricarica automatica. Da creare nel compito 1.9
+- `npm run package`: crea l'app installabile per il sistema in uso. Da creare nel compito 3.6
 
 ## Regole del codice
 

@@ -1,0 +1,9 @@
+# Ignore artifacts:
+dist
+coverage
+package-lock.json
+
+# Hand-written Italian docs and the standalone experiment script: not reformatted.
+docs
+prova
+CLAUDE.md

@@ -17,7 +17,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 ### Nucleo, senza interfaccia
 
-- [ ] **1.1 Struttura del progetto:** workspaces, TypeScript, lint, test, `npm run check`.
+- [x] **1.1 Struttura del progetto:** workspaces, TypeScript, lint, test, `npm run check`.
   Verifica: `npm run check` passa su un clone pulito.
 - [ ] **1.2 Copia di lavoro e percorsi sicuri.**
   Verifica: test su `..`, percorsi assoluti, link simbolici e file segreti esclusi.
