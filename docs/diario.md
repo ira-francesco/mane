@@ -23,3 +23,6 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Esclusioni controllate anche sul percorso reale.** Scartato il controllo sul solo testo richiesto: un link, o su Windows il nome corto `GIT~1`, porterebbe a un file protetto.
 - **`.git` e `node_modules` vietati anche agli strumenti, non solo alla copia.** Un file creato in `.git/hooks` e poi accettato eseguirebbe codice sul computer dell'utente.
 - **Nomi che Windows interpreta rifiutati su ogni sistema** (`file:flusso`, punto o spazio finale, `NUL`). Scartato il controllo solo su Windows: il comportamento e i test sarebbero diversi da un sistema all'altro.
+- **Git lanciato dalla cartella dati, mai dalla copia di lavoro.** Su Windows Node cerca il programma prima nella cartella di lavoro del processo: un `git.exe` dentro il progetto verrebbe eseguito. Il test rimuove `NoDefaultCurrentDirectoryInExePath`, che in alcuni terminali nasconde il problema.
+- **Un riferimento per ogni stato salvato, senza catena di commit.** Scartata la catena: ripartendo da un passo vecchio alcuni stati resterebbero scollegati e la pulizia di Git potrebbe cancellarli.
+- **Ripristino con `add` e poi `read-tree --reset -u`.** Scartato `git clean`: lavora sulle regole di esclusione ed è più facile sbagliarlo.

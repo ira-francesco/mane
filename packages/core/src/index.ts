@@ -7,3 +7,8 @@ export {
   type SkipReason,
   type WorkingCopyReport,
 } from "./working-copy.js";
+export {
+  GitNotFoundError,
+  SnapshotRepository,
+  type SnapshotRepositoryOptions,
+} from "./snapshot-repo.js";

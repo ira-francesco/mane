@@ -148,9 +148,10 @@ Un errore dello strumento torna al modello come `tool_result` con `is_error: tru
 
 - Sta nella cartella dati dell'app, con `GIT_DIR` e `GIT_WORK_TREE` espliciti. Il `.git` dell'utente non si tocca mai.
 - Va isolato dalla configurazione dell'utente: `GIT_CONFIG_GLOBAL` e `GIT_CONFIG_SYSTEM` su file vuoti, `core.hooksPath` su una cartella vuota, `core.autocrlf=false`.
-- In `info/attributes` metti `* -text -filter -ident`, altrimenti un `.gitattributes` del progetto può cambiare i fine riga e rompere il ripristino byte per byte.
+- In `info/attributes` metti `* -text -filter -ident !working-tree-encoding`, altrimenti un `.gitattributes` del progetto può cambiare i fine riga e rompere il ripristino byte per byte.
 - Aggiungi i file con `git add -A -f`.
 - Passa gli argomenti come array a `execFile`, mai come stringa a una shell.
+- Lancia `git` dalla cartella dati, mai dalla copia di lavoro: su Windows un `git.exe` del progetto verrebbe eseguito.
 
 ## Dalla riga al passo
 
