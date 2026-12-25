@@ -1,5 +1,6 @@
 // @ts-check
 import js from "@eslint/js";
+import eslintConfigPrettier from "eslint-config-prettier/flat";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
@@ -22,4 +23,6 @@ export default defineConfig(
       },
     },
   },
+  // Must come last: turns off rules that conflict with Prettier.
+  eslintConfigPrettier,
 );
