@@ -1,3 +1,9 @@
 // Agent loop, tools and step log live here (tasks 1.2-1.7).
 // This package must never import Electron or Angular.
-export {};
+export { resolveInside, UnsafePathError } from "./safe-path.js";
+export {
+  createWorkingCopy,
+  MAX_FILE_BYTES,
+  type SkipReason,
+  type WorkingCopyReport,
+} from "./working-copy.js";

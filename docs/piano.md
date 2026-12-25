@@ -19,7 +19,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 - [x] **1.1 Struttura del progetto:** workspaces, TypeScript, lint, test, `npm run check`.
   Verifica: `npm run check` passa su un clone pulito.
-- [ ] **1.2 Copia di lavoro e percorsi sicuri.**
+- [x] **1.2 Copia di lavoro e percorsi sicuri.**
   Verifica: test su `..`, percorsi assoluti, link simbolici e file segreti esclusi.
 - [ ] **1.3 Repository separato:** salva e ripristina lo stato dei file.
   Verifica: dopo il ripristino i file sono identici byte per byte, anche con CRLF, `.gitattributes`, file nuovi e file cancellati. Il `.git` dell'utente non cambia.

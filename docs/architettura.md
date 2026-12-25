@@ -221,7 +221,8 @@ Chiave API:
 
 File e contenuti:
 
-- Percorsi: rifiuta quelli assoluti e con `..`, risolvi con `realpath` la cartella esistente più vicina e verifica che stia nella copia di lavoro.
+- Percorsi: rifiuta quelli assoluti e con `..`, risolvi con `realpath` la parte che esiste e verifica che stia nella copia di lavoro. I link rotti si rifiutano.
+- `.git`, `node_modules` e i segreti sono vietati anche agli strumenti, controllando sia il percorso chiesto sia quello reale. Si rifiutano anche i nomi che Windows interpreta (`:`, punto o spazio finale, `NUL` e simili).
 - La cartella da aprire arriva solo dalla finestra di sistema, mai come testo dall'interfaccia.
 - Il codice e le risposte del modello si mostrano come testo, mai come HTML.
 - I file del progetto sono contenuto non fidato: possono contenere istruzioni rivolte all'agente. Per questo non ha terminale né accesso alla rete.

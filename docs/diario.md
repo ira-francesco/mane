@@ -19,3 +19,7 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Progetti Vitest scritti uno per uno, non con un glob.** La documentazione di Vitest dice che i progetti trovati con un glob non ereditano le opzioni della radice: con `packages/*` girava anche la copia compilata dei test in `dist/`.
 - **Lint con le regole che usano i tipi** (`strictTypeChecked`). Scartato il solo `recommended`: trova promesse non gestite e controlli inutili, che contano in un ciclo dell'agente asincrono.
 - **Comandi creati quando servono.** `dev`, `package` e `smoke` nascono nei compiti 1.9, 3.6 e 1.8. Scartati gli script vuoti: farebbero credere che funzionino.
+- **`.gitignore` letto con `ignore`, non con `git check-ignore`.** Funziona anche in cartelle che non sono repository. Costo: un file tracciato ma scritto in `.gitignore` viene escluso, e non si leggono `.git/info/exclude` né le esclusioni globali.
+- **Esclusioni controllate anche sul percorso reale.** Scartato il controllo sul solo testo richiesto: un link, o su Windows il nome corto `GIT~1`, porterebbe a un file protetto.
+- **`.git` e `node_modules` vietati anche agli strumenti, non solo alla copia.** Un file creato in `.git/hooks` e poi accettato eseguirebbe codice sul computer dell'utente.
+- **Nomi che Windows interpreta rifiutati su ogni sistema** (`file:flusso`, punto o spazio finale, `NUL`). Scartato il controllo solo su Windows: il comportamento e i test sarebbero diversi da un sistema all'altro.

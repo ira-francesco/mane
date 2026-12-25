@@ -10,6 +10,7 @@
     }
   },
   "dependencies": {
-    "@mane/shared": "0.0.0"
+    "@mane/shared": "0.0.0",
+    "ignore": "7.0.18"
   }
 }
