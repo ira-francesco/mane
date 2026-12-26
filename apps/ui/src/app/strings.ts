@@ -87,6 +87,8 @@ export const STRINGS = {
   emptyFile: "(empty file)",
   line: "Line",
   accept: "Accept",
+  hiddenCharacters:
+    "This block has hidden characters, shown as ⟨U+…⟩. Check them before accepting.",
   reject: "Reject",
   conflictNotice:
     "This file changed outside the app, so the changes cannot be written.",

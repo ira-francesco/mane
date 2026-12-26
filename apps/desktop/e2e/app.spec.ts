@@ -405,7 +405,7 @@ test("changes to two files are decided block by block", async () => {
       responses: [
         edit("1", "a.txt", "1\n", "one\n"),
         edit("2", "a.txt", "8\n", "eight\n"),
-        edit("3", "b.txt", "alpha", "beta"),
+        edit("3", "b.txt", "alpha", "beta\u202E"),
         {
           content: [{ type: "text", text: "Done." }],
           stop_reason: "end_turn",
@@ -441,6 +441,9 @@ test("changes to two files are decided block by block", async () => {
   // Another program changes the second file: nothing is written over it.
   await writeFile(join(project, "b.txt"), "mine\n");
   await toReview.getByRole("button", { name: "b.txt" }).click();
+  // A character that would reorder the line is spelled out and announced.
+  await expect(page.getByRole("main")).toContainText("+ beta⟨U+202E⟩");
+  await expect(page.getByText("hidden characters")).toBeVisible();
   await page.getByRole("button", { name: "Accept" }).click();
   await expect(page.getByText("Nothing was written.")).toBeVisible();
   expect(await original("b.txt")).toBe("mine\n");

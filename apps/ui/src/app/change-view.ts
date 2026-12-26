@@ -5,8 +5,9 @@ import {
   output,
   signal,
 } from "@angular/core";
-import type { Decision, FileChange } from "@mane/shared";
+import type { ChangeBlock, Decision, FileChange } from "@mane/shared";
 import { STRINGS } from "./strings";
+import { hasHiddenText, visibleText } from "./visible-text";
 
 /** The blocks of one file still to decide. Code is shown as text only. */
 @Component({
@@ -67,21 +68,24 @@ import { STRINGS } from "./strings";
             {{ strings.reject }}
           </button>
         </header>
+        @if (hasHidden(block)) {
+          <p role="alert">{{ strings.hiddenCharacters }}</p>
+        }
         <div class="lines">
           @for (line of block.before; track $index) {
-            <div>{{ line }}</div>
+            <div>{{ visible(line) }}</div>
           }
           @for (line of block.removed; track $index) {
-            <div class="removed">- {{ line }}</div>
+            <div class="removed">- {{ visible(line) }}</div>
           }
           @for (line of block.added; track $index) {
-            <div class="added">+ {{ line }}</div>
+            <div class="added">+ {{ visible(line) }}</div>
           }
           @if (change().isNew && block.added.length === 0) {
             <div>{{ strings.emptyFile }}</div>
           }
           @for (line of block.after; track $index) {
-            <div>{{ line }}</div>
+            <div>{{ visible(line) }}</div>
           }
         </div>
       </section>
@@ -138,4 +142,14 @@ export class ChangeView {
   readonly useDisk = output();
   protected readonly strings = STRINGS;
   protected readonly confirming = signal(false);
+  protected readonly visible = visibleText;
+
+  protected hasHidden(block: ChangeBlock): boolean {
+    return hasHiddenText([
+      ...block.before,
+      ...block.removed,
+      ...block.added,
+      ...block.after,
+    ]);
+  }
 }

@@ -24,6 +24,7 @@ import { CodeEditor } from "./code-editor";
 import { FileTree } from "./file-tree";
 import { StepList } from "./step-list";
 import { STRINGS } from "./strings";
+import { visibleText } from "./visible-text";
 
 interface OpenedFile {
   path: string;
@@ -48,7 +49,7 @@ interface OpenedFile {
             @for (change of changes(); track change.path) {
               <li>
                 <button type="button" (click)="openFile(change.path)">
-                  {{ change.path }}
+                  {{ visible(change.path) }}
                 </button>
               </li>
             }
@@ -72,7 +73,7 @@ interface OpenedFile {
       <div class="code">
         @if (selected(); as path) {
           <header>
-            <h2>{{ path }}</h2>
+            <h2>{{ visible(path) }}</h2>
             @if (change()) {
               <button
                 type="button"
@@ -251,6 +252,7 @@ export class Workspace {
     () => this.steps().filter((step) => step.status !== "pending").length,
   );
   protected readonly strings = STRINGS;
+  protected readonly visible = visibleText;
   protected readonly projectId = computed(() => this.project().id);
   protected readonly files = signal<string[]>([]);
   protected readonly listError = signal<keyof typeof STRINGS.errors | null>(
