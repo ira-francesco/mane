@@ -1,19 +1,26 @@
 import { EventEmitter } from "node:events";
-import type { AgentStatus } from "@mane/shared";
+import { toAgentMessageSchema, type AgentStatus } from "@mane/shared";
 import { describe, expect, it } from "vitest";
 import { AgentSupervisor, type AgentChild } from "./agent-supervisor.js";
 
 class FakeChild extends EventEmitter implements AgentChild {
   killed = false;
+  readonly sent: unknown[] = [];
+  postMessage(message: unknown): void {
+    this.sent.push(message);
+  }
   kill(): void {
     this.killed = true;
   }
 }
 
+const ready = { type: "ready", git: true };
+
 function setup() {
   const children: FakeChild[] = [];
   const statuses: AgentStatus[] = [];
   const errors: string[] = [];
+  const git: boolean[] = [];
   const supervisor = new AgentSupervisor({
     spawn: () => {
       const child = new FakeChild();
@@ -21,35 +28,49 @@ function setup() {
       return child;
     },
     onStatus: (status) => statuses.push(status),
+    onReady: (found) => git.push(found),
     logError: (message) => errors.push(message),
   });
-  return { supervisor, children, statuses, errors };
+  const child = (index = 0): FakeChild => {
+    const found = children[index];
+    if (!found) throw new Error("No such child.");
+    return found;
+  };
+  return { supervisor, children, child, statuses, errors, git };
+}
+
+/** The id of the last request sent to the agent. */
+function requestId(child: FakeChild): string {
+  const message = toAgentMessageSchema.parse(child.sent.at(-1));
+  if (message.type !== "open-folder") throw new Error("Not a request.");
+  return message.requestId;
 }
 
 describe("AgentSupervisor", () => {
   it("is running once the agent says it is ready", () => {
-    const { supervisor, children, statuses } = setup();
+    const { supervisor, child, statuses, git } = setup();
     supervisor.start();
-    children[0]?.emit("message", { type: "ready" });
+    child().emit("message", ready);
     expect(statuses).toEqual(["starting", "running"]);
+    expect(git).toEqual([true]);
   });
 
   it("rejects an invalid message from the agent", () => {
-    const { supervisor, children, errors } = setup();
+    const { supervisor, child, errors } = setup();
     supervisor.start();
-    children[0]?.emit("message", { type: "ready", extra: true });
+    child().emit("message", { ...ready, extra: true });
     expect(supervisor.status).toBe("starting");
     expect(errors).toHaveLength(1);
   });
 
   it("reports a crash and can start the agent again", () => {
-    const { supervisor, children, statuses } = setup();
+    const { supervisor, child, statuses } = setup();
     supervisor.start();
-    children[0]?.emit("exit", 1);
+    child().emit("exit", 1);
     expect(supervisor.status).toBe("crashed");
 
     supervisor.start();
-    children[1]?.emit("message", { type: "ready" });
+    child(1).emit("message", ready);
     expect(statuses).toEqual(["starting", "crashed", "starting", "running"]);
   });
 
@@ -61,11 +82,11 @@ describe("AgentSupervisor", () => {
   });
 
   it("does not report a crash when it stops the agent itself", () => {
-    const { supervisor, children, statuses } = setup();
+    const { supervisor, child, statuses } = setup();
     supervisor.start();
     supervisor.stop();
-    children[0]?.emit("exit", 0);
-    expect(children[0]?.killed).toBe(true);
+    child().emit("exit", 0);
+    expect(child().killed).toBe(true);
     expect(statuses).toEqual(["starting"]);
   });
 
@@ -76,9 +97,33 @@ describe("AgentSupervisor", () => {
         throw new Error("no such file");
       },
       onStatus: (status) => statuses.push(status),
+      onReady: () => undefined,
       logError: () => undefined,
     });
     supervisor.start();
     expect(statuses).toEqual(["starting", "crashed"]);
+  });
+
+  it("returns the answer of the agent about a folder", async () => {
+    const { supervisor, child } = setup();
+    supervisor.start();
+    child().emit("message", ready);
+    const result = supervisor.openFolder("/project");
+    const project = { name: "project", copiedFiles: 2, skippedItems: 0 };
+    child().emit("message", {
+      type: "folder-opened",
+      requestId: requestId(child()),
+      project,
+    });
+    expect(await result).toEqual({ project });
+  });
+
+  it("does not leave a request waiting if the agent stops", async () => {
+    const { supervisor, child } = setup();
+    supervisor.start();
+    child().emit("message", ready);
+    const result = supervisor.openFolder("/project");
+    child().emit("exit", 1);
+    expect(await result).toEqual({ error: "agent-not-running" });
   });
 });

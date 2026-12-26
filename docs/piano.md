@@ -38,7 +38,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 - [x] **1.9 App Electron:** finestra isolata, protocollo `app://`, processo agente, `AppBridge`.
   Verifica: la finestra non ha accesso a Node; un messaggio non valido viene rifiutato; se l'agente si arresta, la finestra lo segnala e si può riavviare.
-- [ ] **1.10 Primo avvio:** chiave API cifrata, scelta della cartella, controllo di Git.
+- [x] **1.10 Primo avvio:** chiave API cifrata, scelta della cartella, controllo di Git.
   Verifica: la chiave non compare in database, log o messaggi verso la finestra.
 - [ ] **1.11 Interfaccia a tre pannelli** con file, editor Monaco e campo per il messaggio.
   Verifica: si apre una cartella e si legge un file.
@@ -92,4 +92,5 @@ Da dettagliare quando ci arriviamo.
 
 ## Idee rimandate
 
-Nessuna, per ora.
+- **Riprendere una sessione** riaprendo la stessa cartella (da decidere: modifiche non approvate e file cambiati nel frattempo).
+- **Pulizia delle vecchie copie di lavoro:** ogni apertura ne crea una e nessuna viene cancellata.

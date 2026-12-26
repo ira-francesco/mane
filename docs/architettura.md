@@ -108,6 +108,20 @@ type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per r
 
 `Step` in SQLite: `items`, `request`, `response` e `newItems` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri; tra i parametri ci sono `max_tokens` e le definizioni degli strumenti, per poter ricostruire una vecchia richiesta. Schemi e tipi sono in `packages/shared`.
 
+## Dati dell'app e messaggi
+
+Nella cartella dati (`app.getPath('userData')`):
+
+```
+api-key.bin                  chiave cifrata con safeStorage
+steps.db                     registro dei passi
+sessions/<id>/copy/          copia di lavoro della sessione
+```
+
+La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza della chiave, presenza di Git, cartella aperta. Ogni cambiamento lo rimanda per intero. I comandi che possono fallire restituiscono un codice di errore, e il testo sta nell'interfaccia.
+
+Il processo principale manda all'agente la chiave a ogni avvio dell'agente e la cartella scelta. Ogni apertura crea una sessione e una copia nuove.
+
 ## Ciclo dell'agente
 
 ```

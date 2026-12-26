@@ -7,23 +7,27 @@ import type * as Shared from "@mane/shared" with {
 
 // The compiler fails if these names differ from the ones in @mane/shared.
 const channels: typeof Shared.IPC = {
-  getAgentStatus: "agent:get-status",
+  getState: "app:get-state",
   restartAgent: "agent:restart",
-  agentStatus: "agent:status",
+  setApiKey: "app:set-api-key",
+  openFolder: "app:open-folder",
+  state: "app:state",
 };
 
 const { contextBridge, ipcRenderer } = electron;
 
 const api: Shared.PreloadApi = {
-  getAgentStatus: () => ipcRenderer.invoke(channels.getAgentStatus),
+  getState: () => ipcRenderer.invoke(channels.getState),
   restartAgent: () => ipcRenderer.invoke(channels.restartAgent),
-  onAgentStatus: (listener) => {
-    const forward = (_event: unknown, status: unknown): void => {
-      listener(status);
+  setApiKey: (apiKey) => ipcRenderer.invoke(channels.setApiKey, apiKey),
+  openFolder: () => ipcRenderer.invoke(channels.openFolder),
+  onState: (listener) => {
+    const forward = (_event: unknown, state: unknown): void => {
+      listener(state);
     };
-    ipcRenderer.on(channels.agentStatus, forward);
+    ipcRenderer.on(channels.state, forward);
     return () => {
-      ipcRenderer.removeListener(channels.agentStatus, forward);
+      ipcRenderer.removeListener(channels.state, forward);
     };
   },
 };

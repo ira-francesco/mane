@@ -5,22 +5,75 @@ import {
   inject,
   signal,
 } from "@angular/core";
-import { APP_NAME, type AgentStatus } from "@mane/shared";
+import {
+  APP_NAME,
+  type AppState,
+  type CommandError,
+  type CommandResult,
+} from "@mane/shared";
+import { ApiKeyForm } from "./api-key-form";
 import { APP_BRIDGE } from "./app-bridge";
 import { STRINGS } from "./strings";
 
 @Component({
   selector: "app-root",
+  imports: [ApiKeyForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>{{ appName }}</h1>
-    @if (status(); as current) {
-      <p role="status">{{ strings.agentStatus[current] }}</p>
+    @if (state(); as current) {
+      <p role="status">{{ strings.agentStatus[current.agent] }}</p>
+      @if (current.agent === "crashed") {
+        <button type="button" (click)="restart()">
+          {{ strings.restartAgent }}
+        </button>
+      }
+      @if (current.git === false) {
+        <p role="alert">{{ strings.gitMissing }}</p>
+      }
+
+      @if (current.apiKey === "missing" || replacingKey()) {
+        <app-api-key-form (save)="saveKey($event)" />
+        @if (replacingKey()) {
+          <button type="button" (click)="replacingKey.set(false)">
+            {{ strings.cancel }}
+          </button>
+        }
+      } @else {
+        <p>
+          {{
+            current.apiKey === "saved"
+              ? strings.apiKeySaved
+              : strings.apiKeyInMemory
+          }}
+          <button type="button" (click)="replacingKey.set(true)">
+            {{ strings.replaceApiKey }}
+          </button>
+        </p>
+
+        <button
+          type="button"
+          [disabled]="
+            opening() || current.agent !== 'running' || current.git !== true
+          "
+          (click)="openFolder()"
+        >
+          {{ opening() ? strings.opening : strings.openFolder }}
+        </button>
+        @if (current.project; as project) {
+          <dl>
+            <dt>{{ strings.openedFolder }}</dt>
+            <dd>{{ project.name }}</dd>
+            <dt>{{ strings.copiedFiles }}</dt>
+            <dd>{{ project.copiedFiles }}</dd>
+            <dt>{{ strings.skippedItems }}</dt>
+            <dd>{{ project.skippedItems }}</dd>
+          </dl>
+        }
+      }
     }
-    @if (status() === "crashed") {
-      <button type="button" (click)="restart()">
-        {{ strings.restartAgent }}
-      </button>
+    @if (error(); as code) {
+      <p role="alert">{{ strings.errors[code] }}</p>
     }
     @if (failed()) {
       <p role="alert">{{ strings.bridgeError }}</p>
@@ -30,16 +83,20 @@ import { STRINGS } from "./strings";
 export class App {
   protected readonly appName = APP_NAME;
   protected readonly strings = STRINGS;
-  protected readonly status = signal<AgentStatus | null>(null);
+  protected readonly state = signal<AppState | null>(null);
+  /** Why the last command did not work. */
+  protected readonly error = signal<CommandError | null>(null);
   protected readonly failed = signal(false);
+  protected readonly opening = signal(false);
+  protected readonly replacingKey = signal(false);
   readonly #bridge = inject(APP_BRIDGE);
 
   constructor() {
-    const stop = this.#bridge.onAgentStatus((status) => {
-      this.status.set(status);
+    const stop = this.#bridge.onState((state) => {
+      this.state.set(state);
     });
     inject(DestroyRef).onDestroy(stop);
-    void this.#readStatus();
+    void this.#readState();
   }
 
   protected restart(): void {
@@ -48,11 +105,32 @@ export class App {
     });
   }
 
-  async #readStatus(): Promise<void> {
+  protected saveKey(key: string): void {
+    this.replacingKey.set(false);
+    void this.#run(() => this.#bridge.setApiKey(key));
+  }
+
+  protected openFolder(): void {
+    this.opening.set(true);
+    void this.#run(() => this.#bridge.openFolder()).finally(() => {
+      this.opening.set(false);
+    });
+  }
+
+  async #run(command: () => Promise<CommandResult>): Promise<void> {
+    this.error.set(null);
     try {
-      const status = await this.#bridge.getAgentStatus();
+      this.error.set((await command()).error);
+    } catch (error) {
+      this.#fail(error);
+    }
+  }
+
+  async #readState(): Promise<void> {
+    try {
+      const state = await this.#bridge.getState();
       // An event received in the meantime is newer than this answer.
-      if (this.status() === null) this.status.set(status);
+      if (this.state() === null) this.state.set(state);
     } catch (error) {
       this.#fail(error);
     }

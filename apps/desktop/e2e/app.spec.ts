@@ -1,3 +1,12 @@
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   _electron as electron,
@@ -7,22 +16,57 @@ import {
   type Page,
 } from "@playwright/test";
 
+const KEY = "sk-test-FAKE-0123456789";
+
+let base: string;
+let userData: string;
 let app: ElectronApplication;
 let page: Page;
+/** Everything the app writes to its console. */
+let output: string;
 
-test.beforeEach(async () => {
+/** Starts the app with a data folder of its own, never the real one. */
+async function launch(env: Record<string, string> = {}): Promise<void> {
   app = await electron.launch({
-    args: [join(import.meta.dirname, "..")],
+    args: [join(import.meta.dirname, ".."), `--user-data-dir=${userData}`],
+    env: { ...(process.env as Record<string, string>), ...env },
   });
+  app.process().stdout?.on("data", (data) => (output += String(data)));
+  app.process().stderr?.on("data", (data) => (output += String(data)));
+  expect(await app.evaluate(({ app: a }) => a.getPath("userData"))).toBe(
+    userData,
+  );
   page = await app.firstWindow();
   await expect(page.getByRole("status")).toHaveText("The agent is running.");
+}
+
+async function saveKey(): Promise<void> {
+  await page.getByLabel("Anthropic API key").fill(KEY);
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByText("The API key is saved")).toBeVisible();
+}
+
+/** Makes the system window answer with this folder. */
+async function chooseFolder(folder: string): Promise<void> {
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showOpenDialog = () =>
+      Promise.resolve({ canceled: false, filePaths: [chosen] });
+  }, folder);
+}
+
+test.beforeEach(async () => {
+  base = await mkdtemp(join(tmpdir(), "mane-e2e-"));
+  userData = join(base, "data");
+  output = "";
 });
 
 test.afterEach(async () => {
   await app.close();
+  await rm(base, { recursive: true, force: true });
 });
 
 test("the window has no access to Node", async () => {
+  await launch();
   expect(page.url()).toBe("app://bundle/");
   const globals = await page.evaluate(() => [
     typeof (globalThis as { require?: unknown }).require,
@@ -33,13 +77,21 @@ test("the window has no access to Node", async () => {
 });
 
 test("the window can only call the named functions", async () => {
+  await launch();
   const names = await page.evaluate(() =>
     Object.keys((globalThis as { agentApi?: object }).agentApi ?? {}).sort(),
   );
-  expect(names).toEqual(["getAgentStatus", "onAgentStatus", "restartAgent"]);
+  expect(names).toEqual([
+    "getState",
+    "onState",
+    "openFolder",
+    "restartAgent",
+    "setApiKey",
+  ]);
 });
 
 test("a stopped agent is reported and can be started again", async () => {
+  await launch();
   await app.evaluate(({ app: electronApp }) => {
     const agent = electronApp
       .getAppMetrics()
@@ -52,4 +104,71 @@ test("a stopped agent is reported and can be started again", async () => {
   );
   await page.getByRole("button", { name: "Restart agent" }).click();
   await expect(page.getByRole("status")).toHaveText("The agent is running.");
+});
+
+test("first start: the key is kept secret and a folder is opened", async () => {
+  const project = join(base, "my-project");
+  await mkdir(project);
+  await writeFile(join(project, "a.ts"), "export {};\n");
+  await writeFile(join(project, ".env"), "SECRET=1\n");
+
+  await launch();
+  // Records every message the main process sends to the window.
+  await app.evaluate(({ BrowserWindow }) => {
+    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+    if (!contents) throw new Error("No window.");
+    const send = contents.send.bind(contents);
+    const sent: unknown[] = [];
+    (globalThis as { sent?: unknown[] }).sent = sent;
+    contents.send = (channel, ...args: unknown[]) => {
+      sent.push(args);
+      send(channel, ...args);
+    };
+  });
+
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  await expect(page.locator("dd")).toHaveText(["my-project", "1", "1"]);
+
+  const sent = await app.evaluate(() =>
+    JSON.stringify((globalThis as { sent?: unknown[] }).sent),
+  );
+  expect(sent).toContain("my-project");
+  expect(sent).not.toContain(KEY);
+  expect(await page.content()).not.toContain(KEY);
+
+  // Still there after a restart, without typing it again.
+  await app.close();
+  await launch();
+  await expect(page.getByText("The API key is saved")).toBeVisible();
+  await app.close();
+
+  expect(output).not.toContain(KEY);
+  const entries = await readdir(userData, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  expect(files.map((file) => file.slice(userData.length + 1))).toEqual(
+    expect.arrayContaining(["api-key.bin", "steps.db"]),
+  );
+  for (const file of files) {
+    const content = await readFile(file);
+    for (const encoding of ["utf8", "utf16le"] as const) {
+      expect(content.includes(Buffer.from(KEY, encoding)), file).toBe(false);
+    }
+  }
+});
+
+test("a missing Git is explained", async () => {
+  // Without a search path the app cannot find `git`.
+  await launch({ PATH: "", Path: "" });
+  await expect(page.getByRole("alert")).toContainText("Git was not found");
+  await saveKey();
+  await expect(
+    page.getByRole("button", { name: "Open folder" }),
+  ).toBeDisabled();
 });

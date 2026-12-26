@@ -1,17 +1,25 @@
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { APP_NAME, IPC } from "@mane/shared";
+import {
+  APP_NAME,
+  IPC,
+  noArgumentsSchema,
+  setApiKeyArgumentsSchema,
+} from "@mane/shared";
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   protocol,
+  safeStorage,
   session,
   shell,
   utilityProcess,
   type IpcMainInvokeEvent,
 } from "electron";
-import { AgentSupervisor } from "./agent-supervisor.js";
+import { ApiKeyStore } from "./api-key.js";
+import { AppController } from "./app-controller.js";
 import {
   APP_SCHEME,
   APP_URL,
@@ -46,17 +54,40 @@ const devUrl =
 
 let window: BrowserWindow | null = null;
 
-const agent = new AgentSupervisor({
-  spawn: () => utilityProcess.fork(AGENT, [], { serviceName: "mane-agent" }),
-  onStatus: (status) => {
-    if (window && !window.isDestroyed()) {
-      window.webContents.send(IPC.agentStatus, status);
-    }
-  },
-  logError: (message) => {
-    console.error(message);
-  },
-});
+const logError = (message: string): void => {
+  console.error(message);
+};
+
+async function chooseFolder(): Promise<string | null> {
+  if (!window) return null;
+  const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+    properties: ["openDirectory"],
+  });
+  return canceled ? null : (filePaths[0] ?? null);
+}
+
+function createController(): AppController {
+  const dataDir = app.getPath("userData");
+  return new AppController({
+    keys: new ApiKeyStore({
+      file: join(dataDir, "api-key.bin"),
+      crypto: safeStorage,
+      isPlainText: () =>
+        process.platform === "linux" &&
+        safeStorage.getSelectedStorageBackend() === "basic_text",
+      logError,
+    }),
+    spawnAgent: () =>
+      utilityProcess.fork(AGENT, [dataDir], { serviceName: "mane-agent" }),
+    chooseFolder,
+    publish: (state) => {
+      if (window && !window.isDestroyed()) {
+        window.webContents.send(IPC.state, state);
+      }
+    },
+    logError,
+  });
+}
 
 // Must run before the app is ready.
 protocol.registerSchemesAsPrivileged([
@@ -147,11 +178,19 @@ async function start(): Promise<void> {
       });
     });
   }
-  handle(IPC.getAgentStatus, () => agent.status);
-  handle(IPC.restartAgent, () => {
-    agent.start();
+  const controller = createController();
+  app.on("will-quit", () => {
+    controller.stop();
   });
-  agent.start();
+  handle(IPC.getState, noArgumentsSchema, () => controller.state);
+  handle(IPC.restartAgent, noArgumentsSchema, () => {
+    controller.restartAgent();
+  });
+  handle(IPC.setApiKey, setApiKeyArgumentsSchema, (key) =>
+    controller.setApiKey(key),
+  );
+  handle(IPC.openFolder, noArgumentsSchema, () => controller.openFolder());
+  await controller.start();
   await createWindow();
 }
 
@@ -160,9 +199,6 @@ app.on("window-all-closed", () => {
 });
 app.on("activate", () => {
   if (app.isReady() && !window) void createWindow();
-});
-app.on("will-quit", () => {
-  agent.stop();
 });
 
 start().catch((error: unknown) => {

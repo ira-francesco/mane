@@ -1,4 +1,4 @@
-import { noArgumentsSchema } from "@mane/shared";
+import type * as z from "zod";
 import { isAppUrl } from "./app-url.js";
 
 export class RejectedMessageError extends Error {
@@ -24,19 +24,25 @@ export interface CommandsOptions<Event> {
 
 /**
  * Returns the only way to add a command: it runs the command only for a message
- * that comes from our page and has no arguments, and throws otherwise.
+ * that comes from our page with the expected arguments, and throws otherwise.
+ * The errors never repeat what was received: it could be the API key.
  */
 export function commandRegistry<Event>(options: CommandsOptions<Event>) {
-  return (channel: string, command: () => unknown): void => {
+  return <Args extends unknown[]>(
+    channel: string,
+    schema: z.ZodType<Args>,
+    command: (...args: Args) => unknown,
+  ): void => {
     options.register(channel, (event, ...args) => {
       const sender = options.senderOf(event);
       if (!sender.isMainFrame || !isAppUrl(sender.url, options.devUrl)) {
         throw new RejectedMessageError("Message from an unknown sender.");
       }
-      if (!noArgumentsSchema.safeParse(args).success) {
+      const parsed = schema.safeParse(args);
+      if (!parsed.success) {
         throw new RejectedMessageError("Invalid message.");
       }
-      return command();
+      return command(...parsed.data);
     });
   };
 }

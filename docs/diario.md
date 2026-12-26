@@ -46,3 +46,8 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **`npm run dev` con uno script nostro** (`scripts/dev.mjs`). Scartati `concurrently` e simili: sono poche righe e non aggiungono dipendenze.
 - **Un solo modo per aggiungere un comando** (`commandRegistry`), che controlla mittente e argomenti prima di eseguirlo. Scartato il controllo ripetuto in ogni gestore: basta dimenticarlo una volta.
 - **Test end-to-end fuori da `npm run check`** (`npm run test:e2e`). Aprono finestre vere e richiedono la compilazione completa; il controllo prima di ogni commit resta veloce e gira ovunque.
+- **La chiave non si prova con una chiamata all'API.** Costerebbe denaro e richiederebbe la rete: una chiave sbagliata emergerà al primo messaggio. Si controlla solo la forma.
+- **Git lo controlla il processo agente,** che è quello che poi lo usa. Scartato il controllo nel processo principale.
+- **Ogni apertura crea una sessione e una copia nuove,** e l'ultima cartella non si ricorda. Riprendere una sessione richiede di decidere cosa fare con le modifiche non approvate. Costo: le vecchie copie restano sul disco.
+- **Stato unico verso la finestra** (`AppState`). Scartato un evento per ogni informazione: l'interfaccia dovrebbe ricomporle e potrebbe perderne una.
+- **Gli errori sulla chiave si registrano senza dettagli.** Scartato scrivere l'errore originale: il suo testo potrebbe contenerla.

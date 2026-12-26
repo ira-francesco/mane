@@ -1,4 +1,4 @@
-import type { AgentStatus } from "@mane/shared";
+import type { AgentStatus, CommandError } from "@mane/shared";
 
 /** Every text of the interface. */
 export const STRINGS = {
@@ -8,6 +8,30 @@ export const STRINGS = {
     crashed: "The agent stopped unexpectedly.",
   } satisfies Record<AgentStatus, string>,
   restartAgent: "Restart agent",
-  bridgeError: "Cannot reach the app. Close it and open it again.",
+  gitMissing:
+    "Git was not found. Install it from https://git-scm.com, then close the app and open it again.",
+  apiKeyLabel: "Anthropic API key",
+  saveApiKey: "Save key",
+  replaceApiKey: "Replace key",
+  cancel: "Cancel",
+  invalidApiKey: "This does not look like an API key.",
+  apiKeySaved: "The API key is saved, encrypted, on this computer.",
+  apiKeyInMemory:
+    "The API key is not saved: you will have to enter it again at the next start.",
+  openFolder: "Open folder",
+  opening: "Opening…",
+  openedFolder: "Folder",
+  copiedFiles: "Files copied",
+  skippedItems: "Files and folders skipped",
+  errors: {
+    "agent-not-running": "The agent is not running. Restart it and try again.",
+    "git-missing": "Git was not found, so no folder can be opened.",
+    "folder-overlaps":
+      "This folder contains the data of the app. Choose a project folder.",
+    "folder-failed": "The folder could not be opened.",
+    "key-not-saved":
+      "The API key could not be saved. You can use it until you close the app.",
+  } satisfies Record<CommandError, string>,
+  bridgeError: "Something went wrong. Close the app and open it again.",
   noBridge: "This page must be opened inside the app.",
 };

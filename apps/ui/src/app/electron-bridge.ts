@@ -1,7 +1,9 @@
 import {
-  agentStatusSchema,
-  type AgentStatus,
+  appStateSchema,
+  commandResultSchema,
   type AppBridge,
+  type AppState,
+  type CommandResult,
   type PreloadApi,
 } from "@mane/shared";
 import { STRINGS } from "./strings";
@@ -21,17 +23,25 @@ export class ElectronBridge implements AppBridge {
     return new ElectronBridge(agentApi);
   }
 
-  async getAgentStatus(): Promise<AgentStatus> {
-    return agentStatusSchema.parse(await this.#api.getAgentStatus());
+  async getState(): Promise<AppState> {
+    return appStateSchema.parse(await this.#api.getState());
   }
 
   async restartAgent(): Promise<void> {
     await this.#api.restartAgent();
   }
 
-  onAgentStatus(listener: (status: AgentStatus) => void): () => void {
-    return this.#api.onAgentStatus((status) => {
-      listener(agentStatusSchema.parse(status));
+  async setApiKey(apiKey: string): Promise<CommandResult> {
+    return commandResultSchema.parse(await this.#api.setApiKey(apiKey));
+  }
+
+  async openFolder(): Promise<CommandResult> {
+    return commandResultSchema.parse(await this.#api.openFolder());
+  }
+
+  onState(listener: (state: AppState) => void): () => void {
+    return this.#api.onState((state) => {
+      listener(appStateSchema.parse(state));
     });
   }
 }
