@@ -17,7 +17,7 @@
     "format:check": "prettier --check .",
     "test": "tsc -b && vitest run",
     "smoke": "tsc -b && node --env-file-if-exists=.env packages/core/dist/smoke-main.js",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "check": "npm run format:check && npm run typecheck && npm run lint && npm test",
     "build": "tsc -b && npm run build -w @mane/ui",
     "dev": "node scripts/dev.mjs",
     "start": "npm run build && electron apps/desktop",
