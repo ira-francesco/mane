@@ -4,6 +4,9 @@ export const APP_NAME = "Mane";
 export {
   contextItemSchema,
   editSchema,
+  isBlank,
+  ITEM_CONTROLS,
+  itemChangeSchema,
   lineOriginSchema,
   sessionSchema,
   stepSchema,
@@ -11,6 +14,7 @@ export {
   usageSchema,
   type ContextItem,
   type Edit,
+  type ItemChange,
   type LineOrigin,
   type Session,
   type Step,

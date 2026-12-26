@@ -97,6 +97,7 @@ test("the window can only call the named functions", async () => {
     "listFiles",
     "onState",
     "openFolder",
+    "previewStep",
     "readFile",
     "readStep",
     "restartAgent",
@@ -615,6 +616,73 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   );
   await page.screenshot({ path: test.info().outputPath("raw.png") });
   await page.getByRole("button", { name: "Close request" }).click();
+
+  // Without the old service: a preview, while the saved step stays the same.
+  const given = context
+    .getByRole("listitem")
+    .filter({ hasText: "orders-old" })
+    .getByRole("switch");
+  await expect(given).toBeChecked();
+  await given.click();
+  await expect(culprit).toContainText("off");
+  const message = context
+    .getByRole("listitem")
+    .filter({ hasText: "Your message" });
+  await message.getByRole("button", { name: "Edit" }).click();
+  const field = page.getByLabel("Text for the model");
+  await expect(field).toHaveValue(/^Create a UsersService/);
+  await field.fill(" ");
+  await expect(page.getByRole("button", { name: "Save text" })).toBeDisabled();
+  await field.fill("Use signals");
+  await page.getByRole("button", { name: "Save text" }).click();
+  await expect(context).toContainText("Changes not sent yet: 2");
+  await context.getByRole("button", { name: "Raw request" }).click();
+  await expect(main).toContainText("Preview, not sent: step 2");
+  await expect(page.locator(".monaco-editor .view-line").nth(1)).toContainText(
+    "claude-haiku-5-5",
+  );
+  await page.locator(".monaco-editor .view-line").first().click();
+  await page.keyboard.press("Control+End");
+  await expect(main).toContainText("[content removed]");
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("PageUp");
+  await expect(main).toContainText("Use signals");
+  await page.screenshot({ path: test.info().outputPath("preview.png") });
+  // The editor draws only a part: the whole preview is checked here.
+  const preview = await page.evaluate(async () => {
+    interface Context {
+      items: { id: string; source: string }[];
+    }
+    const { agentApi } = globalThis as unknown as {
+      agentApi: {
+        getState(): Promise<{ steps: { id: string }[] }>;
+        readStep(id: string): Promise<{ context: Context }>;
+        previewStep(id: string, changes: object[]): Promise<unknown>;
+      };
+    };
+    const id = (await agentApi.getState()).steps[1]?.id ?? "";
+    const { items } = (await agentApi.readStep(id)).context;
+    const item = items.find(({ source }) => source.includes("orders-old"));
+    return JSON.stringify(
+      await agentApi.previewStep(id, [{ itemId: item?.id, state: "off" }]),
+    );
+  });
+  expect(preview).toContain("[content removed]");
+  expect(preview).not.toContain("OrdersService");
+  expect(savedRequest(2)).toEqual(saved);
+
+  // The draft is found again after looking at another step.
+  await steps().first().click();
+  await expect(main).toContainText("Request of step 1");
+  await expect(context).not.toContainText("Changes not sent yet");
+  await steps().nth(1).click();
+  await message.getByRole("button", { name: "Undo" }).click();
+  await expect(context).toContainText("Changes not sent yet: 1");
+  await context.getByRole("button", { name: "Reset all" }).click();
+  await expect(given).toBeChecked();
+  await expect(main).toContainText("Request of step 2");
+  await page.getByRole("button", { name: "Close request" }).click();
+  await main.getByRole("button", { name: "new BehaviorSubject" }).click();
   // The same in the whole file, where a line of another block is no trap.
   await page.getByRole("button", { name: "Whole file" }).click();
   const codeLine = page.locator(".monaco-editor .view-line");

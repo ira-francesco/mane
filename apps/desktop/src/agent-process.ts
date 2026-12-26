@@ -24,7 +24,12 @@ import {
 import { openProject, workingCopyDir } from "./projects.js";
 import { decideBlock, sessionChanges, useDiskFile } from "./reviews.js";
 import { loadScriptedModel } from "./scripted-model.js";
-import { recoverSessions, runSessionTurn, stepContext } from "./turns.js";
+import {
+  recoverSessions,
+  runSessionTurn,
+  stepContext,
+  stepPreview,
+} from "./turns.js";
 
 const [, , dataDir, fakeScript] = process.argv;
 if (!dataDir) throw new Error("The app data folder is missing.");
@@ -116,6 +121,11 @@ async function answer(
       const context = stepContext(log, request.sessionId, request.stepId);
       return { type: "step-read", requestId, context };
     }
+    case "preview-step": {
+      const { sessionId, stepId, changes } = request;
+      const preview = stepPreview(log, sessionId, stepId, changes);
+      return { type: "step-previewed", requestId, request: preview };
+    }
     case "list-changes": {
       const changes = await sessionChanges(data, log, request.sessionId);
       return { type: "changes-listed", requestId, changes };
@@ -136,6 +146,7 @@ const FAILURES = {
   "list-files": "files-failed",
   "read-file": "file-failed",
   "read-step": "step-failed",
+  "preview-step": "step-failed",
   "list-changes": "review-failed",
   "decide-block": "review-failed",
   "use-disk-file": "review-failed",

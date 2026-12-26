@@ -22,7 +22,9 @@ export {
   type ToolResult,
 } from "./tools/index.js";
 export {
+  applyChanges,
   describeContext,
+  previewRequest,
   type ItemPart,
   type RequestParts,
 } from "./context.js";

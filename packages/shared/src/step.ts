@@ -26,6 +26,44 @@ export const contextItemSchema = z.strictObject({
   editedText: z.string().optional(),
 });
 
+/**
+ * What the user may do to an item before starting again from a step. A tool
+ * call must keep its answer and the words of the model stay its own.
+ */
+export const ITEM_CONTROLS: Readonly<
+  Record<
+    z.output<typeof contextItemSchema>["kind"],
+    { canTurnOff: boolean; canEdit: boolean }
+  >
+> = {
+  instruction: { canTurnOff: true, canEdit: true },
+  user: { canTurnOff: false, canEdit: true },
+  // Not edited: the agent could read the real file again and find another text.
+  file: { canTurnOff: true, canEdit: false },
+  search: { canTurnOff: true, canEdit: false },
+  assistant: { canTurnOff: false, canEdit: false },
+  edit: { canTurnOff: false, canEdit: false },
+  "tool-error": { canTurnOff: false, canEdit: false },
+};
+
+/** The API refuses an empty text. */
+export const isBlank = (text: string): boolean => text.trim() === "";
+
+export const itemChangeSchema = z.discriminatedUnion("state", [
+  z.strictObject({
+    itemId: z.string().min(1).max(64),
+    state: z.literal("off"),
+  }),
+  z.strictObject({
+    itemId: z.string().min(1).max(64),
+    state: z.literal("edited"),
+    text: z
+      .string()
+      .max(100_000)
+      .refine((text) => !isBlank(text)),
+  }),
+]);
+
 export const stepStatusSchema = z.enum([
   "pending",
   "done",
@@ -85,6 +123,7 @@ export const lineOriginSchema = z.strictObject({
 });
 
 export type LineOrigin = z.output<typeof lineOriginSchema>;
+export type ItemChange = z.output<typeof itemChangeSchema>;
 export type ContextItem = z.output<typeof contextItemSchema>;
 export type StepStatus = z.output<typeof stepStatusSchema>;
 export type Usage = z.output<typeof usageSchema>;

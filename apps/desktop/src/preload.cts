@@ -14,6 +14,7 @@ const channels: typeof Shared.IPC = {
   listFiles: "app:list-files",
   readFile: "app:read-file",
   readStep: "app:read-step",
+  previewStep: "app:preview-step",
   sendMessage: "app:send-message",
   cancelTurn: "app:cancel-turn",
   listChanges: "app:list-changes",
@@ -33,6 +34,8 @@ const api: Shared.PreloadApi = {
   listFiles: () => ipcRenderer.invoke(channels.listFiles),
   readFile: (path) => ipcRenderer.invoke(channels.readFile, path),
   readStep: (stepId) => ipcRenderer.invoke(channels.readStep, stepId),
+  previewStep: (stepId, changes) =>
+    ipcRenderer.invoke(channels.previewStep, stepId, changes),
   sendMessage: (message) => ipcRenderer.invoke(channels.sendMessage, message),
   cancelTurn: () => ipcRenderer.invoke(channels.cancelTurn),
   listChanges: () => ipcRenderer.invoke(channels.listChanges),

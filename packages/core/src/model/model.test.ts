@@ -150,9 +150,14 @@ describe("buildRequest", () => {
       "end with",
     ],
     [
-      "an item switched off",
+      "a message switched off",
       [{ ...question, state: "off" as const }],
-      "not supported",
+      "cannot be switched off",
+    ],
+    [
+      "an edited item without its text",
+      [{ ...question, state: "edited" as const }],
+      "needs a text",
     ],
   ])("refuses %s", (_, items, message) => {
     expect(() => buildRequest(items, params)).toThrow(message);

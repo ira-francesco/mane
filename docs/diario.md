@@ -82,3 +82,6 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Righe cliccabili anche nei blocchi da approvare,** non solo nel file intero: è lì che l'utente si accorge dell'errore.
 - **Il pannello mostra il testo preso dalla richiesta salvata,** alla posizione dell'elemento. Scartato il testo dell'elemento: è una copia, e se divergesse il pannello mostrerebbe qualcosa che il modello non ha ricevuto.
 - **Richiesta grezza al centro, nell'editor.** Scartato il pannello destro, troppo stretto per leggere JSON.
+- **Cambiamenti agli elementi tenuti come bozza nella finestra.** Scartato il database: aggiungerebbe dati senza un passo a cui appartenere.
+- **Anteprima costruita dal nucleo, con la stessa funzione della richiesta vera.** Scartato il calcolo nella finestra: potrebbe differire da ciò che verrà inviato.
+- **Le istruzioni si possono anche modificare,** non solo togliere. I file letti no: l'agente potrebbe rileggere quello vero e trovare un testo diverso.

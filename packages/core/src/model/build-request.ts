@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { ContextItem } from "@mane/shared";
+import { isBlank, ITEM_CONTROLS, type ContextItem } from "@mane/shared";
 import * as z from "zod";
 import type { ToolDefinition } from "../tools/index.js";
 import { contentBlockSchema, type MessageRequest } from "./model-client.js";
@@ -19,12 +19,34 @@ export type RequestPath = readonly (string | number)[];
 
 export interface TracedRequest {
   request: MessageRequest;
-  /** Where each item went, by item id. An empty answer goes nowhere. */
+  /**
+   * Where each item went, by item id. An empty answer and an instruction
+   * switched off go nowhere.
+   */
   places: Map<string, RequestPath>;
 }
 
+/** Stands for a result switched off: its call must still have an answer. */
+export const REMOVED_CONTENT = "[content removed]";
+
+/** Refuses a state that this kind of item cannot have. */
+function checkState({ kind, state, editedText }: ContextItem): void {
+  const { canTurnOff, canEdit } = ITEM_CONTROLS[kind];
+  if (state === "off" && !canTurnOff) {
+    throw new Error(`An item of kind ${kind} cannot be switched off`);
+  }
+  if (state !== "edited") return;
+  if (!canEdit) throw new Error(`An item of kind ${kind} cannot be edited`);
+  if (editedText === undefined || isBlank(editedText)) {
+    throw new Error("An edited item needs a text");
+  }
+}
+
 function textOf(item: ContextItem): string {
-  return z.string().parse(item.content);
+  if (item.state === "off") return REMOVED_CONTENT;
+  return z
+    .string()
+    .parse(item.state === "edited" ? item.editedText : item.content);
 }
 
 /**
@@ -64,12 +86,11 @@ export function traceRequest(
   };
 
   for (const item of items) {
-    // Switching items off and editing them arrives in task 3.1.
-    if (item.state !== "on")
-      throw new Error(`Items that are ${item.state} are not supported yet`);
+    checkState(item);
 
     switch (item.kind) {
       case "instruction":
+        if (item.state === "off") break;
         places.set(item.id, ["system", system.length]);
         system.push({ type: "text", text: textOf(item) });
         break;

@@ -3,6 +3,7 @@ import * as z from "zod";
 import {
   apiKeySchema,
   decisionSchema,
+  itemChangesSchema,
   fileChangeSchema,
   messageSchema,
   projectSchema,
@@ -37,6 +38,13 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
     requestId: z.string(),
     sessionId: z.uuid(),
     stepId: stepIdSchema,
+  }),
+  z.strictObject({
+    type: z.literal("preview-step"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    stepId: stepIdSchema,
+    changes: itemChangesSchema,
   }),
   z.strictObject({
     type: z.literal("send-message"),
@@ -97,6 +105,11 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("step-read"),
     requestId: z.string(),
     context: stepContextSchema,
+  }),
+  z.strictObject({
+    type: z.literal("step-previewed"),
+    requestId: z.string(),
+    request: z.unknown(),
   }),
   z.strictObject({
     type: z.literal("changes-listed"),

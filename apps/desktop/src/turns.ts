@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   contentBlockSchema,
   describeContext,
+  previewRequest,
   recoverInterruptedSteps,
   runTurn,
   SnapshotRepository,
@@ -10,6 +11,7 @@ import {
   type StepLog,
 } from "@mane/core";
 import type {
+  ItemChange,
   Step,
   StepContext,
   StepEntry,
@@ -52,14 +54,29 @@ export function summarize(step: Step): StepSummary {
   };
 }
 
+function sessionStep(log: StepLog, sessionId: string, stepId: string): Step {
+  const step = log.getStep(stepId);
+  if (step?.sessionId !== sessionId) throw new Error("Unknown step");
+  return step;
+}
+
+/** The request of a step with some changes. Nothing is saved nor sent. */
+export function stepPreview(
+  log: StepLog,
+  sessionId: string,
+  stepId: string,
+  changes: readonly ItemChange[],
+): unknown {
+  return previewRequest(sessionStep(log, sessionId, stepId), changes);
+}
+
 /** What the model was given in a step, which must be of this session. */
 export function stepContext(
   log: StepLog,
   sessionId: string,
   stepId: string,
 ): StepContext {
-  const step = log.getStep(stepId);
-  if (step?.sessionId !== sessionId) throw new Error("Unknown step");
+  const step = sessionStep(log, sessionId, stepId);
   const { items, settings } = describeContext(step);
   return {
     stepId,

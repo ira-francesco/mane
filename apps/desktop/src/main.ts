@@ -7,6 +7,7 @@ import {
   IPC,
   noArgumentsSchema,
   openFolderArgumentsSchema,
+  previewStepArgumentsSchema,
   readFileArgumentsSchema,
   readStepArgumentsSchema,
   sendMessageArgumentsSchema,
@@ -241,6 +242,9 @@ async function start(): Promise<void> {
   );
   handle(IPC.readStep, readStepArgumentsSchema, (stepId) =>
     controller.readStep(stepId),
+  );
+  handle(IPC.previewStep, previewStepArgumentsSchema, (stepId, changes) =>
+    controller.previewStep(stepId, changes),
   );
   handle(IPC.sendMessage, sendMessageArgumentsSchema, (message) =>
     controller.sendMessage(message),

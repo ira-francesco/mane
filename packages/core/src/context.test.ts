@@ -1,9 +1,21 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import type { ContextItem, Step } from "@mane/shared";
+import {
+  ITEM_CONTROLS,
+  type ContextItem,
+  type ItemChange,
+  type Step,
+} from "@mane/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAgentSession, runTurn } from "./agent/run-turn.js";
-import { describeContext, valueAt } from "./context.js";
+import {
+  applyChanges,
+  describeContext,
+  previewRequest,
+  valueAt,
+} from "./context.js";
+import type { RequestParams } from "./model/build-request.js";
+import { traceRequest } from "./model/build-request.js";
 import { FakeModelClient } from "./model/fake-model-client.js";
 import type { ModelClient } from "./model/model-client.js";
 import { SnapshotRepository } from "./snapshot-repo.js";
@@ -212,6 +224,139 @@ describe("describeContext", { timeout: 30_000 }, () => {
       item.kind === "user" ? { ...item, content: "Something else" } : item,
     );
     expect(() => describeContext({ ...step, items })).toThrow("does not match");
+  });
+});
+
+/** The rules of the API a changed request could break. */
+function expectValid(request: ReturnType<typeof previewRequest>): void {
+  const { messages, system } = request;
+  expect(system).not.toEqual([]);
+  expect(messages[0]?.role).toBe("user");
+  expect(messages.at(-1)?.role).toBe("user");
+  let waiting: string[] = [];
+  for (const { role, content } of messages) {
+    const answered: string[] = [];
+    if (typeof content === "string") expect(content.trim()).not.toBe("");
+    else {
+      expect(content.length).toBeGreaterThan(0);
+      for (const block of content) {
+        if (block.type === "tool_result") answered.push(block.tool_use_id);
+        if (block.type === "text") expect(block.text.trim()).not.toBe("");
+      }
+    }
+    if (role === "user") {
+      // Every call has its answer in the very next message.
+      expect(answered).toEqual(waiting);
+      waiting = [];
+    } else {
+      waiting = (typeof content === "string" ? [] : content).flatMap((block) =>
+        block.type === "tool_use" ? [block.id] : [],
+      );
+    }
+  }
+  expect(waiting).toEqual([]);
+}
+
+describe("previewRequest", { timeout: 30_000 }, () => {
+  async function lastStep(): Promise<Step> {
+    const step = (await conversation()).at(-1);
+    if (!step) throw new Error("No step.");
+    return step;
+  }
+  const off = (itemId: string): ItemChange => ({ itemId, state: "off" });
+  const edited = (itemId: string, text = "New text"): ItemChange => ({
+    itemId,
+    state: "edited",
+    text,
+  });
+
+  it("allows or refuses every change on every kind of item", async () => {
+    const step = await lastStep();
+    const allowed: string[] = [];
+    for (const item of step.items) {
+      const { canTurnOff, canEdit } = ITEM_CONTROLS[item.kind];
+      for (const [change, can] of [
+        [off(item.id), canTurnOff],
+        [edited(item.id), canEdit],
+      ] as const) {
+        if (!can) {
+          expect(() => previewRequest(step, [change])).toThrow("cannot be");
+          continue;
+        }
+        allowed.push(`${item.kind} ${change.state}`);
+        const request = previewRequest(step, [change]);
+        expectValid(request);
+        // Only that item is different.
+        const saved = step.request as RequestParams;
+        const { places } = traceRequest(
+          applyChanges(step.items, [change]),
+          saved,
+        );
+        const path = places.get(item.id);
+        if (change.state === "off" && item.kind === "instruction") {
+          expect(path).toBeUndefined();
+          expect(request).not.toHaveProperty("system");
+          expect(request.messages).toEqual(
+            (step.request as typeof request).messages,
+          );
+          continue;
+        }
+        const part = valueAt(request, path ?? []) as Record<string, unknown>;
+        const key = "content" in part ? "content" : "text";
+        expect(part[key]).toBe(
+          change.state === "off" ? "[content removed]" : "New text",
+        );
+        part[key] = item.content;
+        expect(request).toEqual(step.request);
+      }
+    }
+    expect(new Set(allowed)).toEqual(
+      new Set([
+        "instruction off",
+        "instruction edited",
+        "user edited",
+        "file off",
+        "search off",
+      ]),
+    );
+  });
+
+  it("stays valid with every allowed change together", async () => {
+    const step = await lastStep();
+    const changes = step.items.flatMap((item) => {
+      const { canTurnOff, canEdit } = ITEM_CONTROLS[item.kind];
+      if (canTurnOff) return [off(item.id)];
+      return canEdit ? [edited(item.id)] : [];
+    });
+    expect(changes.length).toBeGreaterThan(4);
+    expectValid(previewRequest(step, changes));
+  });
+
+  it("changes neither the step nor, without changes, the request", async () => {
+    const step = await lastStep();
+    const file = step.items.find((item) => item.kind === "file");
+    previewRequest(step, [off(file?.id ?? "")]);
+    expect(log.getStep(step.id)).toEqual(step);
+    expect(JSON.stringify(previewRequest(step, []))).toBe(
+      JSON.stringify(step.request),
+    );
+    // The original text is kept next to the new one.
+    const message = step.items.find((item) => item.kind === "user");
+    expect(
+      applyChanges(step.items, [edited(message?.id ?? "")]).find(
+        (item) => item.id === message?.id,
+      ),
+    ).toEqual({ ...message, state: "edited", editedText: "New text" });
+  });
+
+  it("refuses an empty text, an unknown item and two changes", async () => {
+    const step = await lastStep();
+    const id = step.items.find((item) => item.kind === "user")?.id ?? "";
+    expect(() => previewRequest(step, [edited(id, " \n")])).toThrow("a text");
+    expect(() => previewRequest(step, [off("nothing")])).toThrow("Unknown");
+    expect(() => previewRequest(step, [edited(id), edited(id)])).toThrow(
+      "twice",
+    );
   });
 });
 

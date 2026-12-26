@@ -66,7 +66,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 ## Fase 3. Ritorno
 
-- [ ] **3.1 Interruttori e modifica del testo** per gli elementi che lo permettono.
+- [x] **3.1 Interruttori e modifica del testo** per gli elementi che lo permettono.
   Verifica: la richiesta risultante è valida per ogni tipo di elemento.
 - [ ] **3.2 "Riparti da qui"** con ramo nuovo.
   Verifica: file identici a `filesBefore`, ramo originale invariato.

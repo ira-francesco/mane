@@ -14,8 +14,10 @@ import type {
   Decision,
   FileChange,
   FileContentResult,
+  ItemChange,
   Project,
   StepContextResult,
+  StepPreviewResult,
   StepSummary,
   Turn,
 } from "@mane/shared";
@@ -81,16 +83,23 @@ interface OpenedFile {
       <div class="code">
         @if (rawRequest(); as raw) {
           <header>
-            <h2>{{ strings.rawRequestOf }} {{ raw.step }}</h2>
+            <h2>
+              {{ raw.isPreview ? strings.previewOf : strings.rawRequestOf }}
+              {{ raw.step }}
+            </h2>
             <button type="button" (click)="rawOpen.set(false)">
               {{ strings.closeRequest }}
             </button>
           </header>
-          <app-code-editor
-            path="request.txt"
-            [content]="raw.text"
-            [wrap]="true"
-          />
+          @if (raw.error; as code) {
+            <p role="alert">{{ strings.errors[code] }}</p>
+          } @else if (raw.text !== null) {
+            <app-code-editor
+              path="request.txt"
+              [content]="raw.text"
+              [wrap]="true"
+            />
+          }
         } @else if (selected(); as path) {
           <header>
             <h2>{{ visible(path) }}</h2>
@@ -187,6 +196,9 @@ interface OpenedFile {
             [steps]="steps()"
             [rawOpen]="rawOpen()"
             (toggleRaw)="rawOpen.set(!rawOpen())"
+            [changes]="itemChanges()"
+            (changeItem)="changeItem($event.itemId, $event.change)"
+            (resetChanges)="setItemChanges(noChanges)"
           />
         } @else {
           <p role="alert">{{ strings.errors[result.error] }}</p>
@@ -339,9 +351,30 @@ export class Workspace {
     const result = this.context();
     if (!this.rawOpen() || result?.kind !== "context") return null;
     const { stepId, request } = result.context;
-    const index = this.steps().findIndex((step) => step.id === stepId);
-    return { step: index + 1, text: requestText(request) };
+    const step = this.steps().findIndex(({ id }) => id === stepId) + 1;
+    if (this.itemChanges().size === 0) {
+      const text = requestText(request);
+      return { step, isPreview: false, text, error: null };
+    }
+    const preview = this.preview();
+    return {
+      step,
+      isPreview: true,
+      // Nothing until it is ready: never the old request with this title.
+      text: preview?.kind === "preview" ? requestText(preview.request) : null,
+      error: preview?.kind === "error" ? preview.error : null,
+    };
   });
+  protected readonly noChanges: ReadonlyMap<string, ItemChange> = new Map();
+  /** Changes prepared by the user, by step. Kept here only, never saved. */
+  readonly #drafts = signal<
+    ReadonlyMap<string, ReadonlyMap<string, ItemChange>>
+  >(new Map());
+  protected readonly itemChanges = computed(
+    () => this.#drafts().get(this.selectedStep() ?? "") ?? this.noChanges,
+  );
+  /** The request with the changes, built by the agent like a real one. */
+  protected readonly preview = signal<StepPreviewResult | null>(null);
   /** Changes also when the step ends: only then its tokens are known. */
   readonly #stepToRead = computed(() => {
     const id = this.selectedStep();
@@ -362,6 +395,15 @@ export class Workspace {
       untracked(() => void this.#readStep(key));
     });
     effect(() => {
+      const id = this.selectedStep();
+      const changes = this.itemChanges();
+      const wanted = this.rawOpen() && changes.size > 0;
+      untracked(() => {
+        this.preview.set(null);
+        if (wanted && id !== null) void this.#readPreview(id, changes);
+      });
+    });
+    effect(() => {
       const revision = this.revision();
       untracked(() => {
         if (revision > 0) void this.#refresh(this.projectId());
@@ -372,6 +414,19 @@ export class Workspace {
   protected chooseStep(id: string): void {
     this.chosenLine.set(null);
     this.#pickedStep.set(id);
+  }
+
+  protected changeItem(itemId: string, change: ItemChange | null): void {
+    const changes = new Map(this.itemChanges());
+    if (change) changes.set(itemId, change);
+    else changes.delete(itemId);
+    this.setItemChanges(changes);
+  }
+
+  protected setItemChanges(changes: ReadonlyMap<string, ItemChange>): void {
+    const id = this.selectedStep();
+    if (id === null) return;
+    this.#drafts.update((drafts) => new Map(drafts).set(id, changes));
   }
 
   /** The line is no longer there, but its step stays on the screen. */
@@ -477,6 +532,7 @@ export class Workspace {
     this.opened.set(null);
     this.chosenLine.set(null);
     this.#pickedStep.set(null);
+    this.#drafts.set(new Map());
     this.rawOpen.set(false);
     this.changes.set([]);
     this.reviewError.set(null);
@@ -509,6 +565,22 @@ export class Workspace {
     }
     // Another step was chosen, or this one ended, while waiting.
     if (key === this.#stepToRead()) this.context.set(result);
+  }
+
+  async #readPreview(
+    id: string,
+    changes: ReadonlyMap<string, ItemChange>,
+  ): Promise<void> {
+    let result: StepPreviewResult;
+    try {
+      result = await this.#bridge.previewStep(id, [...changes.values()]);
+    } catch (error) {
+      console.error(error);
+      result = { kind: "error", error: "step-failed" };
+    }
+    // Something else was changed, or chosen, while waiting.
+    if (id !== this.selectedStep() || changes !== this.itemChanges()) return;
+    this.preview.set(result);
   }
 
   async #read(path: string, id: string): Promise<void> {

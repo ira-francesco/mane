@@ -7,8 +7,10 @@ import type {
   CommandResult,
   FileContentResult,
   FileList,
+  ItemChange,
   Project,
   StepContextResult,
+  StepPreviewResult,
   StepSummary,
   Turn,
 } from "@mane/shared";
@@ -162,6 +164,22 @@ export class AppController {
     });
     return reply.type === "step-read"
       ? { kind: "context", context: reply.context }
+      : { kind: "error", error: errorOf(reply, "step-failed") };
+  }
+
+  async previewStep(
+    stepId: string,
+    changes: ItemChange[],
+  ): Promise<StepPreviewResult> {
+    if (!this.#project) return { kind: "error", error: "no-project" };
+    const reply = await this.#agent.request({
+      type: "preview-step",
+      sessionId: this.#project.id,
+      stepId,
+      changes,
+    });
+    return reply.type === "step-previewed"
+      ? { kind: "preview", request: reply.request }
       : { kind: "error", error: errorOf(reply, "step-failed") };
   }
 

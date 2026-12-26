@@ -4,10 +4,17 @@ import {
   Component,
   computed,
   input,
+  linkedSignal,
   output,
   signal,
 } from "@angular/core";
-import type { StepContext, StepSummary } from "@mane/shared";
+import {
+  isBlank,
+  ITEM_CONTROLS,
+  type ItemChange,
+  type StepContext,
+  type StepSummary,
+} from "@mane/shared";
 import { partText, settingsText, visibleLines } from "./request-text";
 import { STRINGS } from "./strings";
 import { visibleText } from "./visible-text";
@@ -15,7 +22,12 @@ import { visibleText } from "./visible-text";
 /** Not the id of an item: those are UUIDs. */
 const SETTINGS = "settings";
 
-/** What the model was given in one step. Read only, and shown as text. */
+type Item = StepContext["items"][number];
+
+/**
+ * What the model was given in one step, shown as text. The user can prepare
+ * some changes: the step itself never changes.
+ */
 @Component({
   selector: "app-context-panel",
   imports: [NgTemplateOutlet],
@@ -39,6 +51,14 @@ const SETTINGS = "settings";
         {{ strings.noTokens }}
       }
     </p>
+    @if (changes().size > 0) {
+      <p class="pending">
+        {{ strings.pendingChanges }}: {{ changes().size }}
+        <button type="button" (click)="resetChanges.emit()">
+          {{ strings.resetChanges }}
+        </button>
+      </p>
+    }
     <ul>
       @for (item of items(); track item.id) {
         <li>
@@ -53,21 +73,75 @@ const SETTINGS = "settings";
               <span>{{ item.source }}</span>
             }
             <small>
+              @if (item.change; as change) {
+                <mark>{{ strings.itemStates[change.state] }}</mark>
+              }
               @if (item.enteredAtStep === context().stepId) {
                 <mark>{{ strings.newItem }}</mark>
               } @else if (item.enteredAtStep !== null) {
                 {{ strings.sinceStep }} {{ numberOf(item.enteredAtStep) }}
               }
-              @if (item.tokens !== null) {
+              @if (item.tokens !== null && !item.change) {
                 ~{{ format(item.tokens) }}
               }
             </small>
           </button>
-          @if (open().has(item.id)) {
+          @if (item.controls.canTurnOff || item.controls.canEdit) {
+            <div class="controls">
+              @if (item.controls.canTurnOff) {
+                <label>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [attr.aria-description]="item.label + ' ' + item.source"
+                    [checked]="item.change?.state !== 'off'"
+                    (change)="toggleGiven(item)"
+                  />
+                  {{ strings.giveToModel }}
+                </label>
+              }
+              @if (item.controls.canEdit && editing()?.id !== item.id) {
+                <button
+                  type="button"
+                  [attr.aria-description]="item.label"
+                  (click)="startEditing(item)"
+                >
+                  {{ strings.editItem }}
+                </button>
+              }
+              @if (item.change) {
+                <button
+                  type="button"
+                  [attr.aria-description]="item.label + ' ' + item.source"
+                  (click)="undo(item.id)"
+                >
+                  {{ strings.undoItem }}
+                </button>
+              }
+            </div>
+          }
+          @if (editing()?.id === item.id) {
+            <form (submit)="saveText($event, item)">
+              <textarea
+                rows="8"
+                [attr.aria-label]="strings.editedText"
+                [value]="editing()!.text"
+                (input)="
+                  editing.set({ id: item.id, text: $any($event.target).value })
+                "
+              ></textarea>
+              <button type="submit" [disabled]="isBlank(editing()!.text)">
+                {{ strings.saveItem }}
+              </button>
+              <button type="button" (click)="editing.set(null)">
+                {{ strings.cancel }}
+              </button>
+            </form>
+          } @else if (open().has(item.id)) {
             <ng-container
               *ngTemplateOutlet="
                 content;
-                context: { $implicit: textOf(item.path) }
+                context: { $implicit: shownText(item) }
               "
             />
           }
@@ -150,9 +224,33 @@ const SETTINGS = "settings";
       margin-left: auto;
       color: #555;
     }
+    mark {
+      margin-right: 0.25rem;
+      padding: 0 0.2rem;
+    }
     button[aria-pressed="true"],
     button[aria-expanded="true"] {
       background: #dbe7ff;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0 0.5rem 0.35rem;
+      font-size: 0.8rem;
+    }
+    .pending {
+      background: #fff6d6;
+    }
+    form {
+      padding: 0 0.5rem 0.5rem;
+    }
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      resize: vertical;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.8rem;
     }
     .content {
       max-height: 24rem;
@@ -174,6 +272,17 @@ export class ContextPanel {
   /** True while the whole request is shown elsewhere. */
   readonly rawOpen = input.required<boolean>();
   readonly toggleRaw = output();
+  /** What the user changed in this step, by item id. */
+  readonly changes = input.required<ReadonlyMap<string, ItemChange>>();
+  /** `null` takes the item back to how it was sent. */
+  readonly changeItem = output<{ itemId: string; change: ItemChange | null }>();
+  readonly resetChanges = output();
+  /** The text being written. Left when another step is shown. */
+  protected readonly editing = linkedSignal<
+    string,
+    { id: string; text: string } | null
+  >({ source: () => this.context().stepId, computation: () => null });
+  protected readonly isBlank = isBlank;
   protected readonly strings = STRINGS;
   protected readonly settings = SETTINGS;
   /** Items keep their id: one left open stays open in the next step. */
@@ -187,6 +296,8 @@ export class ContextPanel {
         ...item,
         label: isNotice ? STRINGS.appNotice : STRINGS.itemKinds[item.kind],
         source: named ? visibleText(item.source) : "",
+        controls: ITEM_CONTROLS[item.kind],
+        change: this.changes().get(item.id),
       };
     }),
   );
@@ -202,8 +313,48 @@ export class ContextPanel {
     });
   }
 
-  protected textOf(path: StepContext["items"][number]["path"]): string {
-    return visibleLines(partText(this.context().request, path));
+  /** The text as it is now. An item switched off still shows what it was. */
+  #textOf(item: Item): string {
+    const change = this.changes().get(item.id);
+    return change?.state === "edited" ? change.text : this.#sentText(item);
+  }
+
+  #sentText(item: Item): string {
+    return partText(this.context().request, item.path);
+  }
+
+  protected shownText(item: Item): string {
+    return visibleLines(this.#textOf(item));
+  }
+
+  protected toggleGiven({ id }: Item): void {
+    const isOff = this.changes().get(id)?.state === "off";
+    this.changeItem.emit({
+      itemId: id,
+      change: isOff ? null : { itemId: id, state: "off" },
+    });
+  }
+
+  protected undo(itemId: string): void {
+    if (this.editing()?.id === itemId) this.editing.set(null);
+    this.changeItem.emit({ itemId, change: null });
+  }
+
+  protected startEditing(item: Item): void {
+    this.editing.set({ id: item.id, text: this.#textOf(item) });
+  }
+
+  protected saveText(event: Event, item: Item): void {
+    event.preventDefault();
+    const text = this.editing()?.text;
+    if (text === undefined || isBlank(text)) return;
+    // A text field gives back only simple line endings.
+    const same = text === this.#sentText(item).replaceAll("\r\n", "\n");
+    this.changeItem.emit({
+      itemId: item.id,
+      change: same ? null : { itemId: item.id, state: "edited", text },
+    });
+    this.editing.set(null);
   }
 
   protected numberOf(stepId: string): number {

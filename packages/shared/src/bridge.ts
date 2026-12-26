@@ -1,5 +1,10 @@
 import * as z from "zod";
-import { contextItemSchema, lineOriginSchema } from "./step.js";
+import {
+  contextItemSchema,
+  itemChangeSchema,
+  lineOriginSchema,
+  type ItemChange,
+} from "./step.js";
 
 export const agentStatusSchema = z.enum(["starting", "running", "crashed"]);
 export type AgentStatus = z.infer<typeof agentStatusSchema>;
@@ -155,7 +160,15 @@ export const stepContextResultSchema = z.discriminatedUnion("kind", [
 ]);
 export type StepContextResult = z.infer<typeof stepContextResultSchema>;
 
+/** The request a step would have with some changes. It is not sent. */
+export const stepPreviewResultSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("preview"), request: z.unknown() }),
+  z.strictObject({ kind: z.literal("error"), error: commandErrorSchema }),
+]);
+export type StepPreviewResult = z.infer<typeof stepPreviewResultSchema>;
+
 export const stepIdSchema = z.string().min(1).max(64);
+export const itemChangesSchema = z.array(itemChangeSchema).max(1000);
 
 export const changeBlockSchema = z.strictObject({
   id: z.string().min(1).max(64),
@@ -200,6 +213,7 @@ export const IPC = {
   listFiles: "app:list-files",
   readFile: "app:read-file",
   readStep: "app:read-step",
+  previewStep: "app:preview-step",
   sendMessage: "app:send-message",
   cancelTurn: "app:cancel-turn",
   listChanges: "app:list-changes",
@@ -214,6 +228,10 @@ export const noArgumentsSchema = z.tuple([]);
 export const setApiKeyArgumentsSchema = z.tuple([apiKeySchema]);
 export const readFileArgumentsSchema = z.tuple([relativePathSchema]);
 export const readStepArgumentsSchema = z.tuple([stepIdSchema]);
+export const previewStepArgumentsSchema = z.tuple([
+  stepIdSchema,
+  itemChangesSchema,
+]);
 export const sendMessageArgumentsSchema = z.tuple([messageSchema]);
 export const answerCloseArgumentsSchema = z.tuple([z.boolean()]);
 export const openFolderArgumentsSchema = z.tuple([z.boolean()]);
@@ -237,6 +255,7 @@ export interface PreloadApi {
   listFiles(): Promise<unknown>;
   readFile(path: string): Promise<unknown>;
   readStep(stepId: string): Promise<unknown>;
+  previewStep(stepId: string, changes: ItemChange[]): Promise<unknown>;
   sendMessage(message: string): Promise<unknown>;
   cancelTurn(): Promise<unknown>;
   listChanges(): Promise<unknown>;
@@ -266,6 +285,11 @@ export interface AppBridge {
   readFile(path: string): Promise<FileContentResult>;
   /** What the model was given in a step of the opened folder. */
   readStep(stepId: string): Promise<StepContextResult>;
+  /** Changes nothing and sends nothing to the model. */
+  previewStep(
+    stepId: string,
+    changes: ItemChange[],
+  ): Promise<StepPreviewResult>;
   /** Resolves once the turn has started; its steps arrive with the state. */
   sendMessage(message: string): Promise<CommandResult>;
   cancelTurn(): Promise<void>;

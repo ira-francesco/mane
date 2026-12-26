@@ -1,9 +1,11 @@
-import type { Step } from "@mane/shared";
+import type { ContextItem, ItemChange, Step } from "@mane/shared";
 import {
+  buildRequest,
   traceRequest,
   type RequestParams,
   type RequestPath,
 } from "./model/build-request.js";
+import type { MessageRequest } from "./model/model-client.js";
 
 export interface ItemPart {
   itemId: string;
@@ -11,6 +13,43 @@ export interface ItemPart {
   path: RequestPath | null;
   /** An estimate: see `describeContext`. `null` without an answer of the API. */
   tokens: number | null;
+}
+
+/**
+ * A copy of the items with the changes of the user. The original text stays in
+ * `content`. Whether a change is allowed is checked by `buildRequest`.
+ */
+export function applyChanges(
+  items: readonly ContextItem[],
+  changes: readonly ItemChange[],
+): ContextItem[] {
+  const byId = new Map(changes.map((change) => [change.itemId, change]));
+  if (byId.size !== changes.length) throw new Error("An item changed twice");
+  const changed = items.map((item): ContextItem => {
+    const change = byId.get(item.id);
+    if (!change) return item;
+    byId.delete(item.id);
+    const rest = { ...item };
+    delete rest.editedText;
+    return change.state === "off"
+      ? { ...rest, state: "off" }
+      : { ...rest, state: "edited", editedText: change.text };
+  });
+  if (byId.size > 0) {
+    throw new Error(`Unknown items: ${[...byId.keys()].join(", ")}`);
+  }
+  return changed;
+}
+
+/** The request a saved step would have with some changes. */
+export function previewRequest(
+  step: Pick<Step, "items" | "request">,
+  changes: readonly ItemChange[],
+): MessageRequest {
+  return buildRequest(
+    applyChanges(step.items, changes),
+    step.request as RequestParams,
+  );
 }
 
 /** What the model had in front of it in one step, and how big each part was. */

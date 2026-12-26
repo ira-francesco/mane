@@ -8,6 +8,9 @@ import {
   fileListSchema,
   stepContextResultSchema,
   type StepContextResult,
+  stepPreviewResultSchema,
+  type StepPreviewResult,
+  type ItemChange,
   type FileContentResult,
   type FileList,
   type AppBridge,
@@ -60,6 +63,15 @@ export class ElectronBridge implements AppBridge {
 
   async readStep(stepId: string): Promise<StepContextResult> {
     return stepContextResultSchema.parse(await this.#api.readStep(stepId));
+  }
+
+  async previewStep(
+    stepId: string,
+    changes: ItemChange[],
+  ): Promise<StepPreviewResult> {
+    return stepPreviewResultSchema.parse(
+      await this.#api.previewStep(stepId, changes),
+    );
   }
 
   async sendMessage(message: string): Promise<CommandResult> {

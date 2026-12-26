@@ -227,14 +227,16 @@ L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro,
 3. crea un passo **fratello** di N, con lo stesso `parentId`
 4. prosegue il ciclo normale
 
-Regole per spegnere un elemento:
+Regole per cambiare un elemento (`ITEM_CONTROLS` in `packages/shared`, usate da interfaccia e nucleo):
 
-| Tipo | Quando è spento |
-| --- | --- |
-| `instruction` | Si toglie dalla richiesta |
-| `file`, `search` | Il risultato resta, con testo `[content removed]`: la chiamata deve avere la sua risposta |
-| `user` | Non si spegne, si può modificare |
-| `assistant`, `edit`, `tool-error` | Nella prima versione solo in lettura |
+| Tipo | Spegnere | Modificare |
+| --- | --- | --- |
+| `instruction` | Sì: si toglie dalla richiesta | Sì |
+| `file`, `search` | Sì: il risultato resta, con testo `[content removed]`, perché la chiamata deve avere la sua risposta | No: l'agente potrebbe rileggere il file vero |
+| `user` | No | Sì |
+| `assistant`, `edit`, `tool-error` | No | No |
+
+Il testo originale resta in `content`, quello nuovo va in `editedText` e non può essere vuoto. Finché non si riparte, i cambiamenti sono una bozza nella finestra, una per passo: si perde aprendo un'altra cartella o chiudendo l'app. `previewStep` restituisce la richiesta che ne verrebbe, costruita con `buildRequest` come quella vera, senza salvare né inviare nulla.
 
 **Esclusione nel ramo:** se un file è spento, `read_file` e `search` non devono restituirlo nei passi successivi di quel ramo. Altrimenti l'agente lo rilegge e la prova non vale più.
 
