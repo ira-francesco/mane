@@ -39,3 +39,6 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **`newItems` in ogni passo.** Scartato ricavare i risultati dalla richiesta del passo successivo: se il ciclo si ferma per un limite, andrebbero persi.
 - **Dopo un errore o un annullamento si riparte dall'ultimo passo riuscito,** così la conversazione non contiene chiamate senza risultato. Costo: il messaggio di un turno fallito al primo passo va riscritto.
 - **Limite di spesa controllato prima di ogni richiesta,** sul già speso. Scartata la stima in anticipo: richiede di contare i token ed è comunque approssimata.
+- **Errori dell'API riscritti, chiave in campi privati.** Scartato inoltrare gli errori dell'SDK: possono contenere intestazioni e risposte con la chiave.
+- **Indirizzo, credenziali e log dell'SDK impostati nel codice.** L'SDK leggerebbe `ANTHROPIC_BASE_URL` e simili dall'ambiente e potrebbe mandare la chiave altrove.
+- **Smoke test diviso in due:** la prova in `smoke.ts`, testata con il modello finto, e l'ingresso a pagamento in `smoke-main.ts`. Così non si scopre un errore dello script spendendo soldi.

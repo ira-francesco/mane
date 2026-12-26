@@ -35,7 +35,7 @@ Ogni comando nasce nel compito che lo rende possibile. Quelli segnati "da creare
 - `npm run typecheck`: solo `tsc -b`
 - `npm run lint`: solo ESLint
 - `npm run format`: formatta i file con Prettier
-- `npm run smoke`: una prova con l'API vera. **A pagamento**. Da creare nel compito 1.8
+- `npm run smoke`: una prova con l'API vera. **A pagamento**
 - `npm run dev`: apre l'app in sviluppo, con ricarica automatica. Da creare nel compito 1.9
 - `npm run package`: crea l'app installabile per il sistema in uso. Da creare nel compito 3.6
 

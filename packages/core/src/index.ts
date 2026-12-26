@@ -44,3 +44,8 @@ export {
   type TurnResult,
 } from "./agent/run-turn.js";
 export { SPENDING_LIMITS, type SpendingLimits } from "./model/config.js";
+export {
+  AnthropicModelClient,
+  ModelError,
+  type AnthropicClientOptions,
+} from "./model/anthropic-client.js";
