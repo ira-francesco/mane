@@ -2,6 +2,8 @@
 import * as z from "zod";
 import {
   apiKeySchema,
+  decisionSchema,
+  fileChangeSchema,
   messageSchema,
   projectSchema,
   relativePathSchema,
@@ -33,6 +35,25 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
     message: messageSchema,
   }),
   z.strictObject({ type: z.literal("cancel-turn") }),
+  z.strictObject({
+    type: z.literal("list-changes"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+  }),
+  z.strictObject({
+    type: z.literal("decide-block"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    path: relativePathSchema,
+    blockId: z.string().min(1).max(64),
+    decision: decisionSchema,
+  }),
+  z.strictObject({
+    type: z.literal("use-disk-file"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    path: relativePathSchema,
+  }),
 ]);
 export type ToAgentMessage = z.infer<typeof toAgentMessageSchema>;
 
@@ -67,6 +88,12 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
     ]),
   }),
   z.strictObject({
+    type: z.literal("changes-listed"),
+    requestId: z.string(),
+    changes: z.array(fileChangeSchema),
+  }),
+  z.strictObject({ type: z.literal("decided"), requestId: z.string() }),
+  z.strictObject({
     type: z.literal("request-failed"),
     requestId: z.string(),
     error: z.enum([
@@ -74,6 +101,9 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
       "folder-failed",
       "files-failed",
       "file-failed",
+      "conflict",
+      "block-changed",
+      "review-failed",
     ]),
   }),
 ]);

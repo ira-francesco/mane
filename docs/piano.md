@@ -44,7 +44,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: si apre una cartella e si legge un file.
 - [x] **1.12 Turno dal vivo:** passi e stato mentre l'agente lavora, con pulsante per annullare.
   Verifica: i passi compaiono uno alla volta.
-- [ ] **1.13 Differenze da approvare**, blocco per blocco.
+- [x] **1.13 Differenze da approvare**, blocco per blocco.
   Verifica: accettare scrive sull'originale, rifiutare no; un file cambiato fuori dall'app genera un conflitto.
 - [ ] **1.14 Prova completa con Playwright dentro Electron.**
   Verifica: una modifica su due file arriva dal prompt al disco.
@@ -92,5 +92,6 @@ Da dettagliare quando ci arriviamo.
 
 ## Idee rimandate
 
+- **Colori della sintassi nei blocchi da approvare.**
 - **Riprendere una sessione** riaprendo la stessa cartella (da decidere: modifiche non approvate e file cambiati nel frattempo).
 - **Pulizia delle vecchie copie di lavoro:** ogni apertura ne crea una e nessuna viene cancellata.

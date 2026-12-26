@@ -84,6 +84,10 @@ export const commandErrorSchema = z.enum([
   "file-failed",
   "key-missing",
   "turn-running",
+  "conflict",
+  "block-changed",
+  "review-failed",
+  "unreviewed-changes",
 ]);
 export type CommandError = z.infer<typeof commandErrorSchema>;
 
@@ -106,6 +110,35 @@ export const fileContentSchema = z.discriminatedUnion("kind", [
 ]);
 export type FileContentResult = z.infer<typeof fileContentSchema>;
 
+export const changeBlockSchema = z.strictObject({
+  id: z.string().min(1).max(64),
+  startLine: z.int().positive(),
+  removed: z.array(z.string()),
+  added: z.array(z.string()),
+  /** Unchanged lines around the block. */
+  before: z.array(z.string()),
+  after: z.array(z.string()),
+});
+export type ChangeBlock = z.infer<typeof changeBlockSchema>;
+
+export const fileChangeSchema = z.strictObject({
+  path: z.string(),
+  isNew: z.boolean(),
+  /** The user's file changed outside the app. */
+  conflict: z.boolean(),
+  blocks: z.array(changeBlockSchema),
+});
+export type FileChange = z.infer<typeof fileChangeSchema>;
+
+export const changeListSchema = z.strictObject({
+  error: commandErrorSchema.nullable(),
+  changes: z.array(fileChangeSchema),
+});
+export type ChangeList = z.infer<typeof changeListSchema>;
+
+export const decisionSchema = z.enum(["accept", "reject"]);
+export type Decision = z.infer<typeof decisionSchema>;
+
 /** A path inside the opened folder. Whether it is allowed is checked later. */
 export const relativePathSchema = z.string().min(1).max(4096);
 
@@ -119,6 +152,9 @@ export const IPC = {
   readFile: "app:read-file",
   sendMessage: "app:send-message",
   cancelTurn: "app:cancel-turn",
+  listChanges: "app:list-changes",
+  decideBlock: "app:decide-block",
+  useDiskFile: "app:use-disk-file",
   state: "app:state",
 } as const;
 
@@ -127,6 +163,13 @@ export const noArgumentsSchema = z.tuple([]);
 export const setApiKeyArgumentsSchema = z.tuple([apiKeySchema]);
 export const readFileArgumentsSchema = z.tuple([relativePathSchema]);
 export const sendMessageArgumentsSchema = z.tuple([messageSchema]);
+export const openFolderArgumentsSchema = z.tuple([z.boolean()]);
+export const decideBlockArgumentsSchema = z.tuple([
+  relativePathSchema,
+  z.string().min(1).max(64),
+  decisionSchema,
+]);
+export const useDiskFileArgumentsSchema = z.tuple([relativePathSchema]);
 
 /**
  * What the preload script exposes as `window.agentApi`. The values are
@@ -137,11 +180,18 @@ export interface PreloadApi {
   restartAgent(): Promise<unknown>;
   setApiKey(apiKey: string): Promise<unknown>;
   /** The folder is chosen in a system window, never passed as text. */
-  openFolder(): Promise<unknown>;
+  openFolder(discardChanges: boolean): Promise<unknown>;
   listFiles(): Promise<unknown>;
   readFile(path: string): Promise<unknown>;
   sendMessage(message: string): Promise<unknown>;
   cancelTurn(): Promise<unknown>;
+  listChanges(): Promise<unknown>;
+  decideBlock(
+    path: string,
+    blockId: string,
+    decision: Decision,
+  ): Promise<unknown>;
+  useDiskFile(path: string): Promise<unknown>;
   /** Returns a function that removes the listener. */
   onState(listener: (state: unknown) => void): () => void;
 }
@@ -151,13 +201,27 @@ export interface AppBridge {
   getState(): Promise<AppState>;
   restartAgent(): Promise<void>;
   setApiKey(apiKey: string): Promise<CommandResult>;
-  openFolder(): Promise<CommandResult>;
+  /**
+   * Refused with `unreviewed-changes` if some are waiting, unless the user
+   * agreed to leave them.
+   */
+  openFolder(discardChanges: boolean): Promise<CommandResult>;
   /** The files of the working copy of the opened folder. */
   listFiles(): Promise<FileList>;
   readFile(path: string): Promise<FileContentResult>;
   /** Resolves once the turn has started; its steps arrive with the state. */
   sendMessage(message: string): Promise<CommandResult>;
   cancelTurn(): Promise<void>;
+  /** What the agent changed and the user has not decided yet. */
+  listChanges(): Promise<ChangeList>;
+  /** Accepting writes the block into the user's file. */
+  decideBlock(
+    path: string,
+    blockId: string,
+    decision: Decision,
+  ): Promise<CommandResult>;
+  /** Drops the changes of the agent to a file changed outside the app. */
+  useDiskFile(path: string): Promise<CommandResult>;
   /** Returns a function that removes the listener. */
   onState(listener: (state: AppState) => void): () => void;
 }

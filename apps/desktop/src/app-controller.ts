@@ -1,6 +1,8 @@
 // What the window can do, and the state it sees. No Electron here.
 import type {
   AppState,
+  ChangeList,
+  Decision,
   CommandError,
   CommandResult,
   FileContentResult,
@@ -14,6 +16,7 @@ import {
   type AgentChild,
   type AgentEvent,
   type AgentReply,
+  type AgentRequest,
   type NoAgent,
 } from "./agent-supervisor.js";
 import type { ApiKeyStore } from "./api-key.js";
@@ -87,7 +90,7 @@ export class AppController {
     return { error: saved ? null : "key-not-saved" };
   }
 
-  async openFolder(): Promise<CommandResult> {
+  async openFolder(discardChanges: boolean): Promise<CommandResult> {
     if (this.#git === false) return { error: "git-missing" };
     // Two sessions would get mixed.
     if (this.#turn?.status === "running") return { error: "turn-running" };
@@ -95,6 +98,9 @@ export class AppController {
     if (this.#opening) return { error: null };
     this.#opening = true;
     try {
+      if (!discardChanges && (await this.listChanges()).changes.length > 0) {
+        return { error: "unreviewed-changes" };
+      }
       const folder = await this.#options.chooseFolder();
       if (folder === null) return { error: null };
       const reply = await this.#agent.request({ type: "open-folder", folder });
@@ -180,6 +186,51 @@ export class AppController {
     this.#steps = this.#steps.map((step) =>
       step.status === "pending" ? { ...step, status: "failed" } : step,
     );
+  }
+
+  async listChanges(): Promise<ChangeList> {
+    if (!this.#project) return { error: "no-project", changes: [] };
+    const reply = await this.#agent.request({
+      type: "list-changes",
+      sessionId: this.#project.id,
+    });
+    return reply.type === "changes-listed"
+      ? { error: null, changes: reply.changes }
+      : { error: errorOf(reply, "review-failed"), changes: [] };
+  }
+
+  decideBlock(
+    path: string,
+    blockId: string,
+    decision: Decision,
+  ): Promise<CommandResult> {
+    return this.#review((sessionId) => ({
+      type: "decide-block",
+      sessionId,
+      path,
+      blockId,
+      decision,
+    }));
+  }
+
+  useDiskFile(path: string): Promise<CommandResult> {
+    return this.#review((sessionId) => ({
+      type: "use-disk-file",
+      sessionId,
+      path,
+    }));
+  }
+
+  /** Decisions are taken only when the agent is not changing the files. */
+  async #review(
+    request: (sessionId: string) => AgentRequest,
+  ): Promise<CommandResult> {
+    if (!this.#project) return { error: "no-project" };
+    if (this.#turn?.status === "running") return { error: "turn-running" };
+    const reply = await this.#agent.request(request(this.#project.id));
+    return {
+      error: reply.type === "decided" ? null : errorOf(reply, "review-failed"),
+    };
   }
 
   #sendKey(): void {

@@ -10,12 +10,16 @@ import {
 } from "@angular/core";
 import type {
   CommandError,
+  CommandResult,
+  Decision,
+  FileChange,
   FileContentResult,
   Project,
   StepSummary,
   Turn,
 } from "@mane/shared";
 import { APP_BRIDGE } from "./app-bridge";
+import { ChangeView } from "./change-view";
 import { CodeEditor } from "./code-editor";
 import { FileTree } from "./file-tree";
 import { StepList } from "./step-list";
@@ -29,7 +33,7 @@ interface OpenedFile {
 /** The three panels of an opened folder. */
 @Component({
   selector: "app-workspace",
-  imports: [CodeEditor, FileTree, StepList],
+  imports: [ChangeView, CodeEditor, FileTree, StepList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside>
@@ -37,6 +41,18 @@ interface OpenedFile {
         <h2>{{ strings.files }}</h2>
         @if (listError(); as code) {
           <p role="alert">{{ strings.errors[code] }}</p>
+        }
+        @if (changes().length > 0) {
+          <h3>{{ strings.toReview }} ({{ changes().length }})</h3>
+          <ul [attr.aria-label]="strings.toReview">
+            @for (change of changes(); track change.path) {
+              <li>
+                <button type="button" (click)="openFile(change.path)">
+                  {{ change.path }}
+                </button>
+              </li>
+            }
+          </ul>
         }
         @for (id of [projectId()]; track id) {
           <app-file-tree
@@ -54,20 +70,52 @@ interface OpenedFile {
 
     <main>
       <div class="code">
-        @if (opened(); as file) {
-          <h2>{{ file.path }}</h2>
-          @switch (file.result.kind) {
-            @case ("text") {
-              <app-code-editor
-                [path]="file.path"
-                [content]="file.result.content"
+        @if (selected(); as path) {
+          <header>
+            <h2>{{ path }}</h2>
+            @if (change()) {
+              <button
+                type="button"
+                [attr.aria-pressed]="!wholeFile()"
+                (click)="wholeFile.set(false)"
+              >
+                {{ strings.changesView }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="wholeFile()"
+                (click)="wholeFile.set(true)"
+              >
+                {{ strings.fileView }}
+              </button>
+            }
+          </header>
+          @if (reviewError(); as code) {
+            <p role="alert">{{ strings.errors[code] }}</p>
+          }
+          @if (change() && !wholeFile()) {
+            @for (current of [change()!]; track current.path) {
+              <app-change-view
+                [change]="current"
+                [disabled]="deciding() || turn()?.status === 'running'"
+                (decide)="decide(current.path, $event.blockId, $event.decision)"
+                (useDisk)="useDisk(current.path)"
               />
             }
-            @case ("binary") {
-              <p>{{ strings.binaryFile }}</p>
-            }
-            @case ("error") {
-              <p role="alert">{{ strings.errors[file.result.error] }}</p>
+          } @else if (opened(); as file) {
+            @switch (file.result.kind) {
+              @case ("text") {
+                <app-code-editor
+                  [path]="file.path"
+                  [content]="file.result.content"
+                />
+              }
+              @case ("binary") {
+                <p>{{ strings.binaryFile }}</p>
+              }
+              @case ("error") {
+                <p role="alert">{{ strings.errors[file.result.error] }}</p>
+              }
             }
           }
         } @else {
@@ -144,6 +192,34 @@ interface OpenedFile {
       overflow: auto;
       border-top: 1px solid #ccc;
     }
+    h3 {
+      margin: 0;
+      padding: 0.25rem 0.5rem;
+      font-size: 0.8rem;
+    }
+    ul {
+      margin: 0 0 0.5rem;
+      padding: 0 0 0.5rem;
+      list-style: none;
+      border-bottom: 1px solid #ccc;
+    }
+    li button {
+      width: 100%;
+      border: 0;
+      background: none;
+      font: inherit;
+      text-align: left;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    button[aria-pressed="true"] {
+      background: #dbe7ff;
+    }
     .code {
       flex: 1;
       min-height: 0;
@@ -182,6 +258,14 @@ export class Workspace {
   );
   protected readonly selected = signal<string | null>(null);
   protected readonly opened = signal<OpenedFile | null>(null);
+  protected readonly changes = signal<FileChange[]>([]);
+  /** The change of the selected file, if it has one. */
+  protected readonly change = computed(() =>
+    this.changes().find((change) => change.path === this.selected()),
+  );
+  protected readonly wholeFile = signal(false);
+  protected readonly deciding = signal(false);
+  protected readonly reviewError = signal<CommandError | null>(null);
   readonly #bridge = inject(APP_BRIDGE);
 
   constructor() {
@@ -198,6 +282,11 @@ export class Workspace {
   }
 
   protected openFile(path: string): void {
+    if (path !== this.selected()) {
+      this.opened.set(null);
+      this.wholeFile.set(false);
+      this.reviewError.set(null);
+    }
     this.selected.set(path);
     void this.#read(path, this.projectId());
   }
@@ -228,6 +317,42 @@ export class Workspace {
     });
   }
 
+  protected decide(path: string, blockId: string, decision: Decision): void {
+    void this.#review(() => this.#bridge.decideBlock(path, blockId, decision));
+  }
+
+  protected useDisk(path: string): void {
+    void this.#review(() => this.#bridge.useDiskFile(path));
+  }
+
+  async #review(command: () => Promise<CommandResult>): Promise<void> {
+    this.deciding.set(true);
+    this.reviewError.set(null);
+    let error: CommandError | null;
+    try {
+      error = (await command()).error;
+    } catch (failure) {
+      console.error(failure);
+      error = "review-failed";
+    }
+    // Also after an error: what is on disk may be different now.
+    await this.#refresh(this.projectId());
+    this.reviewError.set(error);
+    this.deciding.set(false);
+  }
+
+  async #readChanges(id: string): Promise<void> {
+    try {
+      const list = await this.#bridge.listChanges();
+      if (id !== this.projectId()) return;
+      this.changes.set(list.changes);
+      if (list.error !== null) this.reviewError.set(list.error);
+    } catch (error) {
+      console.error(error);
+      this.reviewError.set("review-failed");
+    }
+  }
+
   /** Reads the list and the open file again, without closing anything. */
   async #refresh(id: string): Promise<void> {
     try {
@@ -239,6 +364,7 @@ export class Workspace {
       console.error(error);
       this.listError.set("files-failed");
     }
+    await this.#readChanges(id);
     const path = this.selected();
     if (path !== null) await this.#read(path, id);
   }
@@ -248,6 +374,8 @@ export class Workspace {
     this.listError.set(null);
     this.selected.set(null);
     this.opened.set(null);
+    this.changes.set([]);
+    this.reviewError.set(null);
     try {
       const list = await this.#bridge.listFiles();
       // Another folder may have been opened while waiting.

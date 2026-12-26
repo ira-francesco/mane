@@ -61,7 +61,7 @@ import { Workspace } from "./workspace";
               current.git !== true ||
               current.turn?.status === 'running'
             "
-            (click)="openFolder()"
+            (click)="openFolder(false)"
           >
             {{ opening() ? strings.opening : strings.openFolder }}
           </button>
@@ -79,6 +79,14 @@ import { Workspace } from "./workspace";
       }
       @if (error(); as code) {
         <p role="alert">{{ strings.errors[code] }}</p>
+        @if (code === "unreviewed-changes") {
+          <button type="button" (click)="openFolder(true)">
+            {{ strings.openAnyway }}
+          </button>
+          <button type="button" (click)="error.set(null)">
+            {{ strings.cancel }}
+          </button>
+        }
       }
       @if (failed()) {
         <p role="alert">{{ strings.bridgeError }}</p>
@@ -151,11 +159,13 @@ export class App {
     void this.#run(() => this.#bridge.setApiKey(key));
   }
 
-  protected openFolder(): void {
+  protected openFolder(discardChanges: boolean): void {
     this.opening.set(true);
-    void this.#run(() => this.#bridge.openFolder()).finally(() => {
-      this.opening.set(false);
-    });
+    void this.#run(() => this.#bridge.openFolder(discardChanges)).finally(
+      () => {
+        this.opening.set(false);
+      },
+    );
   }
 
   async #run(command: () => Promise<CommandResult>): Promise<void> {

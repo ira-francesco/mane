@@ -11,6 +11,7 @@ import {
 import type { Step, StepEntry, StepSummary, Turn } from "@mane/shared";
 import * as z from "zod";
 import { workingCopyDir } from "./projects.js";
+import { clearNotices, noticeText, readNotices } from "./reviews.js";
 
 function snapshotsOf(dataDir: string, sessionId: string) {
   return SnapshotRepository.open({
@@ -85,7 +86,10 @@ export interface SessionTurn {
 export async function runSessionTurn(turn: SessionTurn): Promise<Turn> {
   const { dataDir, log, sessionId, onStep, logError } = turn;
   try {
+    const notice = noticeText(await readNotices(dataDir, sessionId));
+    const before = log.lastDoneStep(sessionId)?.id;
     const result = await runTurn({
+      ...(notice !== undefined && { notice }),
       sessionId,
       message: turn.message,
       log,
@@ -97,6 +101,10 @@ export async function runSessionTurn(turn: SessionTurn): Promise<Turn> {
         onStep(summarize(step));
       },
     });
+    // Told only if a step succeeded: a failed one leaves the conversation.
+    if (notice !== undefined && log.lastDoneStep(sessionId)?.id !== before) {
+      await clearNotices(dataDir, sessionId);
+    }
     return result;
   } catch (error) {
     logError(`The turn failed: ${String(error)}`);

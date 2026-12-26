@@ -1,5 +1,8 @@
 import {
   appStateSchema,
+  changeListSchema,
+  type ChangeList,
+  type Decision,
   commandResultSchema,
   fileContentSchema,
   fileListSchema,
@@ -39,8 +42,10 @@ export class ElectronBridge implements AppBridge {
     return commandResultSchema.parse(await this.#api.setApiKey(apiKey));
   }
 
-  async openFolder(): Promise<CommandResult> {
-    return commandResultSchema.parse(await this.#api.openFolder());
+  async openFolder(discardChanges: boolean): Promise<CommandResult> {
+    return commandResultSchema.parse(
+      await this.#api.openFolder(discardChanges),
+    );
   }
 
   async listFiles(): Promise<FileList> {
@@ -57,6 +62,24 @@ export class ElectronBridge implements AppBridge {
 
   async cancelTurn(): Promise<void> {
     await this.#api.cancelTurn();
+  }
+
+  async listChanges(): Promise<ChangeList> {
+    return changeListSchema.parse(await this.#api.listChanges());
+  }
+
+  async decideBlock(
+    path: string,
+    blockId: string,
+    decision: Decision,
+  ): Promise<CommandResult> {
+    return commandResultSchema.parse(
+      await this.#api.decideBlock(path, blockId, decision),
+    );
+  }
+
+  async useDiskFile(path: string): Promise<CommandResult> {
+    return commandResultSchema.parse(await this.#api.useDiskFile(path));
   }
 
   onState(listener: (state: AppState) => void): () => void {

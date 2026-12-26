@@ -117,6 +117,8 @@ api-key.bin                  chiave cifrata con safeStorage
 steps.db                     registro dei passi
 sessions/<id>/copy/          copia di lavoro della sessione
 sessions/<id>/git/           repository separato della sessione
+sessions/<id>/base/          versioni concordate dei file
+sessions/<id>/rejected.json  rifiuti da segnalare al modello
 ```
 
 La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza della chiave, presenza di Git, cartella aperta, riassunto dei passi e ultimo turno. Un riassunto contiene ciò che il modello ha detto e gli strumenti usati, mai la richiesta né il contenuto dei file. Ogni cambiamento lo rimanda per intero. I comandi che possono fallire restituiscono un codice di errore, e il testo sta nell'interfaccia.
@@ -169,7 +171,10 @@ Un errore dello strumento torna al modello come `tool_result` con `is_error: tru
 - All'apertura, i file si copiano nella cartella dati dell'app (`app.getPath('userData')`), **fuori** dal progetto dell'utente.
 - Si escludono: `.git`, `node_modules`, ciò che è in `.gitignore`, link simbolici, file oltre 1 MB, segreti (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`).
 - L'agente lavora solo sulla copia, quindi può proseguire prima che l'utente approvi.
-- Le decisioni si prendono a turno concluso. **Accetta** scrive il blocco nel file originale. **Rifiuta** lo toglie dalla copia e lo segnala all'agente nel messaggio successivo.
+- Per ogni file c'è una **versione concordata** (`base/`), all'inizio uguale alla copia. Ciò che differisce tra questa e la copia è da decidere, diviso in blocchi. L'identificatore di un blocco dipende dal contenuto: uno vecchio viene rifiutato.
+- Le decisioni si prendono a turno concluso. **Accetta** scrive il blocco nel file originale e nella versione concordata. **Rifiuta** lo toglie dalla copia e lo segnala all'agente nel messaggio successivo, come elemento `user` separato (`rejected-changes`); l'avviso resta finché un passo che lo contiene non riesce.
+- **Conflitto:** "Usa il file su disco" scarta, dopo conferma, le modifiche dell'agente a quel file.
+- Aprire un'altra cartella con modifiche in sospeso richiede conferma.
 - Prima di scrivere, confronta l'originale con la versione copiata all'inizio. Se è cambiato fuori dall'app, non sovrascrivere: mostra il conflitto.
 - La scrittura è atomica: file temporaneo nella stessa cartella, poi rinomina.
 

@@ -1,0 +1,131 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  output,
+  signal,
+} from "@angular/core";
+import type { Decision, FileChange } from "@mane/shared";
+import { STRINGS } from "./strings";
+
+/** The blocks of one file still to decide. Code is shown as text only. */
+@Component({
+  selector: "app-change-view",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (change().isNew) {
+      <p>{{ strings.newFile }}</p>
+    }
+    @if (change().conflict) {
+      <div role="alert">
+        <p>{{ strings.conflictNotice }}</p>
+        @if (confirming()) {
+          <p>{{ strings.confirmUseDiskFile }}</p>
+          <button
+            type="button"
+            [disabled]="disabled()"
+            (click)="useDisk.emit()"
+          >
+            {{ strings.confirmDrop }}
+          </button>
+          <button type="button" (click)="confirming.set(false)">
+            {{ strings.cancel }}
+          </button>
+        } @else {
+          <button type="button" (click)="confirming.set(true)">
+            {{ strings.useDiskFile }}
+          </button>
+        }
+      </div>
+    }
+    @for (block of change().blocks; track block.id) {
+      <section [attr.aria-label]="strings.line + ' ' + block.startLine">
+        <header>
+          <span>{{ strings.line }} {{ block.startLine }}</span>
+          <button
+            type="button"
+            [disabled]="disabled() || change().conflict"
+            (click)="decide.emit({ blockId: block.id, decision: 'accept' })"
+          >
+            {{ strings.accept }}
+          </button>
+          <button
+            type="button"
+            [disabled]="disabled()"
+            (click)="decide.emit({ blockId: block.id, decision: 'reject' })"
+          >
+            {{ strings.reject }}
+          </button>
+        </header>
+        <div class="lines">
+          @for (line of block.before; track $index) {
+            <div>{{ line }}</div>
+          }
+          @for (line of block.removed; track $index) {
+            <div class="removed">- {{ line }}</div>
+          }
+          @for (line of block.added; track $index) {
+            <div class="added">+ {{ line }}</div>
+          }
+          @if (change().isNew && block.added.length === 0) {
+            <div>{{ strings.emptyFile }}</div>
+          }
+          @for (line of block.after; track $index) {
+            <div>{{ line }}</div>
+          }
+        </div>
+      </section>
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+    p {
+      padding: 0 0.5rem;
+    }
+    section {
+      margin: 0 0.5rem 0.75rem;
+      border: 1px solid #ccc;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.25rem 0.5rem;
+      background: #f4f4f4;
+    }
+    header span {
+      flex: 1;
+      font-size: 0.8rem;
+    }
+    .lines {
+      overflow-x: auto;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.85rem;
+    }
+    /* Only the lines keep their spaces: the template around them must not. */
+    .lines div {
+      padding: 0 0.5rem;
+      min-height: 1.4em;
+      white-space: pre;
+    }
+    .removed {
+      background: #ffe3e3;
+    }
+    .added {
+      background: #e0f5e0;
+    }
+  `,
+})
+export class ChangeView {
+  readonly change = input.required<FileChange>();
+  readonly disabled = input.required<boolean>();
+  readonly decide = output<{ blockId: string; decision: Decision }>();
+  readonly useDisk = output();
+  protected readonly strings = STRINGS;
+  protected readonly confirming = signal(false);
+}

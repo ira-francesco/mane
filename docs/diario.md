@@ -62,3 +62,7 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Modello finto nell'app vera con `MANE_FAKE_MODEL`,** ignorata nell'app distribuita. Scartati i test con l'API vera: costano e rispondono ogni volta in modo diverso.
 - **La finestra riceve un riassunto dei passi,** non la richiesta completa con il testo dei file. Quella arriverà con il pannello del contesto (2.4).
 - **Il repository separato sta accanto alla copia di lavoro** (`sessions/<id>/git`): i due non possono contenersi.
+- **Versione concordata per ogni file** (`base/`). Le differenze da approvare si ricavano confrontandola con la copia: non serve ricordare le singole decisioni. Scartato il confronto con l'originale, che confonderebbe le modifiche dell'agente con quelle fatte dall'utente fuori dall'app.
+- **Blocchi mostrati in un elenco nostro,** con un interruttore per il file intero in Monaco. Scartati i pulsanti dentro Monaco: più belli, ma fragili, e i suoi blocchi potrebbero non coincidere con quelli su cui agiamo. Costo: nei blocchi mancano i colori della sintassi.
+- **Conflitto: si può solo scartare la modifica dell'agente** ("Usa il file su disco"). Scartata la fusione automatica delle due versioni.
+- **Scrittura sull'originale: controllo, file temporaneo, rinomina.** Un link che porta altrove blocca la scrittura. Resta un intervallo minimo tra controllo e rinomina in cui un altro programma potrebbe scrivere.

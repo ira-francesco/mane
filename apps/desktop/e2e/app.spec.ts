@@ -83,7 +83,9 @@ test("the window can only call the named functions", async () => {
   );
   expect(names).toEqual([
     "cancelTurn",
+    "decideBlock",
     "getState",
+    "listChanges",
     "listFiles",
     "onState",
     "openFolder",
@@ -91,6 +93,7 @@ test("the window can only call the named functions", async () => {
     "restartAgent",
     "sendMessage",
     "setApiKey",
+    "useDiskFile",
   ]);
 });
 
@@ -337,7 +340,11 @@ test("the steps of a turn appear one at a time", async () => {
     () => (globalThis as { counts?: number[] }).counts ?? [],
   );
   expect([...new Set(counts)]).toEqual([0, 1, 2, 3]);
-  // The editor shows the change; the original is untouched.
+  // The change is shown to be decided; the original is untouched.
+  await expect(page.getByRole("main")).toContainText(
+    "+ export const a = 'two';",
+  );
+  await page.getByRole("button", { name: "Whole file" }).click();
   await expect(editorLine()).toContainText("two");
   expect(await readFile(join(project, "a.ts"), "utf8")).toContain("one");
 });
@@ -379,4 +386,72 @@ test("a turn stopped by a crash is recovered at the restart", async () => {
   expect(await readFile(await copiedFile(), "utf8")).toBe(
     "export const a = 'one';\n",
   );
+});
+
+const NUMBERS = "1\n2\n3\n4\n5\n6\n7\n8\n";
+const edit = (id: string, path: string, from: string, to: string) =>
+  use(id, "edit_file", { path, old_text: from, new_text: to });
+
+test("changes to two files are decided block by block", async () => {
+  const project = join(base, "my-project");
+  await mkdir(project);
+  await writeFile(join(project, "a.txt"), NUMBERS);
+  await writeFile(join(project, "b.txt"), "alpha\n");
+  const script = join(base, "script.json");
+  await writeFile(
+    script,
+    JSON.stringify({
+      delayMs: 0,
+      responses: [
+        edit("1", "a.txt", "1\n", "one\n"),
+        edit("2", "a.txt", "8\n", "eight\n"),
+        edit("3", "b.txt", "alpha", "beta"),
+        {
+          content: [{ type: "text", text: "Done." }],
+          stop_reason: "end_turn",
+          usage,
+        },
+      ],
+    }),
+  );
+  await launch({ MANE_FAKE_MODEL: script });
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  await ask("Change the files");
+  await expect(page.getByText("The agent has finished.")).toBeVisible();
+
+  const original = (name: string) => readFile(join(project, name), "utf8");
+  const toReview = page.getByRole("list", { name: "To review" });
+  await expect(toReview.getByRole("button")).toHaveText(["a.txt", "b.txt"]);
+  expect(await original("a.txt")).toBe(NUMBERS);
+
+  await toReview.getByRole("button", { name: "a.txt" }).click();
+  const first = page.getByRole("region", { name: "Line 1" });
+  await first.getByRole("button", { name: "Accept" }).click();
+  await expect(first).toHaveCount(0);
+  expect(await original("a.txt")).toBe(NUMBERS.replace("1", "one"));
+
+  const last = page.getByRole("region", { name: "Line 8" });
+  await last.getByRole("button", { name: "Reject" }).click();
+  await expect(last).toHaveCount(0);
+  expect(await original("a.txt")).toBe(NUMBERS.replace("1", "one"));
+  await expect(toReview.getByRole("button")).toHaveText(["b.txt"]);
+
+  // Another program changes the second file: nothing is written over it.
+  await writeFile(join(project, "b.txt"), "mine\n");
+  await toReview.getByRole("button", { name: "b.txt" }).click();
+  await page.getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByText("Nothing was written.")).toBeVisible();
+  expect(await original("b.txt")).toBe("mine\n");
+
+  // A change waiting for a decision is not left behind without asking.
+  await page.getByRole("button", { name: "Open folder" }).click();
+  await expect(page.getByText("you will not see them again")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("button", { name: "Use the file on disk" }).click();
+  await page.getByRole("button", { name: "Drop them" }).click();
+  await expect(toReview).toHaveCount(0);
+  expect(await original("b.txt")).toBe("mine\n");
 });

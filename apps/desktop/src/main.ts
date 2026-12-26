@@ -2,11 +2,14 @@ import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import {
   APP_NAME,
+  decideBlockArgumentsSchema,
   IPC,
   noArgumentsSchema,
+  openFolderArgumentsSchema,
   readFileArgumentsSchema,
   sendMessageArgumentsSchema,
   setApiKeyArgumentsSchema,
+  useDiskFileArgumentsSchema,
 } from "@mane/shared";
 import {
   app,
@@ -196,7 +199,9 @@ async function start(): Promise<void> {
   handle(IPC.setApiKey, setApiKeyArgumentsSchema, (key) =>
     controller.setApiKey(key),
   );
-  handle(IPC.openFolder, noArgumentsSchema, () => controller.openFolder());
+  handle(IPC.openFolder, openFolderArgumentsSchema, (discard) =>
+    controller.openFolder(discard),
+  );
   handle(IPC.listFiles, noArgumentsSchema, () => controller.listFiles());
   handle(IPC.readFile, readFileArgumentsSchema, (path) =>
     controller.readFile(path),
@@ -207,6 +212,16 @@ async function start(): Promise<void> {
   handle(IPC.cancelTurn, noArgumentsSchema, () => {
     controller.cancelTurn();
   });
+  handle(IPC.listChanges, noArgumentsSchema, () => controller.listChanges());
+  handle(
+    IPC.decideBlock,
+    decideBlockArgumentsSchema,
+    (path, blockId, decision) =>
+      controller.decideBlock(path, blockId, decision),
+  );
+  handle(IPC.useDiskFile, useDiskFileArgumentsSchema, (path) =>
+    controller.useDiskFile(path),
+  );
   await controller.start();
   await createWindow();
 }

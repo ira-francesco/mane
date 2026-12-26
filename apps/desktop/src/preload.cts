@@ -15,6 +15,9 @@ const channels: typeof Shared.IPC = {
   readFile: "app:read-file",
   sendMessage: "app:send-message",
   cancelTurn: "app:cancel-turn",
+  listChanges: "app:list-changes",
+  decideBlock: "app:decide-block",
+  useDiskFile: "app:use-disk-file",
   state: "app:state",
 };
 
@@ -24,11 +27,15 @@ const api: Shared.PreloadApi = {
   getState: () => ipcRenderer.invoke(channels.getState),
   restartAgent: () => ipcRenderer.invoke(channels.restartAgent),
   setApiKey: (apiKey) => ipcRenderer.invoke(channels.setApiKey, apiKey),
-  openFolder: () => ipcRenderer.invoke(channels.openFolder),
+  openFolder: (discard) => ipcRenderer.invoke(channels.openFolder, discard),
   listFiles: () => ipcRenderer.invoke(channels.listFiles),
   readFile: (path) => ipcRenderer.invoke(channels.readFile, path),
   sendMessage: (message) => ipcRenderer.invoke(channels.sendMessage, message),
   cancelTurn: () => ipcRenderer.invoke(channels.cancelTurn),
+  listChanges: () => ipcRenderer.invoke(channels.listChanges),
+  decideBlock: (path, blockId, decision) =>
+    ipcRenderer.invoke(channels.decideBlock, path, blockId, decision),
+  useDiskFile: (path) => ipcRenderer.invoke(channels.useDiskFile, path),
   onState: (listener) => {
     const forward = (_event: unknown, state: unknown): void => {
       listener(state);

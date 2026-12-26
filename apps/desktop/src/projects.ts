@@ -1,6 +1,6 @@
 // Opening a folder: runs in the agent process.
 import { randomUUID } from "node:crypto";
-import { mkdir, rename, rm } from "node:fs/promises";
+import { cp, mkdir, rename, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import {
   createAgentSession,
@@ -12,6 +12,11 @@ import type { Project } from "@mane/shared";
 /** Where the working copy of a session is, inside the app data folder. */
 export function workingCopyDir(dataDir: string, sessionId: string): string {
   return join(dataDir, "sessions", sessionId, "copy");
+}
+
+/** The versions of the files agreed with the user, to review the changes. */
+export function baseDir(dataDir: string, sessionId: string): string {
+  return join(dataDir, "sessions", sessionId, "base");
 }
 
 /** Copies the folder and creates its session. The folder is only read. */
@@ -26,6 +31,9 @@ export async function openProject(
   await mkdir(sessions, { recursive: true });
   try {
     const report = await createWorkingCopy(folder, join(pending, "copy"));
+    await cp(join(pending, "copy"), join(pending, "base"), {
+      recursive: true,
+    });
     const session = createAgentSession(log, folder);
     await rename(pending, join(sessions, session.id));
     return {

@@ -153,7 +153,9 @@ describe("opening a folder", () => {
     await controller.start();
     ready(false);
     expect(controller.state.git).toBe(false);
-    expect(await controller.openFolder()).toEqual({ error: "git-missing" });
+    expect(await controller.openFolder(false)).toEqual({
+      error: "git-missing",
+    });
   });
 });
 
@@ -172,7 +174,7 @@ describe("a turn", () => {
     await world.controller.start();
     world.ready();
     await world.controller.setApiKey(KEY);
-    const opening = world.controller.openFolder();
+    const opening = world.controller.openFolder(false);
     await opening;
     return world;
   }
@@ -187,7 +189,7 @@ describe("a turn", () => {
     await controller.start();
     ready();
     await controller.setApiKey(KEY);
-    const opening = controller.openFolder();
+    const opening = controller.openFolder(false);
     await new Promise((resolve) => setImmediate(resolve));
     const request = toAgentMessageSchema.parse(children[0]?.sent.at(-1));
     children[0]?.emit("message", {
@@ -204,7 +206,9 @@ describe("a turn", () => {
 
     expect(controller.sendMessage("Change it")).toEqual({ error: null });
     expect(controller.sendMessage("Again")).toEqual({ error: "turn-running" });
-    expect(await controller.openFolder()).toEqual({ error: "turn-running" });
+    expect(await controller.openFolder(false)).toEqual({
+      error: "turn-running",
+    });
     children[0]?.emit("message", { type: "step", sessionId, step });
     children[0]?.emit("exit", 1);
 

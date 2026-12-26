@@ -5,6 +5,8 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
   AnthropicModelClient,
+  BlockNotFoundError,
+  ConflictError,
   findGit,
   listFiles,
   readProjectFile,
@@ -18,6 +20,7 @@ import {
   type ToAgentMessage,
 } from "@mane/shared";
 import { openProject, workingCopyDir } from "./projects.js";
+import { decideBlock, sessionChanges, useDiskFile } from "./reviews.js";
 import { loadScriptedModel } from "./scripted-model.js";
 import { recoverSessions, runSessionTurn } from "./turns.js";
 
@@ -96,6 +99,18 @@ async function answer(
       const file = await readProjectFile(root, request.path);
       return { type: "file-read", requestId, file };
     }
+    case "list-changes": {
+      const changes = await sessionChanges(data, log, request.sessionId);
+      return { type: "changes-listed", requestId, changes };
+    }
+    case "decide-block": {
+      const { sessionId, path, blockId, decision } = request;
+      await decideBlock(data, log, sessionId, path, blockId, decision);
+      return { type: "decided", requestId };
+    }
+    case "use-disk-file":
+      await useDiskFile(data, log, request.sessionId, request.path);
+      return { type: "decided", requestId };
   }
 }
 
@@ -103,7 +118,20 @@ const FAILURES = {
   "open-folder": "folder-failed",
   "list-files": "files-failed",
   "read-file": "file-failed",
+  "list-changes": "review-failed",
+  "decide-block": "review-failed",
+  "use-disk-file": "review-failed",
 } as const;
+
+function failureOf(request: Request, error: unknown) {
+  if (error instanceof OverlappingFoldersError) return "folder-overlaps";
+  if (error instanceof ConflictError) return "conflict";
+  if (error instanceof BlockNotFoundError) return "block-changed";
+  return FAILURES[request.type];
+}
+
+// One request at a time: two decisions on a file must not cross.
+let queue = Promise.resolve();
 
 async function reply(request: Request, data: string): Promise<void> {
   try {
@@ -113,10 +141,7 @@ async function reply(request: Request, data: string): Promise<void> {
     send({
       type: "request-failed",
       requestId: request.requestId,
-      error:
-        error instanceof OverlappingFoldersError
-          ? "folder-overlaps"
-          : FAILURES[request.type],
+      error: failureOf(request, error),
     });
   }
 }
@@ -141,8 +166,10 @@ process.parentPort.on("message", ({ data }: { data: unknown }) => {
     case "cancel-turn":
       agent.turn?.abort();
       break;
-    default:
-      void reply(message.data, dataDir);
+    default: {
+      const request = message.data;
+      queue = queue.then(() => reply(request, dataDir));
+    }
   }
 });
 
