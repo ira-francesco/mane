@@ -76,3 +76,5 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Un elemento "entra" nel primo passo la cui richiesta lo contiene,** non in quello che lo ha prodotto: per la fase 4 è da lì che bisogna ripartire. Il passo che lo ha prodotto è il genitore.
 - **Origine delle righe ricalcolata dal registro,** che ha già il testo prima e dopo ogni modifica. Scartato il salvataggio di un'origine per riga: un secondo dato da tenere allineato al primo.
 - **Le righe ripristinate da un rifiuto riprendono l'origine di prima.** Con la regola iniziale ("cambiata dall'utente: tiene il passo") il clic avrebbe portato al passo rifiutato, che quella riga non l'ha scritta.
+- **Una riga spostata tiene chi l'ha scritta, e ricorda chi l'ha spostata.** Per capire un errore conta dove il modello ha deciso il contenuto. La soglia di 20 lettere o cifre è quella di `git blame -M`. Scartato il confronto a ogni singola modifica: non vedrebbe gli spostamenti in cui l'agente incolla prima di tagliare.
+- **Correzioni dell'utente abbinate per somiglianza** quando le righe non sono altrettante. Scartato l'abbinamento per posizione, che poteva indicare un passo sbagliato.

@@ -78,16 +78,19 @@ async function step(
   return id;
 }
 
-/** Each line with who wrote it; `*` if the user changed it afterwards. */
+/** Each line with who wrote it, `>` who moved it, `*` if the user changed it. */
 async function origins(path = "a.ts", leaf = last): Promise<string[]> {
   const text = await readFile(join(folders.copy, path), "utf8");
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();
   const found = lineOrigins(log, leaf, path, text);
   expect(found).toHaveLength(lines.length);
-  return found.map(({ stepId, editedByUser }, index) => {
-    const name = stepId === null ? "-" : (names.get(stepId) ?? "?");
-    return `${lines[index] ?? ""}: ${name}${editedByUser ? "*" : ""}`;
+  return found.map(({ stepId, movedAtStep, editedByUser }, index) => {
+    const nameOf = (id: string | null) =>
+      id === null ? "-" : (names.get(id) ?? "?");
+    const moved = movedAtStep === null ? "" : `>${nameOf(movedAtStep)}`;
+    const user = editedByUser ? "*" : "";
+    return `${lines[index] ?? ""}: ${nameOf(stepId)}${moved}${user}`;
   });
 }
 
@@ -190,6 +193,102 @@ describe("lineOrigins", () => {
 
     await step("three", [["mine", "mine\nyours"]]);
     expect(await origins()).toEqual([...expected, "yours: three"]);
+  });
+
+  const MOVED = "const total = prices.length;\nreturn total * rate;\n";
+
+  it.each([
+    [
+      "down",
+      [
+        [MOVED, ""],
+        ["z\n", `z\n${MOVED}`],
+      ],
+    ],
+    [
+      "up",
+      [
+        [MOVED, ""],
+        ["a\n", `${MOVED}a\n`],
+      ],
+    ],
+    // At that moment the lines are there twice.
+    [
+      "down, pasting first",
+      [
+        ["z\n", `z\n${MOVED}`],
+        [`b\n${MOVED}`, "b\n"],
+      ],
+    ],
+  ] as [string, [string, string][]][])(
+    "keeps who wrote the lines a step moves %s",
+    async (_, edits) => {
+      await project({ "a.ts": "a\nm\nn\nb\nold\nc\nd\ne\nz\n" });
+      await step("write", [["old\n", MOVED]]);
+      await step("move", edits);
+      const found = await origins();
+      expect(found.filter((line) => line.includes("total"))).toEqual([
+        "const total = prices.length;: write>move",
+        "return total * rate;: write>move",
+      ]);
+      expect(found.filter((line) => !line.includes("total"))).toEqual(
+        ["a", "m", "n", "b", "c", "d", "e", "z"].map((line) => `${line}: -`),
+      );
+    },
+  );
+
+  it("does not take short or repeated lines for moved ones", async () => {
+    const long = "const total = prices.length;";
+    await project({ "a.ts": `}\na\nb\nc\n${long}\nd\ne\nf\n` });
+    await step("short", [
+      ["}\na\n", "a\n"],
+      ["f\n", "f\n}\n"],
+    ]);
+    expect((await origins()).at(-1)).toBe("}: short");
+    // Cut once and pasted twice: neither is the moved one.
+    await step("twice", [
+      [`${long}\n`, ""],
+      ["a\n", `${long}\na\n`],
+      ["}\n", `}\n${long}\n`],
+    ]);
+    const found = await origins();
+    expect([found[0], found.at(-1)]).toEqual([
+      `${long}: twice`,
+      `${long}: twice`,
+    ]);
+  });
+
+  it("matches the lines of the user by likeness if they are more", async () => {
+    await project({ "a.ts": "x\n" });
+    await step("one", [["x", "const a = load(1);\nconst b = save(2);"]]);
+    await writeFile(
+      join(folders.original, "a.ts"),
+      "// Mine\nconst a = load(10);\n\nconst b = save(20);\n",
+    );
+    await useOriginal(folders, "a.ts");
+    expect(await origins()).toEqual([
+      "// Mine: -*",
+      "const a = load(10);: one*",
+      ": -*",
+      "const b = save(20);: one*",
+    ]);
+  });
+
+  it("matches the lines of the user by likeness if they are fewer", async () => {
+    await project({ "a.ts": "x\ny\nz\n" });
+    await step("one", [["x", "const a = load(1);"]]);
+    await step("two", [["y", "const b = save(2);"]]);
+    await step("three", [["z", "log(done)"]]);
+    await writeFile(
+      join(folders.original, "a.ts"),
+      "const b = save(20);\nsomething else\n",
+    );
+    await useOriginal(folders, "a.ts");
+    expect(await origins()).toEqual([
+      "const b = save(20);: two*",
+      // Nothing like it: better no step than a wrong one.
+      "something else: -*",
+    ]);
   });
 
   it("starts again with a new file rejected and made again", async () => {

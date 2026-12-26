@@ -74,6 +74,17 @@ export const editSchema = z.strictObject({
   after: z.string(),
 });
 
+/** Who wrote a line of a file. Computed from the edits, never saved. */
+export const lineOriginSchema = z.strictObject({
+  /** The step that wrote the line, or `null` if the agent never did. */
+  stepId: z.string().nullable(),
+  /** The last step that moved the line without changing it. */
+  movedAtStep: z.string().nullable(),
+  /** True if the user changed the line after that, or added it. */
+  editedByUser: z.boolean(),
+});
+
+export type LineOrigin = z.output<typeof lineOriginSchema>;
 export type ContextItem = z.output<typeof contextItemSchema>;
 export type StepStatus = z.output<typeof stepStatusSchema>;
 export type Usage = z.output<typeof usageSchema>;

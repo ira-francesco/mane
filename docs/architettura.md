@@ -101,7 +101,11 @@ type Edit = {
 
 type HunkDecision = { editPath: string; hunkId: string; decision: 'accepted' | 'rejected' };
 
-type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per riga del file
+type LineOrigin = {       // una per riga del file, calcolata e mai salvata
+  stepId: string | null;      // chi l'ha scritta; null = mai l'agente
+  movedAtStep: string | null; // l'ultimo passo che l'ha spostata senza cambiarla
+  editedByUser: boolean;
+};
 
 // Calcolato da un passo salvato con describeContext, mai salvato
 type StepContext = {
@@ -204,7 +208,11 @@ Per ogni file si tiene un `LineOrigin` per riga. Dopo ogni modifica si confronta
 - righe corrette dall'utente: tengono il passo della riga che sostituiscono, con `editedByUser: true`; quelle che aggiunge non hanno passo
 - righe ripristinate da un rifiuto o dal file su disco: riprendono l'origine che avevano prima
 
-L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro, lungo il ramo del passo indicato. Se il testo trovato dall'agente è diverso da quello che aveva lasciato, in mezzo è intervenuto l'utente. Il confronto ignora i fine riga. Una riga che l'agente taglia e incolla altrove prende il passo che l'ha incollata.
+L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro, lungo il ramo del passo indicato. Se il testo trovato dall'agente è diverso da quello che aveva lasciato, in mezzo è intervenuto l'utente. Il confronto ignora i fine riga.
+
+**Righe spostate.** Si confronta il file all'inizio e alla fine del passo. Un gruppo di righe tolto e aggiunto identico altrove tiene chi l'ha scritto e segna `movedAtStep`, se ha almeno 20 lettere o cifre e la corrispondenza è una sola. Tra file diversi, in passi diversi o con un rientro diverso, vale il passo che ha incollato.
+
+**Righe corrette.** Se il blocco ha lo stesso numero di righe si abbinano per posizione; altrimenti per somiglianza (almeno metà del testo, parola per parola), nello stesso ordine. Senza una riga simile non c'è passo: meglio nessuno che uno sbagliato.
 
 ## Ripartire da un passo
 

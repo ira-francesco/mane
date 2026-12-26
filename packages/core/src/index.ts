@@ -22,7 +22,7 @@ export {
   type ToolResult,
 } from "./tools/index.js";
 export { describeContext, type ItemPart, type StepContext } from "./context.js";
-export { lineOrigins, type LineOrigin } from "./line-origins.js";
+export { lineOrigins } from "./line-origins.js";
 export { recoverInterruptedSteps } from "./recovery.js";
 export {
   StepLog,
