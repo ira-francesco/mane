@@ -64,14 +64,12 @@ L'interfaccia non sa di essere dentro Electron: usa un contratto con comandi (ap
 
 ## Tipi principali
 
-Punto di partenza, da rifinire nel compito 2.1.
-
 ```ts
 type ContextItem = {
-  id: string;             // stabile tra i passi: lo stesso file letto resta lo stesso elemento
+  id: string;             // stabile tra i passi; rileggere un file crea un elemento nuovo
   kind: 'instruction' | 'user' | 'assistant' | 'file' | 'search' | 'edit' | 'tool-error';
   source: string;         // percorso, query o nome dell'istruzione
-  enteredAtStep: string | null;
+  enteredAtStep: string | null; // primo passo la cui richiesta lo contiene; null = non ancora inviato
   content: unknown;       // testo, oppure i blocchi originali per i messaggi dell'assistente
   toolUseId?: string;     // collega il risultato alla chiamata
   state: 'on' | 'off' | 'edited';
@@ -104,9 +102,19 @@ type Edit = {
 type HunkDecision = { editPath: string; hunkId: string; decision: 'accepted' | 'rejected' };
 
 type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per riga del file
+
+// Calcolato da un passo salvato con describeContext, mai salvato
+type StepContext = {
+  items: { itemId: string; path: (string | number)[] | null; tokens: number | null }[];
+  settings: { tokens: number | null }; // strumenti e parametri, uguali per tutta la sessione
+};
 ```
 
-`Step` in SQLite: `items`, `request`, `response` e `newItems` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri; tra i parametri ci sono `max_tokens` e le definizioni degli strumenti, per poter ricostruire una vecchia richiesta. Schemi e tipi sono in `packages/shared`.
+`Step` in SQLite: `items`, `request`, `response` e `newItems` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri; tra i parametri ci sono `max_tokens` e le definizioni degli strumenti, per poter ricostruire una vecchia richiesta. Schemi e tipi salvati sono in `packages/shared`.
+
+**Elementi e richiesta.** Ogni parte della richiesta appartiene a un solo elemento, indicato dal suo percorso (`messages[2].content[0]`), oppure alle impostazioni: `model`, `max_tokens`, `thinking`, `tools`. Fa eccezione il `role` del messaggio che raccoglie i risultati degli strumenti, che è solo un contenitore. Un file letto al passo N entra al passo N+1.
+
+**Token.** L'API dà solo il totale: si divide in proporzione alla lunghezza dei testi. La somma è esatta, il valore di ogni elemento è una **stima** e va mostrato con "~". Senza risposta dell'API non ci sono numeri.
 
 ## Dati dell'app e messaggi
 

@@ -1,9 +1,9 @@
 // Shapes of the step log, shared by the agent and the window.
-// See docs/architettura.md; ContextItem is refined in task 2.1.
+// See docs/architettura.md.
 import * as z from "zod";
 
 export const contextItemSchema = z.strictObject({
-  /** Stable across steps: the same file read stays the same item. */
+  /** Stable across steps. Reading a file again makes a new item. */
   id: z.string().min(1),
   kind: z.enum([
     "instruction",
@@ -16,6 +16,7 @@ export const contextItemSchema = z.strictObject({
   ]),
   /** Path, query or name of the instruction. */
   source: z.string(),
+  /** The first step whose request holds it; `null` if not sent yet. */
   enteredAtStep: z.string().nullable(),
   /** Text, or the original blocks for assistant messages. */
   content: z.unknown(),

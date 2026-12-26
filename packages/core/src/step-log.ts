@@ -175,10 +175,14 @@ export class StepLog {
 
   /**
    * Saves a `pending` step. Send the `request` of the returned step, not the
-   * input: it is what was actually saved.
+   * input: it is what was actually saved. Items never sent before enter here.
    */
   createStep(input: NewStep): Step {
     const id = randomUUID();
+    const items = input.items.map((item) => ({
+      ...item,
+      enteredAtStep: item.enteredAtStep ?? id,
+    }));
     this.db
       .prepare(
         `INSERT INTO steps
@@ -190,7 +194,7 @@ export class StepLog {
         input.sessionId,
         input.parentId,
         new Date().toISOString(),
-        JSON.stringify(input.items),
+        JSON.stringify(items),
         JSON.stringify(input.request),
         input.filesBefore,
       );

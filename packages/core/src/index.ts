@@ -21,6 +21,7 @@ export {
   type ToolDefinition,
   type ToolResult,
 } from "./tools/index.js";
+export { describeContext, type ItemPart, type StepContext } from "./context.js";
 export { recoverInterruptedSteps } from "./recovery.js";
 export {
   StepLog,
@@ -28,7 +29,11 @@ export {
   type NewStep,
   type StepResult,
 } from "./step-log.js";
-export { buildRequest, type RequestParams } from "./model/build-request.js";
+export {
+  buildRequest,
+  type RequestParams,
+  type RequestPath,
+} from "./model/build-request.js";
 export { MAX_TOKENS, MODEL } from "./model/config.js";
 export { FakeModelClient } from "./model/fake-model-client.js";
 export {

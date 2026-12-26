@@ -14,6 +14,15 @@ export interface RequestParams {
   tools: ToolDefinition[];
 }
 
+/** The keys that lead to a part of the request: `["messages", 2, "content", 0]`. */
+export type RequestPath = readonly (string | number)[];
+
+export interface TracedRequest {
+  request: MessageRequest;
+  /** Where each item went, by item id. An empty answer goes nowhere. */
+  places: Map<string, RequestPath>;
+}
+
 function textOf(item: ContextItem): string {
   return z.string().parse(item.content);
 }
@@ -27,6 +36,15 @@ export function buildRequest(
   items: readonly ContextItem[],
   params: RequestParams,
 ): MessageRequest {
+  return traceRequest(items, params).request;
+}
+
+/** Like `buildRequest`, noting where each item ends up. */
+export function traceRequest(
+  items: readonly ContextItem[],
+  params: RequestParams,
+): TracedRequest {
+  const places = new Map<string, RequestPath>();
   const system: Anthropic.TextBlockParam[] = [];
   const messages: Anthropic.MessageParam[] = [];
   /** Tool calls of the last assistant message still without a result. */
@@ -52,10 +70,12 @@ export function buildRequest(
 
     switch (item.kind) {
       case "instruction":
+        places.set(item.id, ["system", system.length]);
         system.push({ type: "text", text: textOf(item) });
         break;
       case "user":
         closeResults();
+        places.set(item.id, ["messages", messages.length]);
         messages.push({ role: "user", content: textOf(item) });
         break;
       case "assistant": {
@@ -66,6 +86,7 @@ export function buildRequest(
         for (const block of blocks) {
           if (block.type === "tool_use") unanswered.add(block.id);
         }
+        places.set(item.id, ["messages", messages.length]);
         // The saved blocks, not the parsed copy: they go back as they arrived.
         messages.push({
           role: "assistant",
@@ -81,6 +102,13 @@ export function buildRequest(
         if (id === undefined || !unanswered.delete(id)) {
           throw new Error(`Result of an unknown tool call: ${item.id}`);
         }
+        // The message that will hold the results is the next one.
+        places.set(item.id, [
+          "messages",
+          messages.length,
+          "content",
+          results.length,
+        ]);
         results.push({
           type: "tool_result",
           tool_use_id: id,
@@ -97,7 +125,7 @@ export function buildRequest(
     throw new Error("A conversation must start and end with the user");
   }
 
-  return {
+  const request: MessageRequest = {
     model: params.model,
     max_tokens: params.max_tokens,
     // Kept off: thinking blocks would tie later requests to an unchanged history.
@@ -106,4 +134,5 @@ export function buildRequest(
     tools: params.tools,
     messages,
   };
+  return { request, places };
 }

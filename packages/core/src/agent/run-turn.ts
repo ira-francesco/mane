@@ -87,7 +87,7 @@ const newItem = (
   id: randomUUID(),
   kind,
   source,
-  // Set in task 2.1.
+  // Set by the log when a step first sends it.
   enteredAtStep: null,
   content,
   ...(toolUseId !== undefined && { toolUseId }),

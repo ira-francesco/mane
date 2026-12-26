@@ -119,7 +119,10 @@ describe("runTurn", { timeout: 30_000 }, () => {
     ]);
     expect(third?.items).toEqual([
       ...(second?.items ?? []),
-      ...(second?.newItems ?? []),
+      ...(second?.newItems ?? []).map((item) => ({
+        ...item,
+        enteredAtStep: third?.id,
+      })),
     ]);
     // Invariant 1: saved and sent requests are the same.
     expect(steps().map((step) => step.request)).toEqual(model.requests);

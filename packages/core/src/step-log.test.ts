@@ -81,6 +81,8 @@ describe("StepLog", () => {
 
     expect(pending).toMatchObject({
       ...newStep(),
+      // Sent for the first time here.
+      items: [{ ...item, enteredAtStep: pending.id }],
       status: "pending",
       response: null,
     });
