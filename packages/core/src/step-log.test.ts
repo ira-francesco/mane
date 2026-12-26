@@ -56,6 +56,7 @@ const done: StepResult = {
   status: "done",
   response: { stop_reason: "end_turn" },
   usage: { inputTokens: 10, outputTokens: 2, costUsd: 0.001 },
+  newItems: [{ ...item, id: "item-2", kind: "assistant", content: [] }],
   filesAfter: "b".repeat(40),
   edits: [
     { path: "new.ts", before: null, after: "new" },

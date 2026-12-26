@@ -86,6 +86,7 @@ type Step = {
   items: ContextItem[];
   request: unknown;       // corpo JSON esatto, senza header
   response: unknown | null;
+  newItems: ContextItem[]; // ciò che il passo ha prodotto: risposta e risultati degli strumenti
   usage: { inputTokens: number; outputTokens: number; costUsd: number } | null;
   filesBefore: string;    // hash del commit nel repository separato
   filesAfter: string | null;
@@ -104,7 +105,7 @@ type HunkDecision = { editPath: string; hunkId: string; decision: 'accepted' | '
 type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per riga del file
 ```
 
-`Step` in SQLite: `items`, `request` e `response` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri; tra i parametri ci sono `max_tokens` e le definizioni degli strumenti, per poter ricostruire una vecchia richiesta. Schemi e tipi sono in `packages/shared`.
+`Step` in SQLite: `items`, `request`, `response` e `newItems` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri; tra i parametri ci sono `max_tokens` e le definizioni degli strumenti, per poter ricostruire una vecchia richiesta. Schemi e tipi sono in `packages/shared`.
 
 ## Ciclo dell'agente
 
@@ -122,7 +123,9 @@ type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per r
 - L'utente può annullare: il passo diventa `cancelled` e i file tornano a `filesBefore`.
 - All'avvio, i passi rimasti `pending` per un arresto improvviso diventano `failed`, con lo stesso ripristino.
 - Senza ragionamento il modello può saltare uno strumento o scriverlo come testo. In quel caso mostra la risposta com'è, senza interpretarla.
-- `stop_reason: 'max_tokens'` è un passo `failed`: non eseguire strumenti con input incompleto.
+- Gli strumenti si eseguono solo con `stop_reason: 'tool_use'`. `max_tokens`, `refusal`, `model_context_window_exceeded`, un errore dell'API o un motivo sconosciuto rendono il passo `failed`: i file tornano a `filesBefore` e il costo della risposta si registra comunque.
+- La cronologia continua dall'ultimo passo `done`: i suoi `items`, poi i suoi `newItems`, poi il nuovo messaggio.
+- I limiti di spesa si controllano prima di ogni richiesta, quindi si possono superare al massimo di una richiesta.
 - `ModelClient` è un'interfaccia con due versioni: Anthropic e `FakeModelClient`, che segue un copione.
 
 ## Strumenti

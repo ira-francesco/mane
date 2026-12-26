@@ -22,6 +22,7 @@ export async function recoverInterruptedSteps(
         status: "failed",
         response: null,
         usage: null,
+        newItems: [],
         filesAfter: null,
         edits: [],
       }),

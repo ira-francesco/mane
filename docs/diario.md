@@ -36,3 +36,6 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **`@anthropic-ai/sdk` installato già ora, per i soli tipi:** il compilatore controlla la forma della richiesta. Scartati tipi scritti a mano, che col tempo divergono.
 - **Le definizioni degli strumenti si salvano nella sessione.** Ricostruendo una richiesta con quelle correnti, un aggiornamento dell'app la cambierebbe.
 - **`buildRequest` rifiuta ciò che l'API rifiuterebbe** (chiamata senza risultato, ultimo messaggio dell'assistente): l'errore emerge prima di spendere.
+- **`newItems` in ogni passo.** Scartato ricavare i risultati dalla richiesta del passo successivo: se il ciclo si ferma per un limite, andrebbero persi.
+- **Dopo un errore o un annullamento si riparte dall'ultimo passo riuscito,** così la conversazione non contiene chiamate senza risultato. Costo: il messaggio di un turno fallito al primo passo va riscritto.
+- **Limite di spesa controllato prima di ogni richiesta,** sul già speso. Scartata la stima in anticipo: richiede di contare i token ed è comunque approssimata.

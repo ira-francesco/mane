@@ -57,6 +57,8 @@ export const stepSchema = z.strictObject({
   request: z.unknown(),
   response: z.unknown(),
   usage: usageSchema.nullable(),
+  /** What the step produced: the answer of the model and the tool results. */
+  newItems: z.array(contextItemSchema),
   /** Snapshot of the files before the step ran. */
   filesBefore: z.string().min(1),
   filesAfter: z.string().nullable(),

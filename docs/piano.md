@@ -29,7 +29,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: un passo chiuso non si può modificare; i passi `pending` si recuperano al riavvio.
 - [x] **1.6 `buildRequest` e `FakeModelClient`.**
   Verifica: la richiesta ricostruita dagli elementi salvati è uguale a quella inviata.
-- [ ] **1.7 Ciclo dell'agente** con annullamento, limite di passi e limiti di spesa.
+- [x] **1.7 Ciclo dell'agente** con annullamento, limite di passi e limiti di spesa.
   Verifica: con il modello finto, una richiesta legge due file e ne modifica due.
 - [ ] **1.8 Client Anthropic** e `npm run smoke`.
   Verifica: Francesco lancia lo smoke test e vede una modifica vera e il suo costo.

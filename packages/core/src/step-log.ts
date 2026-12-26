@@ -37,6 +37,7 @@ const SCHEMA = `
     request TEXT NOT NULL,
     response TEXT,
     usage TEXT,
+    new_items TEXT,
     files_before TEXT NOT NULL,
     files_after TEXT,
     UNIQUE (id, session_id),
@@ -93,6 +94,7 @@ export interface StepResult {
   status: Exclude<StepStatus, "pending">;
   response: unknown;
   usage: Usage | null;
+  newItems: ContextItem[];
   filesAfter: string | null;
   edits: Pick<Edit, "path" | "before" | "after">[];
 }
@@ -117,6 +119,7 @@ function toStep(row: Row): Step {
     request: parseJson(row.request),
     response: parseJson(row.response),
     usage: parseJson(row.usage),
+    newItems: row.new_items === null ? [] : parseJson(row.new_items),
     filesBefore: row.files_before,
     filesAfter: row.files_after,
   });
@@ -205,12 +208,14 @@ export class StepLog {
       }
       const { changes } = this.db
         .prepare(
-          "UPDATE steps SET status = ?, response = ?, usage = ?, files_after = ? WHERE id = ?",
+          `UPDATE steps SET status = ?, response = ?, usage = ?, new_items = ?, files_after = ?
+           WHERE id = ?`,
         )
         .run(
           result.status,
           result.response === null ? null : JSON.stringify(result.response),
           result.usage === null ? null : JSON.stringify(result.usage),
+          JSON.stringify(result.newItems),
           result.filesAfter,
           id,
         );
@@ -230,6 +235,42 @@ export class StepLog {
       .prepare("SELECT * FROM steps WHERE session_id = ? ORDER BY rowid")
       .all(sessionId)
       .map(toStep);
+  }
+
+  /** Where the conversation continues from: the newest step that succeeded. */
+  lastDoneStep(sessionId: string): Step | null {
+    const row = this.db
+      .prepare(
+        "SELECT * FROM steps WHERE session_id = ? AND status = 'done' ORDER BY rowid DESC LIMIT 1",
+      )
+      .get(sessionId);
+    return row ? toStep(row) : null;
+  }
+
+  getSession(id: string): Session | null {
+    const row = this.db.prepare("SELECT * FROM sessions WHERE id = ?").get(id);
+    if (!row) return null;
+    return sessionSchema.parse({
+      id: row.id,
+      folder: row.folder,
+      model: row.model,
+      params: parseJson(row.params),
+      createdAt: row.created_at,
+    });
+  }
+
+  /** Dollars spent by one session, or by every session since a moment. */
+  totalCost(filter: { sessionId: string } | { since: Date }): number {
+    const [condition, value] =
+      "sessionId" in filter
+        ? ["session_id = ?", filter.sessionId]
+        : ["created_at >= ?", filter.since.toISOString()];
+    const row = this.db
+      .prepare(
+        `SELECT TOTAL(json_extract(usage, '$.costUsd')) AS cost FROM steps WHERE ${condition}`,
+      )
+      .get(value);
+    return Number(row?.cost);
   }
 
   /** The edits of a step, in the order they were made. */

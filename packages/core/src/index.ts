@@ -36,3 +36,11 @@ export {
   type ModelClient,
   type ModelResponse,
 } from "./model/model-client.js";
+export {
+  createAgentSession,
+  MAX_STEPS,
+  runTurn,
+  type TurnOptions,
+  type TurnResult,
+} from "./agent/run-turn.js";
+export { SPENDING_LIMITS, type SpendingLimits } from "./model/config.js";
