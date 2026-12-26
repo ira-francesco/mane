@@ -51,3 +51,9 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Ogni apertura crea una sessione e una copia nuove,** e l'ultima cartella non si ricorda. Riprendere una sessione richiede di decidere cosa fare con le modifiche non approvate. Costo: le vecchie copie restano sul disco.
 - **Stato unico verso la finestra** (`AppState`). Scartato un evento per ogni informazione: l'interfaccia dovrebbe ricomporle e potrebbe perderne una.
 - **Gli errori sulla chiave si registrano senza dettagli.** Scartato scrivere l'errore originale: il suo testo potrebbe contenerla.
+- **File a sinistra, sopra i passi.** `prodotto.md` non prevedeva un elenco dei file e `piano.md` sì: deciso con Francesco.
+- **Monaco senza servizi di linguaggio,** solo colorazione. Senza il progetto completo (per esempio senza `node_modules`) segnalerebbero errori falsi. Scartata la versione completa, anche più pesante.
+- **Si mostra la copia di lavoro, non l'originale:** è ciò che l'agente vede e modifica.
+- **CSS di Monaco collegato a mano** (`main.css`, con `outputHashing: media` per avere un nome fisso). Angular genera il CSS importato dal codice ma non lo collega. Scartato il foglio della versione AMD, deprecata. L'hash serve alla cache del web, che qui non c'è.
+- **Monaco escluso dal prebundle del server di sviluppo:** altrimenti lì il CSS segue un'altra strada e il font delle icone viene bloccato.
+- **Avviso di `npm audit` su `dompurify` lasciato aperto.** Monaco 0.58 usa una copia inclusa nel suo pacchetto, non quella segnalata, e non attiva `SAFE_FOR_TEMPLATES`, a cui si riferisce l'avviso. Scartato il ritorno a Monaco 0.53. Da ricontrollare alla prossima versione di Monaco.

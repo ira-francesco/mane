@@ -27,7 +27,7 @@ App desktop con una finestra. Al primo avvio chiede la chiave API e una cartella
 
 | Pannello | Contenuto |
 | --- | --- |
-| Sinistra: passi | Elenco dei passi, ramo attivo, altri rami |
+| Sinistra: file e passi | In alto l'albero dei file; in basso l'elenco dei passi, ramo attivo, altri rami |
 | Centro: codice | Editor con le differenze; pulsanti Accetta e Rifiuta per ogni blocco |
 | Destra: contesto | Elementi inviati al modello in quel passo, con interruttore e dimensione in token; pulsante "Riparti da qui" |
 

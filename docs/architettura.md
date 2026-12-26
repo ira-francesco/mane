@@ -4,7 +4,7 @@ App desktop con Electron, divisa in tre processi. Il pezzo centrale è il **regi
 
 ```
 Finestra (Angular, isolata, senza accesso a Node)
-  passi e rami | editor Monaco | pannello contesto
+  file, passi e rami | editor Monaco | pannello contesto
         |
         |  AppBridge -> preload -> messaggi IPC
         v
@@ -119,6 +119,10 @@ sessions/<id>/copy/          copia di lavoro della sessione
 ```
 
 La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza della chiave, presenza di Git, cartella aperta. Ogni cambiamento lo rimanda per intero. I comandi che possono fallire restituiscono un codice di errore, e il testo sta nell'interfaccia.
+
+La finestra elenca e legge i file della copia di lavoro con `listFiles` e `readProjectFile` di `core`, che passano dagli stessi controlli degli strumenti. L'editor mostra la copia, in sola lettura.
+
+Monaco: solo editor, funzioni e colorazione della sintassi, con il worker di base; niente servizi di linguaggio. Il suo CSS esce in `main.css`, che `index.html` collega a mano.
 
 Il processo principale manda all'agente la chiave a ogni avvio dell'agente e la cartella scelta. Ogni apertura crea una sessione e una copia nuove.
 

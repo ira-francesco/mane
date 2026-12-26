@@ -40,7 +40,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: la finestra non ha accesso a Node; un messaggio non valido viene rifiutato; se l'agente si arresta, la finestra lo segnala e si può riavviare.
 - [x] **1.10 Primo avvio:** chiave API cifrata, scelta della cartella, controllo di Git.
   Verifica: la chiave non compare in database, log o messaggi verso la finestra.
-- [ ] **1.11 Interfaccia a tre pannelli** con file, editor Monaco e campo per il messaggio.
+- [x] **1.11 Interfaccia a tre pannelli** con file, editor Monaco e campo per il messaggio.
   Verifica: si apre una cartella e si legge un file.
 - [ ] **1.12 Turno dal vivo:** passi e stato mentre l'agente lavora, con pulsante per annullare.
   Verifica: i passi compaiono uno alla volta.

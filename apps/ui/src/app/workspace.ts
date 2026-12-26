@@ -10,6 +10,7 @@ import {
 } from "@angular/core";
 import type { FileContentResult, Project } from "@mane/shared";
 import { APP_BRIDGE } from "./app-bridge";
+import { CodeEditor } from "./code-editor";
 import { FileTree } from "./file-tree";
 import { STRINGS } from "./strings";
 
@@ -21,7 +22,7 @@ interface OpenedFile {
 /** The three panels of an opened folder. */
 @Component({
   selector: "app-workspace",
-  imports: [FileTree],
+  imports: [CodeEditor, FileTree],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside>
@@ -50,7 +51,10 @@ interface OpenedFile {
           <h2>{{ file.path }}</h2>
           @switch (file.result.kind) {
             @case ("text") {
-              <pre>{{ file.result.content }}</pre>
+              <app-code-editor
+                [path]="file.path"
+                [content]="file.result.content"
+              />
             }
             @case ("binary") {
               <p>{{ strings.binaryFile }}</p>
@@ -118,12 +122,6 @@ interface OpenedFile {
       min-height: 0;
       display: flex;
       flex-direction: column;
-    }
-    pre {
-      flex: 1;
-      margin: 0;
-      padding: 0.5rem;
-      overflow: auto;
     }
     form {
       display: flex;

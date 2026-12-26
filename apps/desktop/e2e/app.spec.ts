@@ -199,9 +199,46 @@ test("an opened folder shows its files and their content", async () => {
   const files = page.getByRole("region", { name: "Files" });
   await files.getByRole("button", { name: "src" }).click();
   await files.getByRole("button", { name: "users.ts" }).click();
-  await expect(page.getByRole("main")).toContainText(
-    "export const users: string[] = [];",
+  const editor = page.locator(".monaco-editor");
+  // Monaco draws spaces as non-breaking ones: \s matches both.
+  await expect(editor.locator(".view-line").first()).toContainText(
+    /export\sconst\susers:\sstring\[\]\s=\s\[\];/,
   );
+  // Its stylesheet and its worker are loaded.
+  await expect(editor).toHaveCSS("position", "relative");
+  await expect.poll(() => page.workers().length).toBeGreaterThan(0);
+  // Coloured: the keyword and the rest of the line have different classes.
+  await expect
+    .poll(() =>
+      editor
+        .locator(".view-line span span")
+        .evaluateAll(
+          (spans) =>
+            new Set((spans as { className: string }[]).map((s) => s.className))
+              .size,
+        ),
+    )
+    .toBeGreaterThan(1);
+  // The font of the icons is loaded when the first one is drawn.
+  await editor.locator(".view-line").first().click();
+  await page.keyboard.press("Control+f");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { fonts } = (
+          globalThis as unknown as {
+            document: { fonts: Iterable<{ family: string; status: string }> };
+          }
+        ).document;
+        return [...fonts].find((font) => font.family === "codicon")?.status;
+      }),
+    )
+    .toBe("loaded");
+  await page.keyboard.press("Escape");
+  // The editor is read only.
+  await editor.locator(".view-line").first().click();
+  await page.keyboard.type("x");
+  await expect(editor.locator(".view-line").first()).not.toContainText("x;");
   await files.getByRole("button", { name: "logo.bin" }).click();
   await expect(page.getByRole("main")).toContainText("binary file");
 
