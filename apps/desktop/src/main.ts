@@ -1,0 +1,171 @@
+import { readFile } from "node:fs/promises";
+import { extname, join } from "node:path";
+import { APP_NAME, IPC } from "@mane/shared";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  protocol,
+  session,
+  shell,
+  utilityProcess,
+  type IpcMainInvokeEvent,
+} from "electron";
+import { AgentSupervisor } from "./agent-supervisor.js";
+import {
+  APP_SCHEME,
+  APP_URL,
+  DEV_SERVER_URL,
+  isAppUrl,
+  resolveAppFile,
+} from "./app-url.js";
+import { contentSecurityPolicy } from "./csp.js";
+import { commandRegistry } from "./ipc.js";
+
+const UI_ROOT = join(import.meta.dirname, "../../ui/dist/ui/browser");
+const PRELOAD = join(import.meta.dirname, "preload.cjs");
+const AGENT = join(import.meta.dirname, "agent-process.js");
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+};
+
+// The development server is accepted only when running from the source code.
+const devUrl =
+  !app.isPackaged && process.env.MANE_DEV_URL === DEV_SERVER_URL
+    ? DEV_SERVER_URL
+    : null;
+
+let window: BrowserWindow | null = null;
+
+const agent = new AgentSupervisor({
+  spawn: () => utilityProcess.fork(AGENT, [], { serviceName: "mane-agent" }),
+  onStatus: (status) => {
+    if (window && !window.isDestroyed()) {
+      window.webContents.send(IPC.agentStatus, status);
+    }
+  },
+  logError: (message) => {
+    console.error(message);
+  },
+});
+
+// Must run before the app is ready.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true },
+  },
+]);
+
+async function serveAppFile(request: Request): Promise<Response> {
+  const file = resolveAppFile(UI_ROOT, request.url);
+  const type = file ? CONTENT_TYPES[extname(file)] : undefined;
+  if (!file || !type) return new Response(null, { status: 404 });
+  try {
+    return new Response(await readFile(file), {
+      headers: {
+        "Content-Type": type,
+        "Content-Security-Policy": contentSecurityPolicy(null),
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch (error) {
+    console.error(`Cannot serve ${request.url}: ${String(error)}`);
+    return new Response(null, { status: 404 });
+  }
+}
+
+const handle = commandRegistry<IpcMainInvokeEvent>({
+  register: (channel, listener) => {
+    ipcMain.handle(channel, listener);
+  },
+  senderOf: ({ senderFrame }) => ({
+    isMainFrame:
+      senderFrame !== null && senderFrame === window?.webContents.mainFrame,
+    url: senderFrame?.url ?? "",
+  }),
+  devUrl,
+});
+
+function openExternal(url: string): void {
+  if (URL.canParse(url) && new URL(url).protocol === "https:") {
+    void shell.openExternal(url);
+  }
+}
+
+async function createWindow(): Promise<void> {
+  window = new BrowserWindow({
+    title: APP_NAME,
+    width: 1200,
+    height: 800,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  window.on("closed", () => {
+    window = null;
+  });
+  window.webContents.on("will-navigate", (event) => {
+    // Reloading our own page is fine, going anywhere else is not.
+    if (isAppUrl(event.url, devUrl)) return;
+    event.preventDefault();
+    openExternal(event.url);
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
+    return { action: "deny" };
+  });
+  await window.loadURL(devUrl ?? APP_URL);
+}
+
+async function start(): Promise<void> {
+  await app.whenReady();
+  protocol.handle(APP_SCHEME, serveAppFile);
+  // The interface needs no browser permission (camera, location and so on).
+  session.defaultSession.setPermissionRequestHandler((_c, _p, callback) => {
+    callback(false);
+  });
+  if (devUrl) {
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          "Content-Security-Policy": [contentSecurityPolicy(devUrl)],
+        },
+      });
+    });
+  }
+  handle(IPC.getAgentStatus, () => agent.status);
+  handle(IPC.restartAgent, () => {
+    agent.start();
+  });
+  agent.start();
+  await createWindow();
+}
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+app.on("activate", () => {
+  if (app.isReady() && !window) void createWindow();
+});
+app.on("will-quit", () => {
+  agent.stop();
+});
+
+start().catch((error: unknown) => {
+  console.error(error);
+  app.exit(1);
+});

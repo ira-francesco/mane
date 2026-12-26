@@ -7,16 +7,21 @@
     "node": ">=24.15.0"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b && ngc -p apps/ui/tsconfig.app.json --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "tsc -b && vitest run",
     "smoke": "tsc -b && node --env-file-if-exists=.env packages/core/dist/smoke-main.js",
-    "check": "npm run format:check && npm run lint && npm test"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "build": "tsc -b && npm run build -w @mane/ui",
+    "dev": "node scripts/dev.mjs",
+    "start": "npm run build && electron apps/desktop",
+    "test:e2e": "npm run build && playwright test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -26,6 +31,7 @@
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "@playwright/test": "1.66.1"
   }
 }

@@ -42,3 +42,7 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Errori dell'API riscritti, chiave in campi privati.** Scartato inoltrare gli errori dell'SDK: possono contenere intestazioni e risposte con la chiave.
 - **Indirizzo, credenziali e log dell'SDK impostati nel codice.** L'SDK leggerebbe `ANTHROPIC_BASE_URL` e simili dall'ambiente e potrebbe mandare la chiave altrove.
 - **Smoke test diviso in due:** la prova in `smoke.ts`, testata con il modello finto, e l'ingresso a pagamento in `smoke-main.ts`. Così non si scopre un errore dello script spendendo soldi.
+- **Preload in un solo file CommonJS (`preload.cts`).** Con la sandbox non può usare moduli ES né caricare altri file. Scartato un bundler: il preload è piccolo, la validazione sta nel processo principale e il compilatore controlla che i nomi dei canali coincidano con quelli di `shared`.
+- **`npm run dev` con uno script nostro** (`scripts/dev.mjs`). Scartati `concurrently` e simili: sono poche righe e non aggiungono dipendenze.
+- **Un solo modo per aggiungere un comando** (`commandRegistry`), che controlla mittente e argomenti prima di eseguirlo. Scartato il controllo ripetuto in ogni gestore: basta dimenticarlo una volta.
+- **Test end-to-end fuori da `npm run check`** (`npm run test:e2e`). Aprono finestre vere e richiedono la compilazione completa; il controllo prima di ogni commit resta veloce e gira ovunque.

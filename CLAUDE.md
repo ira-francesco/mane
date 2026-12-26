@@ -32,11 +32,14 @@ Ogni comando nasce nel compito che lo rende possibile. Quelli segnati "da creare
 
 - `npm test`: compila con `tsc -b` ed esegue i test di tutti i pacchetti
 - `npm run check`: formattazione, lint, typecheck e test. Deve passare prima di ogni commit
-- `npm run typecheck`: solo `tsc -b`
+- `npm run typecheck`: `tsc -b` e il controllo dei template Angular
 - `npm run lint`: solo ESLint
 - `npm run format`: formatta i file con Prettier
 - `npm run smoke`: una prova con l'API vera. **A pagamento**
-- `npm run dev`: apre l'app in sviluppo, con ricarica automatica. Da creare nel compito 1.9
+- `npm run dev`: apre l'app in sviluppo, con ricarica automatica
+- `npm run build`: compila tutto, interfaccia compresa
+- `npm start`: compila e apre l'app come sarà distribuita, senza server di sviluppo
+- `npm run test:e2e`: compila e prova l'app vera con Playwright (apre delle finestre)
 - `npm run package`: crea l'app installabile per il sistema in uso. Da creare nel compito 3.6
 
 ## Regole del codice

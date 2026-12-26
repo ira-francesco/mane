@@ -25,7 +25,7 @@ L'agente ha un processo suo perché ricerche e database non blocchino la finestr
 
 - Node 24 LTS (24.15 o successivo; Angular 22 lo richiede), npm workspaces
 - Electron 45, `electron-builder`, `@electron/fuses`
-- Angular 22, `monaco-editor`
+- Angular 22 (senza `zone.js`), con `rxjs` e `tslib` che Angular richiede, `monaco-editor`
 - `node:sqlite`, incluso in Node: nessun modulo nativo da ricompilare per Electron
 - `@anthropic-ai/sdk`, `diff`, `ignore`, `zod`
 - `vitest`, `eslint`, `@eslint/js`, `typescript-eslint`, `prettier`, `eslint-config-prettier`; `@playwright/test` per la prova completa dentro Electron
@@ -42,6 +42,7 @@ apps/desktop        Electron: processo principale, preload, processo agente
 apps/ui             interfaccia Angular
 packages/shared     tipi, schemi zod e interfaccia AppBridge
 packages/core       agente, strumenti, registro. Nessuna rete tranne ModelClient
+scripts/            avvio in sviluppo
 prova/              script di prova del contesto, indipendente dal resto
 docs/
 ```
@@ -212,7 +213,7 @@ Regole per spegnere un elemento:
 Finestra ed Electron:
 
 - `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
-- Il preload espone poche funzioni con nome. Mai `ipcRenderer` intero.
+- Il preload espone poche funzioni con nome. Mai `ipcRenderer` intero. Con la sandbox non può usare moduli ES né caricare altri file: è un solo file CommonJS (`preload.cts`) che importa solo `electron`.
 - Il processo principale controlla mittente e schema di ogni messaggio.
 - Le pagine si caricano da un protocollo proprio (`app://`), non da `file://`. In sviluppo è ammesso solo il server locale di Angular.
 - Content Security Policy restrittiva. Monaco usa worker e stili in linea: concedi solo quelli.

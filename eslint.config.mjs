@@ -5,9 +5,9 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["**/dist/", "coverage/", "prova/"]),
+  globalIgnores(["**/dist/", "**/.angular/", "coverage/", "prova/"]),
   {
-    files: ["**/*.{js,mjs,ts}"],
+    files: ["**/*.{js,mjs,ts,cts}"],
     extends: [
       js.configs.recommended,
       tseslint.configs.strictTypeChecked,
@@ -17,9 +17,39 @@ export default defineConfig(
       parserOptions: {
         projectService: {
           // Root config files are not part of any package tsconfig.
-          allowDefaultProject: ["eslint.config.mjs", "vitest.config.ts"],
+          allowDefaultProject: [
+            "eslint.config.mjs",
+            "vitest.config.ts",
+            "playwright.config.ts",
+            "scripts/dev.mjs",
+            "apps/desktop/e2e/app.spec.ts",
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+  // A .cts file imports with `import x = require()`: it is still an import.
+  {
+    files: ["**/*.cts"],
+    rules: {
+      "@typescript-eslint/no-require-imports": [
+        "error",
+        { allowAsImport: true },
+      ],
+    },
+  },
+  // Plain Node script: these globals exist at run time.
+  {
+    files: ["scripts/**/*.mjs"],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      globals: {
+        console: "readonly",
+        process: "readonly",
+        fetch: "readonly",
+        setTimeout: "readonly",
+        clearTimeout: "readonly",
       },
     },
   },

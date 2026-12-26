@@ -36,7 +36,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 ### Interfaccia
 
-- [ ] **1.9 App Electron:** finestra isolata, protocollo `app://`, processo agente, `AppBridge`.
+- [x] **1.9 App Electron:** finestra isolata, protocollo `app://`, processo agente, `AppBridge`.
   Verifica: la finestra non ha accesso a Node; un messaggio non valido viene rifiutato; se l'agente si arresta, la finestra lo segnala e si può riavviare.
 - [ ] **1.10 Primo avvio:** chiave API cifrata, scelta della cartella, controllo di Git.
   Verifica: la chiave non compare in database, log o messaggi verso la finestra.
