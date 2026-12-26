@@ -23,6 +23,8 @@ import type { ApiKeyStore } from "./api-key.js";
 
 /** How long to wait for the list of changes before asking anyway. */
 const CLOSE_CHECK_MS = 3000;
+/** How long the question must be there before closing again means yes. */
+const CLOSE_AGAIN_MS = 2000;
 
 export interface AppControllerOptions {
   keys: ApiKeyStore;
@@ -38,6 +40,10 @@ export class AppController {
   #project: Project | null = null;
   #opening = false;
   #closing: "no" | "checking" | "asking" = "no";
+  #askedAt = 0;
+  /** True only if the last list of changes was empty and is still valid. */
+  #allDecided = false;
+  #filesVersion = 0;
   #steps: StepSummary[] = [];
   #turn: Turn | null = null;
   readonly #agent: AgentSupervisor;
@@ -113,6 +119,7 @@ export class AppController {
         return { error: errorOf(reply, "folder-failed") };
       }
       this.#project = reply.project;
+      this.#forgetChanges();
       this.#steps = [];
       this.#turn = null;
       this.#publish();
@@ -153,6 +160,7 @@ export class AppController {
     }
     if (this.#turn?.status === "running") return { error: "turn-running" };
     this.#turn = { status: "running", message: "" };
+    this.#forgetChanges();
     this.#publish();
     this.#agent.send({
       type: "send-message",
@@ -171,6 +179,7 @@ export class AppController {
     if (event.sessionId !== this.#project?.id) return;
     if (event.type === "turn-ended") {
       this.#turn = event.turn;
+      this.#forgetChanges();
     } else {
       const index = this.#steps.findIndex((step) => step.id === event.step.id);
       this.#steps =
@@ -184,6 +193,7 @@ export class AppController {
   /** The agent is gone: its turn cannot go on. */
   #stopTurn(): void {
     if (this.#turn?.status !== "running") return;
+    this.#forgetChanges();
     this.#turn = {
       status: "failed",
       message: "The agent stopped during the turn.",
@@ -194,50 +204,77 @@ export class AppController {
   }
 
   /**
-   * True if the window may close now. Otherwise the user is asked, and a second
-   * attempt to close is taken as a yes: a broken page must not trap the app.
+   * True if the window may close without asking. Known at once, because holding
+   * a window back also interrupts a logout on macOS.
    */
-  async requestClose(): Promise<boolean> {
-    if (this.#closing === "asking") return true;
-    if (this.#closing === "checking") return false;
-    if (!this.#project || this.#agent.status !== "running") return true;
-    this.#closing = "checking";
-    const left = this.#turn?.status === "running" || (await this.#hasChanges());
-    this.#closing = left ? "asking" : "no";
-    if (left) this.#publish();
-    return !left;
+  canClose(): boolean {
+    // Insisting is a yes, or a broken page would trap the app. Not at once: a
+    // double click is not an answer to a question that was not read yet.
+    if (this.#closing === "asking") {
+      return performance.now() - this.#askedAt >= CLOSE_AGAIN_MS;
+    }
+    return !this.#project || (this.#allDecided && !this.#turnRunning);
   }
 
-  keepOpen(): void {
+  /** Looks for something to lose. If there is, or it is unknown, asks. */
+  async requestClose(): Promise<boolean> {
+    if (this.#closing === "checking") return false;
+    if (this.canClose()) return true;
+    if (this.#closing === "asking") return false;
+    this.#closing = "checking";
+    if (!this.#turnRunning) await this.#checkChanges();
+    this.#closing = "no";
+    // A turn may have started in the meantime.
+    if (this.canClose()) return true;
+    this.#closing = "asking";
+    this.#askedAt = performance.now();
+    this.#publish();
+    return false;
+  }
+
+  /** The user keeps the window open, or the window is gone: ask again next time. */
+  resetClose(): void {
     this.#closing = "no";
     this.#publish();
   }
 
-  /** Also true when it cannot be known: better one question too many. */
-  async #hasChanges(): Promise<boolean> {
+  get #turnRunning(): boolean {
+    return this.#turn?.status === "running";
+  }
+
+  /** Updates `#allDecided`, unless the agent takes too long to answer. */
+  async #checkChanges(): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<true>((resolve) => {
-      timer = setTimeout(resolve, CLOSE_CHECK_MS, true);
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, CLOSE_CHECK_MS);
     });
-    const known = this.listChanges().then(
-      ({ error, changes }) => error !== null || changes.length > 0,
-    );
     try {
-      return await Promise.race([known, late]);
+      await Promise.race([this.listChanges(), late]);
     } finally {
       clearTimeout(timer);
     }
   }
 
+  /** The files of the working copy are changing: what was known is old. */
+  #forgetChanges(): void {
+    this.#allDecided = false;
+    this.#filesVersion += 1;
+  }
+
   async listChanges(): Promise<ChangeList> {
     if (!this.#project) return { error: "no-project", changes: [] };
+    const version = this.#filesVersion;
     const reply = await this.#agent.request({
       type: "list-changes",
       sessionId: this.#project.id,
     });
-    return reply.type === "changes-listed"
-      ? { error: null, changes: reply.changes }
-      : { error: errorOf(reply, "review-failed"), changes: [] };
+    if (reply.type !== "changes-listed") {
+      return { error: errorOf(reply, "review-failed"), changes: [] };
+    }
+    if (version === this.#filesVersion) {
+      this.#allDecided = reply.changes.length === 0;
+    }
+    return { error: null, changes: reply.changes };
   }
 
   decideBlock(
@@ -268,7 +305,9 @@ export class AppController {
   ): Promise<CommandResult> {
     if (!this.#project) return { error: "no-project" };
     if (this.#turn?.status === "running") return { error: "turn-running" };
+    this.#forgetChanges();
     const reply = await this.#agent.request(request(this.#project.id));
+    this.#forgetChanges();
     return {
       error: reply.type === "decided" ? null : errorOf(reply, "review-failed"),
     };

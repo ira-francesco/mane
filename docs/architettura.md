@@ -174,7 +174,7 @@ Un errore dello strumento torna al modello come `tool_result` con `is_error: tru
 - Per ogni file c'è una **versione concordata** (`base/`), all'inizio uguale alla copia. Ciò che differisce tra questa e la copia è da decidere, diviso in blocchi. L'identificatore di un blocco dipende dal contenuto: uno vecchio viene rifiutato.
 - Le decisioni si prendono a turno concluso. **Accetta** scrive il blocco nel file originale e nella versione concordata. **Rifiuta** lo toglie dalla copia e lo segnala all'agente nel messaggio successivo, come elemento `user` separato (`rejected-changes`); l'avviso resta finché un passo che lo contiene non riesce.
 - **Conflitto:** "Usa il file su disco" scarta, dopo conferma, le modifiche dell'agente a quel file. Se il file in mezzo è di quelli esclusi dalla copia, il suo contenuto **non** entra: si toglie solo il file dell'agente.
-- Aprire un'altra cartella con modifiche in sospeso richiede conferma. Anche chiudere l'app, se ci sono modifiche da decidere o un turno in corso: la domanda compare nella finestra, e un secondo tentativo di chiusura vale come sì.
+- Aprire un'altra cartella con modifiche in sospeso richiede conferma. Anche chiudere l'app, se ci sono modifiche da decidere o un turno in corso: la domanda compare nella finestra, e un secondo tentativo di chiusura vale come sì, ma solo dopo 2 secondi. Se non si può sapere (agente fermo o lento), si chiede.
 - Prima di scrivere, confronta l'originale con la versione copiata all'inizio. Se è cambiato fuori dall'app, non sovrascrivere: mostra il conflitto.
 - La scrittura è atomica: file temporaneo nella stessa cartella, poi rinomina.
 

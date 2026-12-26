@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { toAgentMessageSchema, type AppState } from "@mane/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentChild } from "./agent-supervisor.js";
 import { ApiKeyStore, type KeyCrypto } from "./api-key.js";
 import { AppController } from "./app-controller.js";
@@ -41,6 +41,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -159,8 +160,133 @@ describe("opening a folder", () => {
   });
 });
 
+const sessionId = "3b241101-e2bb-4255-8caf-4136c566a962";
+
+/** A controller with the key and an open folder. */
+async function withOpenProject() {
+  const world = setup({ folder: "/project" });
+  const { controller, children, ready } = world;
+  await controller.start();
+  ready();
+  await controller.setApiKey(KEY);
+  /** Answers the last request of the controller. */
+  const answer = async (reply: object) => {
+    await new Promise((resolve) => setImmediate(resolve));
+    const request = toAgentMessageSchema.parse(children.at(-1)?.sent.at(-1));
+    const requestId = "requestId" in request ? request.requestId : "";
+    children.at(-1)?.emit("message", { ...reply, requestId });
+  };
+  const opening = controller.openFolder(false);
+  await answer({
+    type: "folder-opened",
+    project: {
+      id: sessionId,
+      name: "project",
+      copiedFiles: 1,
+      skippedItems: 0,
+    },
+  });
+  await opening;
+  return { ...world, answer };
+}
+
+describe("closing", () => {
+  const change = {
+    path: "a.ts",
+    isNew: true,
+    conflict: false,
+    leftOut: false,
+    blocks: [],
+  };
+  const listed = (...changes: object[]) => ({
+    type: "changes-listed",
+    changes,
+  });
+
+  it("is allowed at once without a folder", () => {
+    const { controller } = setup();
+    expect(controller.canClose()).toBe(true);
+  });
+
+  it("is allowed at once when the last list was empty", async () => {
+    const { controller, answer } = await withOpenProject();
+    expect(controller.canClose()).toBe(false);
+    const listing = controller.listChanges();
+    await answer(listed());
+    await listing;
+    expect(controller.canClose()).toBe(true);
+    // A turn changes the files: the list is no longer valid.
+    controller.sendMessage("Change it");
+    expect(controller.canClose()).toBe(false);
+  });
+
+  it("does not trust a list asked before the files changed", async () => {
+    const { controller, children } = await withOpenProject();
+    const listing = controller.listChanges();
+    const request = children[0]?.sent.at(-1) as { requestId: string };
+    controller.sendMessage("Change it");
+    children[0]?.emit("message", {
+      type: "turn-ended",
+      sessionId,
+      turn: { status: "done", message: "" },
+    });
+    children[0]?.emit("message", {
+      ...listed(),
+      requestId: request.requestId,
+    });
+    await listing;
+    expect(controller.state.turn?.status).toBe("done");
+    expect(controller.canClose()).toBe(false);
+  });
+
+  it("asks with changes to decide, and insisting later is a yes", async () => {
+    const { controller, answer } = await withOpenProject();
+    const now = vi.spyOn(performance, "now").mockReturnValue(10_000);
+    const closing = controller.requestClose();
+    await answer(listed(change));
+    expect(await closing).toBe(false);
+    expect(controller.state.closing).toBe(true);
+
+    // The second half of a double click.
+    now.mockReturnValue(10_150);
+    expect(controller.canClose()).toBe(false);
+    expect(await controller.requestClose()).toBe(false);
+    expect(controller.state.closing).toBe(true);
+
+    now.mockReturnValue(12_000);
+    expect(controller.canClose()).toBe(true);
+
+    controller.resetClose();
+    expect(controller.state.closing).toBe(false);
+    expect(controller.canClose()).toBe(false);
+  });
+
+  it("asks if the agent crashed with changes left to decide", async () => {
+    const { controller, children, answer } = await withOpenProject();
+    const listing = controller.listChanges();
+    await answer(listed(change));
+    await listing;
+    children[0]?.emit("exit", 1);
+    expect(await controller.requestClose()).toBe(false);
+    expect(controller.state.closing).toBe(true);
+  });
+
+  it("asks if a turn starts during the check", async () => {
+    const { controller, children } = await withOpenProject();
+    const closing = controller.requestClose();
+    await new Promise((resolve) => setImmediate(resolve));
+    const request = children[0]?.sent.at(-1) as { requestId: string };
+    controller.sendMessage("Change it");
+    children[0]?.emit("message", {
+      ...listed(),
+      requestId: request.requestId,
+    });
+    expect(await closing).toBe(false);
+    expect(controller.state.closing).toBe(true);
+  });
+});
+
 describe("a turn", () => {
-  const sessionId = "3b241101-e2bb-4255-8caf-4136c566a962";
   const step = {
     id: "step-1",
     status: "pending",
@@ -179,44 +305,15 @@ describe("a turn", () => {
     return world;
   }
 
-  it("lets the app close when there is nothing to lose", async () => {
-    const { controller } = await withProject();
-    expect(await controller.requestClose()).toBe(true);
-    expect(controller.state.closing).toBe(false);
-  });
-
   it("cannot start without an open folder", async () => {
     const { controller } = await withProject();
     expect(controller.sendMessage("hello")).toEqual({ error: "no-project" });
   });
 
   it("fails, with its step, if the agent stops", async () => {
-    const { controller, children, ready } = setup({ folder: "/project" });
-    await controller.start();
-    ready();
-    await controller.setApiKey(KEY);
-    const opening = controller.openFolder(false);
-    await new Promise((resolve) => setImmediate(resolve));
-    const request = toAgentMessageSchema.parse(children[0]?.sent.at(-1));
-    children[0]?.emit("message", {
-      type: "folder-opened",
-      requestId: "requestId" in request ? request.requestId : "",
-      project: {
-        id: sessionId,
-        name: "project",
-        copiedFiles: 1,
-        skippedItems: 0,
-      },
-    });
-    await opening;
+    const { controller, children } = await withOpenProject();
 
     expect(controller.sendMessage("Change it")).toEqual({ error: null });
-    // Closing now asks first; insisting closes.
-    expect(await controller.requestClose()).toBe(false);
-    expect(controller.state.closing).toBe(true);
-    expect(await controller.requestClose()).toBe(true);
-    controller.keepOpen();
-    expect(controller.state.closing).toBe(false);
     expect(controller.sendMessage("Again")).toEqual({ error: "turn-running" });
     expect(await controller.openFolder(false)).toEqual({
       error: "turn-running",

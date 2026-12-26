@@ -73,6 +73,14 @@ function closeNow(): void {
   else window?.close();
 }
 
+/** The question is in the page: it must be seen to be answered. */
+function showWindow(): void {
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
 const logError = (message: string): void => {
   console.error(message);
 };
@@ -169,15 +177,18 @@ async function createWindow(controller: AppController): Promise<void> {
   const contents = window.webContents;
   window.on("close", (event) => {
     // A page that crashed cannot ask anything.
-    if (mayClose || contents.isCrashed()) return;
+    if (mayClose || contents.isCrashed() || controller.canClose()) return;
     event.preventDefault();
     void controller.requestClose().then((may) => {
       if (may) closeNow();
+      else if (controller.state.closing) showWindow();
     });
   });
   window.on("closed", () => {
     window = null;
     mayClose = false;
+    // On macOS the app goes on without a window: the next one starts afresh.
+    controller.resetClose();
   });
   window.webContents.on("will-navigate", (event) => {
     // Reloading our own page is fine, going anywhere else is not.
@@ -249,7 +260,7 @@ async function start(): Promise<void> {
       return;
     }
     quitting = false;
-    controller.keepOpen();
+    controller.resetClose();
   });
   app.on("activate", () => {
     if (!window) void createWindow(controller);

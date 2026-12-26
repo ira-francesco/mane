@@ -573,14 +573,29 @@ const pressClose = () =>
     BrowserWindow.getAllWindows()[0]?.close();
   });
 
+const isMinimized = () =>
+  app.evaluate(
+    ({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.isMinimized() ?? false,
+  );
+
 test("closing with a change left to decide asks first", async () => {
   await openWithModel(0);
   await ask("Change the value");
   await expect(page.getByText("The agent has finished.")).toBeVisible();
   const question = page.getByRole("alertdialog");
 
+  // Minimized: the question must bring the window back.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.minimize();
+  });
+  await expect.poll(isMinimized).toBe(true);
   await pressClose();
   await expect(question).toContainText("you will not see them again");
+  await expect.poll(isMinimized).toBe(false);
+  // The second half of a double click does not close.
+  await pressClose();
+  await expect(question).toBeVisible();
   await page.getByRole("button", { name: "Keep open" }).click();
   await expect(question).toHaveCount(0);
 
