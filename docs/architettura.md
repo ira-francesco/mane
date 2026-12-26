@@ -201,9 +201,10 @@ Per ogni file si tiene un `LineOrigin` per riga. Dopo ogni modifica si confronta
 
 - righe invariate: ereditano l'origine
 - righe aggiunte o cambiate dall'agente: prendono il passo corrente
-- righe cambiate dall'utente: tengono il passo, con `editedByUser: true`
+- righe corrette dall'utente: tengono il passo della riga che sostituiscono, con `editedByUser: true`; quelle che aggiunge non hanno passo
+- righe ripristinate da un rifiuto o dal file su disco: riprendono l'origine che avevano prima
 
-L'origine si calcola dagli stati salvati, quindi si può ricostruire.
+L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro, lungo il ramo del passo indicato. Se il testo trovato dall'agente è diverso da quello che aveva lasciato, in mezzo è intervenuto l'utente. Il confronto ignora i fine riga. Una riga che l'agente taglia e incolla altrove prende il passo che l'ha incollata.
 
 ## Ripartire da un passo
 

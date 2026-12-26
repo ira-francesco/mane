@@ -125,6 +125,16 @@ function toStep(row: Row): Step {
   });
 }
 
+function toEdit(row: Row): Edit {
+  return editSchema.parse({
+    id: row.id,
+    stepId: row.step_id,
+    path: row.path,
+    before: row.before,
+    after: row.after,
+  });
+}
+
 /** Sessions, steps and edits in SQLite. A step is written once and closed once. */
 export class StepLog {
   private constructor(private readonly db: DatabaseSync) {}
@@ -290,15 +300,24 @@ export class StepLog {
     return this.db
       .prepare("SELECT * FROM edits WHERE step_id = ? ORDER BY rowid")
       .all(stepId)
-      .map((row) =>
-        editSchema.parse({
-          id: row.id,
-          stepId: row.step_id,
-          path: row.path,
-          before: row.before,
-          after: row.after,
-        }),
-      );
+      .map(toEdit);
+  }
+
+  /** The edits of one file on the branch that ends with a step, oldest first. */
+  listFileEdits(stepId: string, path: string): Edit[] {
+    return this.db
+      .prepare(
+        `WITH RECURSIVE branch (id, parent_id, depth) AS (
+           SELECT id, parent_id, 0 FROM steps WHERE id = ?
+           UNION ALL
+           SELECT steps.id, steps.parent_id, depth + 1
+           FROM steps JOIN branch ON steps.id = branch.parent_id
+         )
+         SELECT edits.* FROM edits JOIN branch ON edits.step_id = branch.id
+         WHERE edits.path = ? ORDER BY branch.depth DESC, edits.rowid`,
+      )
+      .all(stepId, path)
+      .map(toEdit);
   }
 
   private requireStep(id: string): Step {

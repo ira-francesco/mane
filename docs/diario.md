@@ -74,3 +74,5 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Token per elemento stimati** dividendo il totale reale dell'API in proporzione alla lunghezza dei testi. Scartato l'endpoint di conteggio: gratuito, ma dà anch'esso una stima e aggiunge una chiamata di rete per ogni elemento.
 - **Strumenti e parametri non sono elementi di contesto,** ma una voce fissa "impostazioni": valgono per tutta la sessione e non si spengono. Scartato un nuovo tipo di elemento, che cambierebbe il formato salvato senza vantaggi.
 - **Un elemento "entra" nel primo passo la cui richiesta lo contiene,** non in quello che lo ha prodotto: per la fase 4 è da lì che bisogna ripartire. Il passo che lo ha prodotto è il genitore.
+- **Origine delle righe ricalcolata dal registro,** che ha già il testo prima e dopo ogni modifica. Scartato il salvataggio di un'origine per riga: un secondo dato da tenere allineato al primo.
+- **Le righe ripristinate da un rifiuto riprendono l'origine di prima.** Con la regola iniziale ("cambiata dall'utente: tiene il passo") il clic avrebbe portato al passo rifiutato, che quella riga non l'ha scritta.

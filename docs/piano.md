@@ -55,7 +55,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 - [x] **2.1 Elementi di contesto** con tipo, origine, token e passo di ingresso. Rifinisci i tipi in `docs/architettura.md`.
   Verifica: ogni parte della richiesta appartiene a un elemento o alle impostazioni della sessione.
-- [ ] **2.2 Origine delle righe.**
+- [x] **2.2 Origine delle righe.**
   Verifica: test su righe inserite, cancellate, spostate da altre modifiche e corrette dall'utente.
 - [ ] **2.3 Clic sulla riga** che apre il passo.
   Verifica: nell'esempio guida, la riga con `BehaviorSubject` porta al passo giusto.
