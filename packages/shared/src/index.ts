@@ -15,3 +15,13 @@ export {
   type StepStatus,
   type Usage,
 } from "./step.js";
+export {
+  agentMessageSchema,
+  agentStatusSchema,
+  IPC,
+  noArgumentsSchema,
+  type AgentMessage,
+  type AgentStatus,
+  type AppBridge,
+  type PreloadApi,
+} from "./bridge.js";
