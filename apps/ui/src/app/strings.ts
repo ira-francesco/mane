@@ -1,4 +1,10 @@
-import type { AgentStatus, CommandError } from "@mane/shared";
+import type {
+  AgentStatus,
+  CommandError,
+  StepEntry,
+  StepSummary,
+  Turn,
+} from "@mane/shared";
 
 /** Every text of the interface. */
 export const STRINGS = {
@@ -34,16 +40,40 @@ export const STRINGS = {
     "no-project": "Open a folder first.",
     "files-failed": "The list of files could not be read.",
     "file-failed": "The file could not be read.",
+    "key-missing": "Enter the API key first.",
+    "turn-running": "Wait for the agent to finish, or cancel the turn.",
   } satisfies Record<CommandError, string>,
   files: "Files",
   steps: "Steps",
   noSteps: "The steps of the agent will appear here.",
+  step: "Step",
+  stepStatus: {
+    pending: "working…",
+    done: "done",
+    failed: "failed",
+    cancelled: "cancelled",
+  } satisfies Record<StepSummary["status"], string>,
+  entries: {
+    file: "Read",
+    search: "Searched",
+    edit: "Edited",
+    "tool-error": "Tool error",
+  } satisfies Record<Exclude<StepEntry["kind"], "text">, string>,
+  turn: {
+    running: "The agent is working…",
+    done: "The agent has finished.",
+    cancelled: "Cancelled.",
+    failed: "The turn failed.",
+    "step-limit": "The agent stopped.",
+    "spending-limit": "The agent stopped.",
+  } satisfies Record<Turn["status"], string>,
+  cancelTurn: "Cancel turn",
   context: "Context",
   noContext: "What the model was given will appear here.",
   chooseFile: "Choose a file to read it.",
   binaryFile: "This is a binary file and cannot be shown.",
   messageLabel: "Message to the agent",
-  messagePlaceholder: "Ask the agent for a change (not available yet)",
+  messagePlaceholder: "Ask the agent for a change",
   send: "Send",
   bridgeError: "Something went wrong. Close the app and open it again.",
   noBridge: "This page must be opened inside the app.",

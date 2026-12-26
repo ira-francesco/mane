@@ -42,7 +42,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: la chiave non compare in database, log o messaggi verso la finestra.
 - [x] **1.11 Interfaccia a tre pannelli** con file, editor Monaco e campo per il messaggio.
   Verifica: si apre una cartella e si legge un file.
-- [ ] **1.12 Turno dal vivo:** passi e stato mentre l'agente lavora, con pulsante per annullare.
+- [x] **1.12 Turno dal vivo:** passi e stato mentre l'agente lavora, con pulsante per annullare.
   Verifica: i passi compaiono uno alla volta.
 - [ ] **1.13 Differenze da approvare**, blocco per blocco.
   Verifica: accettare scrive sull'originale, rifiutare no; un file cambiato fuori dall'app genera un conflitto.

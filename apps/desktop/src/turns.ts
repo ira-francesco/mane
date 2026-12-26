@@ -1,0 +1,114 @@
+// Running the turns of the agent: used by the agent process.
+import { join } from "node:path";
+import {
+  contentBlockSchema,
+  recoverInterruptedSteps,
+  runTurn,
+  SnapshotRepository,
+  type ModelClient,
+  type StepLog,
+} from "@mane/core";
+import type { Step, StepEntry, StepSummary, Turn } from "@mane/shared";
+import * as z from "zod";
+import { workingCopyDir } from "./projects.js";
+
+function snapshotsOf(dataDir: string, sessionId: string) {
+  return SnapshotRepository.open({
+    dataDir: join(dataDir, "sessions", sessionId, "git"),
+    workTree: workingCopyDir(dataDir, sessionId),
+  });
+}
+
+/** What the window shows of a step. */
+export function summarize(step: Step): StepSummary {
+  const entries: StepEntry[] = [];
+  for (const item of step.newItems) {
+    if (item.kind === "assistant") {
+      for (const block of z.array(contentBlockSchema).parse(item.content)) {
+        if (block.type === "text") {
+          entries.push({ kind: "text", text: block.text });
+        }
+      }
+    } else if (item.kind !== "instruction" && item.kind !== "user") {
+      entries.push({ kind: item.kind, source: item.source });
+    }
+  }
+  // The first step of a turn ends with the message; the others with results.
+  const last = step.items.at(-1);
+  return {
+    id: step.id,
+    status: step.status,
+    prompt: last?.kind === "user" ? String(last.content) : null,
+    entries,
+    costUsd: step.usage?.costUsd ?? null,
+  };
+}
+
+/**
+ * Closes the steps left open by a sudden stop and restores their files. A
+ * session that cannot be recovered does not stop the others.
+ */
+export async function recoverSessions(
+  dataDir: string,
+  log: StepLog,
+  onStep: (sessionId: string, step: StepSummary) => void,
+  logError: (message: string) => void,
+): Promise<void> {
+  for (const sessionId of log.pendingSessionIds()) {
+    try {
+      const snapshots = await snapshotsOf(dataDir, sessionId);
+      for (const step of await recoverInterruptedSteps(
+        log,
+        sessionId,
+        snapshots,
+      )) {
+        onStep(sessionId, summarize(step));
+      }
+    } catch (error) {
+      logError(`Cannot recover a session: ${String(error)}`);
+    }
+  }
+}
+
+export interface SessionTurn {
+  dataDir: string;
+  log: StepLog;
+  sessionId: string;
+  message: string;
+  model: ModelClient;
+  signal: AbortSignal;
+  onStep: (step: StepSummary) => void;
+  logError: (message: string) => void;
+}
+
+/** Runs one turn to its end. It does not throw: problems end the turn. */
+export async function runSessionTurn(turn: SessionTurn): Promise<Turn> {
+  const { dataDir, log, sessionId, onStep, logError } = turn;
+  try {
+    const result = await runTurn({
+      sessionId,
+      message: turn.message,
+      log,
+      snapshots: await snapshotsOf(dataDir, sessionId),
+      model: turn.model,
+      workTree: workingCopyDir(dataDir, sessionId),
+      signal: turn.signal,
+      onStep: (step) => {
+        onStep(summarize(step));
+      },
+    });
+    return result;
+  } catch (error) {
+    logError(`The turn failed: ${String(error)}`);
+    // A step left open would block every later turn of the session.
+    await recoverSessions(
+      dataDir,
+      log,
+      (_id, step) => {
+        onStep(step);
+      },
+      logError,
+    );
+    return { status: "failed", message: "The turn failed unexpectedly." };
+  }
+}

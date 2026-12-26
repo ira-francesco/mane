@@ -51,6 +51,14 @@ export class ElectronBridge implements AppBridge {
     return fileContentSchema.parse(await this.#api.readFile(path));
   }
 
+  async sendMessage(message: string): Promise<CommandResult> {
+    return commandResultSchema.parse(await this.#api.sendMessage(message));
+  }
+
+  async cancelTurn(): Promise<void> {
+    await this.#api.cancelTurn();
+  }
+
   onState(listener: (state: AppState) => void): () => void {
     return this.#api.onState((state) => {
       listener(appStateSchema.parse(state));

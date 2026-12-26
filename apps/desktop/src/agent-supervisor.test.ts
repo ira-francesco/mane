@@ -29,6 +29,7 @@ function setup() {
     },
     onStatus: (status) => statuses.push(status),
     onReady: (found) => git.push(found),
+    onEvent: () => undefined,
     logError: (message) => errors.push(message),
   });
   const child = (index = 0): FakeChild => {
@@ -42,7 +43,7 @@ function setup() {
 /** The id of the last request sent to the agent. */
 function requestId(child: FakeChild): string {
   const message = toAgentMessageSchema.parse(child.sent.at(-1));
-  if (message.type === "set-api-key") throw new Error("Not a request.");
+  if (!("requestId" in message)) throw new Error("Not a request.");
   return message.requestId;
 }
 
@@ -98,6 +99,7 @@ describe("AgentSupervisor", () => {
       },
       onStatus: (status) => statuses.push(status),
       onReady: () => undefined,
+      onEvent: () => undefined,
       logError: () => undefined,
     });
     supervisor.start();

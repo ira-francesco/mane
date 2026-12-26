@@ -116,13 +116,18 @@ Nella cartella dati (`app.getPath('userData')`):
 api-key.bin                  chiave cifrata con safeStorage
 steps.db                     registro dei passi
 sessions/<id>/copy/          copia di lavoro della sessione
+sessions/<id>/git/           repository separato della sessione
 ```
 
-La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza della chiave, presenza di Git, cartella aperta. Ogni cambiamento lo rimanda per intero. I comandi che possono fallire restituiscono un codice di errore, e il testo sta nell'interfaccia.
+La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza della chiave, presenza di Git, cartella aperta, riassunto dei passi e ultimo turno. Un riassunto contiene ciò che il modello ha detto e gli strumenti usati, mai la richiesta né il contenuto dei file. Ogni cambiamento lo rimanda per intero. I comandi che possono fallire restituiscono un codice di errore, e il testo sta nell'interfaccia.
 
 La finestra elenca e legge i file della copia di lavoro con `listFiles` e `readProjectFile` di `core`, che passano dagli stessi controlli degli strumenti. L'editor mostra la copia, in sola lettura.
 
 Monaco: solo editor, funzioni e colorazione della sintassi, con il worker di base; niente servizi di linguaggio. Il suo CSS esce in `main.css`, che `index.html` collega a mano.
+
+Durante un turno non si apre un'altra cartella. All'avvio il processo agente recupera i passi rimasti `pending`; se si arresta durante un turno, il processo principale segna subito turno e passo come falliti.
+
+Solo nell'app non distribuita, `MANE_FAKE_MODEL` indica un file con le risposte di un modello finto (`delayMs`, `responses`): serve alle prove senza rete e senza costi.
 
 Il processo principale manda all'agente la chiave a ogni avvio dell'agente e la cartella scelta. Ogni apertura crea una sessione e una copia nuove.
 

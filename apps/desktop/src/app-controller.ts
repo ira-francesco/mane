@@ -6,10 +6,13 @@ import type {
   FileContentResult,
   FileList,
   Project,
+  StepSummary,
+  Turn,
 } from "@mane/shared";
 import {
   AgentSupervisor,
   type AgentChild,
+  type AgentEvent,
   type AgentReply,
   type NoAgent,
 } from "./agent-supervisor.js";
@@ -28,6 +31,8 @@ export class AppController {
   #git: boolean | null = null;
   #project: Project | null = null;
   #opening = false;
+  #steps: StepSummary[] = [];
+  #turn: Turn | null = null;
   readonly #agent: AgentSupervisor;
   readonly #options: AppControllerOptions;
 
@@ -35,13 +40,17 @@ export class AppController {
     this.#options = options;
     this.#agent = new AgentSupervisor({
       spawn: options.spawnAgent,
-      onStatus: () => {
+      onStatus: (status) => {
+        if (status === "crashed") this.#stopTurn();
         this.#publish();
       },
       onReady: (git) => {
         this.#git = git;
         this.#sendKey();
         this.#publish();
+      },
+      onEvent: (event) => {
+        this.#receive(event);
       },
       logError: options.logError,
     });
@@ -53,6 +62,8 @@ export class AppController {
       apiKey: this.#options.keys.state,
       git: this.#git,
       project: this.#project,
+      steps: this.#steps,
+      turn: this.#turn,
     };
   }
 
@@ -78,6 +89,8 @@ export class AppController {
 
   async openFolder(): Promise<CommandResult> {
     if (this.#git === false) return { error: "git-missing" };
+    // Two sessions would get mixed.
+    if (this.#turn?.status === "running") return { error: "turn-running" };
     // A second request while the first is in progress does nothing.
     if (this.#opening) return { error: null };
     this.#opening = true;
@@ -89,6 +102,8 @@ export class AppController {
         return { error: errorOf(reply, "folder-failed") };
       }
       this.#project = reply.project;
+      this.#steps = [];
+      this.#turn = null;
       this.#publish();
       return { error: null };
     } finally {
@@ -117,6 +132,54 @@ export class AppController {
     return reply.type === "file-read"
       ? reply.file
       : { kind: "error", error: errorOf(reply, "file-failed") };
+  }
+
+  sendMessage(message: string): CommandResult {
+    if (!this.#project) return { error: "no-project" };
+    if (this.#options.keys.key === null) return { error: "key-missing" };
+    if (this.#agent.status !== "running") {
+      return { error: "agent-not-running" };
+    }
+    if (this.#turn?.status === "running") return { error: "turn-running" };
+    this.#turn = { status: "running", message: "" };
+    this.#publish();
+    this.#agent.send({
+      type: "send-message",
+      sessionId: this.#project.id,
+      message,
+    });
+    return { error: null };
+  }
+
+  cancelTurn(): void {
+    this.#agent.send({ type: "cancel-turn" });
+  }
+
+  #receive(event: AgentEvent): void {
+    // News of a session that is no longer open.
+    if (event.sessionId !== this.#project?.id) return;
+    if (event.type === "turn-ended") {
+      this.#turn = event.turn;
+    } else {
+      const index = this.#steps.findIndex((step) => step.id === event.step.id);
+      this.#steps =
+        index === -1
+          ? [...this.#steps, event.step]
+          : this.#steps.with(index, event.step);
+    }
+    this.#publish();
+  }
+
+  /** The agent is gone: its turn cannot go on. */
+  #stopTurn(): void {
+    if (this.#turn?.status !== "running") return;
+    this.#turn = {
+      status: "failed",
+      message: "The agent stopped during the turn.",
+    };
+    this.#steps = this.#steps.map((step) =>
+      step.status === "pending" ? { ...step, status: "failed" } : step,
+    );
   }
 
   #sendKey(): void {

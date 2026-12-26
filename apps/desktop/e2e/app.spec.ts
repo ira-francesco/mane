@@ -82,12 +82,14 @@ test("the window can only call the named functions", async () => {
     Object.keys((globalThis as { agentApi?: object }).agentApi ?? {}).sort(),
   );
   expect(names).toEqual([
+    "cancelTurn",
     "getState",
     "listFiles",
     "onState",
     "openFolder",
     "readFile",
     "restartAgent",
+    "sendMessage",
     "setApiKey",
   ]);
 });
@@ -252,4 +254,129 @@ test("an opened folder shows its files and their content", async () => {
   );
   expect(outside).toEqual({ kind: "error", error: "file-failed" });
   expect(errors).toEqual([]);
+});
+
+const usage = { input_tokens: 100, output_tokens: 10 };
+const use = (id: string, name: string, input: object) => ({
+  content: [{ type: "tool_use", id, name, input }],
+  stop_reason: "tool_use",
+  usage,
+});
+const SCRIPT = [
+  use("call-1", "read_file", { path: "a.ts" }),
+  use("call-2", "edit_file", {
+    path: "a.ts",
+    old_text: "one",
+    new_text: "two",
+  }),
+  {
+    content: [{ type: "text", text: "I changed the value." }],
+    stop_reason: "end_turn",
+    usage,
+  },
+];
+
+/** Opens a project with one file, with a fake model that waits `delayMs`. */
+async function openWithModel(delayMs: number): Promise<string> {
+  const project = join(base, "my-project");
+  await mkdir(project);
+  await writeFile(join(project, "a.ts"), "export const a = 'one';\n");
+  const script = join(base, "script.json");
+  await writeFile(script, JSON.stringify({ delayMs, responses: SCRIPT }));
+
+  await launch({ MANE_FAKE_MODEL: script });
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  await page.getByRole("button", { name: "a.ts" }).click();
+  return project;
+}
+
+async function ask(message: string): Promise<void> {
+  await page.getByLabel("Message to the agent").fill(message);
+  await page.getByRole("button", { name: "Send" }).click();
+}
+
+/** The file of the working copy of the only session. */
+async function copiedFile(): Promise<string> {
+  const sessions = join(userData, "sessions");
+  const [session] = await readdir(sessions);
+  return join(sessions, session ?? "", "copy", "a.ts");
+}
+
+const steps = () => page.locator("app-step-list > ol > li");
+const editorLine = () => page.locator(".monaco-editor .view-line").first();
+
+test("the steps of a turn appear one at a time", async () => {
+  const project = await openWithModel(700);
+  // Counts the steps in every state sent to the window.
+  await app.evaluate(({ BrowserWindow }) => {
+    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+    if (!contents) throw new Error("No window.");
+    const send = contents.send.bind(contents);
+    const counts: number[] = [];
+    (globalThis as { counts?: number[] }).counts = counts;
+    contents.send = (channel, ...args: unknown[]) => {
+      counts.push((args[0] as { steps: unknown[] }).steps.length);
+      send(channel, ...args);
+    };
+  });
+
+  await ask("Change the value");
+
+  await expect(steps()).toHaveCount(1);
+  await expect(steps().first()).toContainText("Change the value");
+  await expect(steps()).toHaveCount(2);
+  await expect(steps()).toHaveCount(3);
+  await expect(page.getByText("The agent has finished.")).toBeVisible();
+  await expect(steps().nth(0)).toContainText("Read a.ts");
+  await expect(steps().nth(1)).toContainText("Edited a.ts");
+  await expect(steps().nth(2)).toContainText("I changed the value.");
+
+  const counts = await app.evaluate(
+    () => (globalThis as { counts?: number[] }).counts ?? [],
+  );
+  expect([...new Set(counts)]).toEqual([0, 1, 2, 3]);
+  // The editor shows the change; the original is untouched.
+  await expect(editorLine()).toContainText("two");
+  expect(await readFile(join(project, "a.ts"), "utf8")).toContain("one");
+});
+
+test("a turn can be cancelled and the step leaves no trace", async () => {
+  await openWithModel(60_000);
+  await ask("Change the value");
+  await expect(steps()).toHaveCount(1);
+  // As if the step had already written something.
+  await writeFile(await copiedFile(), "half done");
+
+  await page.getByRole("button", { name: "Cancel turn" }).click();
+
+  await expect(steps().first()).toContainText("cancelled");
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+  expect(await readFile(await copiedFile(), "utf8")).toBe(
+    "export const a = 'one';\n",
+  );
+});
+
+test("a turn stopped by a crash is recovered at the restart", async () => {
+  await openWithModel(60_000);
+  await ask("Change the value");
+  await expect(steps()).toHaveCount(1);
+  await writeFile(await copiedFile(), "half done");
+
+  await app.evaluate(({ app: electronApp }) => {
+    const agent = electronApp
+      .getAppMetrics()
+      .find((metric) => metric.name === "mane-agent");
+    if (!agent) throw new Error("No agent process.");
+    process.kill(agent.pid);
+  });
+  await expect(page.getByText("The turn failed.")).toBeVisible();
+  await page.getByRole("button", { name: "Restart agent" }).click();
+  await expect(page.getByText("The agent is running.")).toBeVisible();
+
+  await expect(steps().first()).toContainText("failed");
+  expect(await readFile(await copiedFile(), "utf8")).toBe(
+    "export const a = 'one';\n",
+  );
 });

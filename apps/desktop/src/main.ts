@@ -5,6 +5,7 @@ import {
   IPC,
   noArgumentsSchema,
   readFileArgumentsSchema,
+  sendMessageArgumentsSchema,
   setApiKeyArgumentsSchema,
 } from "@mane/shared";
 import {
@@ -53,6 +54,9 @@ const devUrl =
     ? DEV_SERVER_URL
     : null;
 
+// A fake model with a script, to try the app without costs: never when packaged.
+const fakeModel = app.isPackaged ? undefined : process.env.MANE_FAKE_MODEL;
+
 let window: BrowserWindow | null = null;
 
 const logError = (message: string): void => {
@@ -79,7 +83,9 @@ function createController(): AppController {
       logError,
     }),
     spawnAgent: () =>
-      utilityProcess.fork(AGENT, [dataDir], { serviceName: "mane-agent" }),
+      utilityProcess.fork(AGENT, fakeModel ? [dataDir, fakeModel] : [dataDir], {
+        serviceName: "mane-agent",
+      }),
     chooseFolder,
     publish: (state) => {
       if (window && !window.isDestroyed()) {
@@ -195,6 +201,12 @@ async function start(): Promise<void> {
   handle(IPC.readFile, readFileArgumentsSchema, (path) =>
     controller.readFile(path),
   );
+  handle(IPC.sendMessage, sendMessageArgumentsSchema, (message) =>
+    controller.sendMessage(message),
+  );
+  handle(IPC.cancelTurn, noArgumentsSchema, () => {
+    controller.cancelTurn();
+  });
   await controller.start();
   await createWindow();
 }

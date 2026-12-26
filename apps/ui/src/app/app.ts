@@ -56,7 +56,10 @@ import { Workspace } from "./workspace";
           <button
             type="button"
             [disabled]="
-              opening() || current.agent !== 'running' || current.git !== true
+              opening() ||
+              current.agent !== 'running' ||
+              current.git !== true ||
+              current.turn?.status === 'running'
             "
             (click)="openFolder()"
           >
@@ -82,7 +85,14 @@ import { Workspace } from "./workspace";
       }
     </header>
     @if (state()?.project; as project) {
-      <app-workspace [project]="project" />
+      <app-workspace
+        [project]="project"
+        [steps]="state()?.steps ?? []"
+        [turn]="state()?.turn ?? null"
+        [canSend]="
+          state()?.agent === 'running' && state()?.apiKey !== 'missing'
+        "
+      />
     }
   `,
   styles: `

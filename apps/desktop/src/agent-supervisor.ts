@@ -19,18 +19,21 @@ export interface AgentSupervisorOptions {
   onStatus: (status: AgentStatus) => void;
   /** Called at every start, also after a crash: the new process knows nothing. */
   onReady: (git: boolean) => void;
+  onEvent: (event: AgentEvent) => void;
   logError: (message: string) => void;
 }
 
 /** An answer of the agent to a request. */
-export type AgentReply = Exclude<FromAgentMessage, { type: "ready" }>;
+export type AgentReply = Extract<FromAgentMessage, { requestId: string }>;
+/** What the agent says on its own, about a turn. */
+export type AgentEvent = Extract<FromAgentMessage, { sessionId: string }>;
 export interface NoAgent {
   type: "no-agent";
 }
 
 type WithoutId<T> = T extends unknown ? Omit<T, "requestId"> : never;
 export type AgentRequest = WithoutId<
-  Exclude<ToAgentMessage, { type: "set-api-key" }>
+  Extract<ToAgentMessage, { requestId: string }>
 >;
 
 /** Starts the agent process, notices when it stops and starts it again. */
@@ -108,6 +111,10 @@ export class AgentSupervisor {
     if (message.data.type === "ready") {
       this.#setStatus("running");
       this.#options.onReady(message.data.git);
+      return;
+    }
+    if (!("requestId" in message.data)) {
+      this.#options.onEvent(message.data);
       return;
     }
     const { requestId } = message.data;

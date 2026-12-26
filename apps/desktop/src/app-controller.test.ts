@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AppState } from "@mane/shared";
+import { toAgentMessageSchema, type AppState } from "@mane/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AgentChild } from "./agent-supervisor.js";
 import { ApiKeyStore, type KeyCrypto } from "./api-key.js";
@@ -45,7 +45,11 @@ afterEach(async () => {
 });
 
 function setup(
-  overrides: Partial<{ crypto: KeyCrypto; isPlainText: boolean }> = {},
+  overrides: Partial<{
+    crypto: KeyCrypto;
+    isPlainText: boolean;
+    folder: string;
+  }> = {},
 ) {
   const published: AppState[] = [];
   const logs: string[] = [];
@@ -64,7 +68,7 @@ function setup(
       children.push(child);
       return child;
     },
-    chooseFolder: () => Promise.resolve(null),
+    chooseFolder: () => Promise.resolve(overrides.folder ?? null),
     publish: (state) => published.push(state),
     logError,
   });
@@ -150,5 +154,61 @@ describe("opening a folder", () => {
     ready(false);
     expect(controller.state.git).toBe(false);
     expect(await controller.openFolder()).toEqual({ error: "git-missing" });
+  });
+});
+
+describe("a turn", () => {
+  const sessionId = "3b241101-e2bb-4255-8caf-4136c566a962";
+  const step = {
+    id: "step-1",
+    status: "pending",
+    prompt: "Change it",
+    entries: [],
+    costUsd: null,
+  };
+
+  async function withProject() {
+    const world = setup();
+    await world.controller.start();
+    world.ready();
+    await world.controller.setApiKey(KEY);
+    const opening = world.controller.openFolder();
+    await opening;
+    return world;
+  }
+
+  it("cannot start without an open folder", async () => {
+    const { controller } = await withProject();
+    expect(controller.sendMessage("hello")).toEqual({ error: "no-project" });
+  });
+
+  it("fails, with its step, if the agent stops", async () => {
+    const { controller, children, ready } = setup({ folder: "/project" });
+    await controller.start();
+    ready();
+    await controller.setApiKey(KEY);
+    const opening = controller.openFolder();
+    await new Promise((resolve) => setImmediate(resolve));
+    const request = toAgentMessageSchema.parse(children[0]?.sent.at(-1));
+    children[0]?.emit("message", {
+      type: "folder-opened",
+      requestId: "requestId" in request ? request.requestId : "",
+      project: {
+        id: sessionId,
+        name: "project",
+        copiedFiles: 1,
+        skippedItems: 0,
+      },
+    });
+    await opening;
+
+    expect(controller.sendMessage("Change it")).toEqual({ error: null });
+    expect(controller.sendMessage("Again")).toEqual({ error: "turn-running" });
+    expect(await controller.openFolder()).toEqual({ error: "turn-running" });
+    children[0]?.emit("message", { type: "step", sessionId, step });
+    children[0]?.emit("exit", 1);
+
+    expect(controller.state.turn?.status).toBe("failed");
+    expect(controller.state.steps.map((s) => s.status)).toEqual(["failed"]);
   });
 });

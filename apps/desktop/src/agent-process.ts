@@ -1,5 +1,6 @@
 // Entry point of the agent process (an Electron utilityProcess). The first
-// argument is the app data folder.
+// argument is the app data folder; the second, only when developing, the script
+// of a fake model.
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -17,20 +18,64 @@ import {
   type ToAgentMessage,
 } from "@mane/shared";
 import { openProject, workingCopyDir } from "./projects.js";
+import { loadScriptedModel } from "./scripted-model.js";
+import { recoverSessions, runSessionTurn } from "./turns.js";
 
-const dataDir = process.argv[2];
+const [, , dataDir, fakeScript] = process.argv;
 if (!dataDir) throw new Error("The app data folder is missing.");
 await mkdir(dataDir, { recursive: true });
 const log = StepLog.open(join(dataDir, "steps.db"));
 
-// The turns of task 1.12 will use it. The key stays in memory only.
-const agent: { model: ModelClient | null } = { model: null };
+// The key stays in memory only.
+const agent: {
+  model: ModelClient | null;
+  /** Set while a turn runs: aborting it cancels the turn. */
+  turn: AbortController | null;
+} = {
+  model: fakeScript ? await loadScriptedModel(fakeScript) : null,
+  turn: null,
+};
 
 function send(message: FromAgentMessage): void {
   process.parentPort.postMessage(message);
 }
 
-type Request = Exclude<ToAgentMessage, { type: "set-api-key" }>;
+type Request = Extract<ToAgentMessage, { requestId: string }>;
+
+const logError = (message: string): void => {
+  console.error(message);
+};
+
+async function startTurn(
+  sessionId: string,
+  message: string,
+  data: string,
+): Promise<void> {
+  if (agent.turn) return;
+  if (!agent.model) {
+    send({
+      type: "turn-ended",
+      sessionId,
+      turn: { status: "failed", message: "The API key is missing." },
+    });
+    return;
+  }
+  agent.turn = new AbortController();
+  const turn = await runSessionTurn({
+    dataDir: data,
+    log,
+    sessionId,
+    message,
+    model: agent.model,
+    signal: agent.turn.signal,
+    onStep: (step) => {
+      send({ type: "step", sessionId, step });
+    },
+    logError,
+  });
+  agent.turn = null;
+  send({ type: "turn-ended", sessionId, turn });
+}
 
 async function answer(
   request: Request,
@@ -83,11 +128,30 @@ process.parentPort.on("message", ({ data }: { data: unknown }) => {
     console.error("Rejected an invalid message from the app.");
     return;
   }
-  if (message.data.type === "set-api-key") {
-    agent.model = new AnthropicModelClient(message.data.apiKey);
-  } else {
-    void reply(message.data, dataDir);
+  switch (message.data.type) {
+    case "set-api-key":
+      // A script replaces the real model, whatever the key.
+      if (!fakeScript) {
+        agent.model = new AnthropicModelClient(message.data.apiKey);
+      }
+      break;
+    case "send-message":
+      void startTurn(message.data.sessionId, message.data.message, dataDir);
+      break;
+    case "cancel-turn":
+      agent.turn?.abort();
+      break;
+    default:
+      void reply(message.data, dataDir);
   }
 });
 
+await recoverSessions(
+  dataDir,
+  log,
+  (sessionId, step) => {
+    send({ type: "step", sessionId, step });
+  },
+  logError,
+);
 send({ type: "ready", git: await findGit(dataDir) });

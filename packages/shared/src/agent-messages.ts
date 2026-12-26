@@ -1,6 +1,13 @@
 // Messages between the main process and the agent process.
 import * as z from "zod";
-import { apiKeySchema, projectSchema, relativePathSchema } from "./bridge.js";
+import {
+  apiKeySchema,
+  messageSchema,
+  projectSchema,
+  relativePathSchema,
+  stepSummarySchema,
+  turnSchema,
+} from "./bridge.js";
 
 export const toAgentMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("set-api-key"), apiKey: apiKeySchema }),
@@ -20,6 +27,12 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
     sessionId: z.uuid(),
     path: relativePathSchema,
   }),
+  z.strictObject({
+    type: z.literal("send-message"),
+    sessionId: z.uuid(),
+    message: messageSchema,
+  }),
+  z.strictObject({ type: z.literal("cancel-turn") }),
 ]);
 export type ToAgentMessage = z.infer<typeof toAgentMessageSchema>;
 
@@ -29,6 +42,16 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("folder-opened"),
     requestId: z.string(),
     project: projectSchema,
+  }),
+  z.strictObject({
+    type: z.literal("step"),
+    sessionId: z.uuid(),
+    step: stepSummarySchema,
+  }),
+  z.strictObject({
+    type: z.literal("turn-ended"),
+    sessionId: z.uuid(),
+    turn: turnSchema,
   }),
   z.strictObject({
     type: z.literal("files-listed"),

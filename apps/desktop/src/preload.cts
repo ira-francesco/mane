@@ -13,6 +13,8 @@ const channels: typeof Shared.IPC = {
   openFolder: "app:open-folder",
   listFiles: "app:list-files",
   readFile: "app:read-file",
+  sendMessage: "app:send-message",
+  cancelTurn: "app:cancel-turn",
   state: "app:state",
 };
 
@@ -25,6 +27,8 @@ const api: Shared.PreloadApi = {
   openFolder: () => ipcRenderer.invoke(channels.openFolder),
   listFiles: () => ipcRenderer.invoke(channels.listFiles),
   readFile: (path) => ipcRenderer.invoke(channels.readFile, path),
+  sendMessage: (message) => ipcRenderer.invoke(channels.sendMessage, message),
+  cancelTurn: () => ipcRenderer.invoke(channels.cancelTurn),
   onState: (listener) => {
     const forward = (_event: unknown, state: unknown): void => {
       listener(state);
