@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import {
   copyFile,
@@ -9,7 +10,11 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GitNotFoundError, SnapshotRepository } from "./snapshot-repo.js";
+import {
+  GitNotFoundError,
+  SnapshotRepository,
+  findGit,
+} from "./snapshot-repo.js";
 import { makeTempDir, removeDir, writeFiles } from "./test-helpers.js";
 import { createWorkingCopy } from "./working-copy.js";
 
@@ -231,5 +236,15 @@ describe("SnapshotRepository", { timeout: 30_000 }, () => {
     await expect(
       SnapshotRepository.open({ dataDir: join(workTree, "data"), workTree }),
     ).rejects.toThrow("contain");
+  });
+});
+
+describe("findGit", () => {
+  it("finds the installed Git", async () => {
+    expect(await findGit(tmpdir())).toBe(true);
+  });
+
+  it("returns false when Git is not there", async () => {
+    expect(await findGit(tmpdir(), join(tmpdir(), "no-such-git"))).toBe(false);
   });
 });

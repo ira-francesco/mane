@@ -4,10 +4,12 @@ export { resolveInside, UnsafePathError } from "./safe-path.js";
 export {
   createWorkingCopy,
   MAX_FILE_BYTES,
+  OverlappingFoldersError,
   type SkipReason,
   type WorkingCopyReport,
 } from "./working-copy.js";
 export {
+  findGit,
   GitNotFoundError,
   SnapshotRepository,
   type SnapshotRepositoryOptions,

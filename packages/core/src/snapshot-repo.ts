@@ -24,6 +24,20 @@ export class GitNotFoundError extends Error {
   }
 }
 
+/**
+ * True if Git can be run. `cwd` must be a folder of the app, never a project:
+ * Windows looks for `git` in the current folder first.
+ */
+export async function findGit(cwd: string, gitPath = "git"): Promise<boolean> {
+  try {
+    await run(gitPath, ["--version"], { cwd, windowsHide: true });
+    return true;
+  } catch {
+    // Missing or broken: either way the app cannot use it.
+    return false;
+  }
+}
+
 export interface SnapshotRepositoryOptions {
   /** App data folder of this session. Holds the repository, never the files. */
   dataDir: string;

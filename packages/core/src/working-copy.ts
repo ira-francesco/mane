@@ -33,6 +33,16 @@ export interface WorkingCopyReport {
   skipped: { path: string; reason: SkipReason }[];
 }
 
+export class OverlappingFoldersError extends Error {
+  override readonly name = "OverlappingFoldersError";
+
+  constructor() {
+    super(
+      "The working copy and the project folder must not contain each other",
+    );
+  }
+}
+
 /** The rules of one `.gitignore`, which apply below the directory that holds it. */
 interface IgnoreScope {
   base: string;
@@ -88,9 +98,7 @@ export async function createWorkingCopy(
   const from = await realpath(source);
   const to = await realTarget(resolve(destination));
   if (isInside(from, to) || isInside(to, from)) {
-    throw new Error(
-      "The working copy and the project folder must not contain each other",
-    );
+    throw new OverlappingFoldersError();
   }
   await mkdir(to, { recursive: true });
   if ((await readdir(to)).length > 0) {
