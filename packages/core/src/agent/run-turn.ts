@@ -24,6 +24,8 @@ export const MAX_STEPS = 20;
 export interface TurnOptions {
   sessionId: string;
   message: string;
+  /** Told to the model before the message, as an item of its own. */
+  notice?: string;
   log: StepLog;
   snapshots: Pick<SnapshotRepository, "save" | "restore">;
   model: ModelClient;
@@ -150,6 +152,9 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     ...(parent
       ? [...parent.items, ...parent.newItems]
       : [newItem("instruction", "system-prompt", SYSTEM_PROMPT)]),
+    ...(options.notice !== undefined
+      ? [newItem("user", "rejected-changes", options.notice)]
+      : []),
     newItem("user", "message", options.message),
   ];
 

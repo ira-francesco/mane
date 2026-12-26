@@ -1,0 +1,209 @@
+import { readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  acceptBlock,
+  BlockNotFoundError,
+  changeBlocks,
+  ConflictError,
+  decide,
+  listChanges,
+  rejectBlock,
+  useOriginal,
+  type ReviewFolders,
+} from "./review.js";
+import { UnsafePathError } from "./safe-path.js";
+import {
+  canLinkFiles,
+  linkDirectory,
+  makeTempDir,
+  removeDir,
+  writeFiles,
+} from "./test-helpers.js";
+
+const fileLinks = await canLinkFiles();
+
+// CRLF, a byte order mark and no final newline: all must survive.
+const BEFORE = "\uFEFFone\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix\r\nlast";
+const AFTER = "\uFEFFone\r\nTWO\r\nthree\r\nfour\r\nfive\r\nSIX\r\nlast";
+
+let root: string;
+let folders: ReviewFolders;
+
+beforeEach(async () => {
+  root = await makeTempDir();
+  folders = {
+    base: join(root, "base"),
+    copy: join(root, "copy"),
+    original: join(root, "original"),
+  };
+  await writeFiles(folders.base, { "src/a.ts": BEFORE });
+  await writeFiles(folders.copy, { "src/a.ts": AFTER });
+  await writeFiles(folders.original, { "src/a.ts": BEFORE });
+});
+
+afterEach(async () => {
+  await removeDir(root);
+});
+
+const read = (folder: keyof ReviewFolders, path = "src/a.ts") =>
+  readFile(join(folders[folder], path), "utf8");
+
+async function blockIds(path = "src/a.ts"): Promise<string[]> {
+  const change = (await listChanges(folders)).find((c) => c.path === path);
+  return change?.blocks.map((block) => block.id) ?? [];
+}
+
+async function firstBlock(path = "src/a.ts"): Promise<string> {
+  const [id] = await blockIds(path);
+  if (!id) throw new Error("No block.");
+  return id;
+}
+
+describe("changeBlocks", () => {
+  it("gives one block for every changed part, with its surroundings", () => {
+    expect(changeBlocks(BEFORE, AFTER)).toMatchObject([
+      {
+        startLine: 2,
+        removed: ["two"],
+        added: ["TWO"],
+        before: ["one"],
+        after: ["three", "four"],
+      },
+      { startLine: 6, removed: ["six"], added: ["SIX"] },
+    ]);
+  });
+
+  it("changes nothing for an unknown block", () => {
+    expect(decide(BEFORE, AFTER, "nope", "accept")).toBeNull();
+  });
+});
+
+describe("acceptBlock", () => {
+  it("writes only that block, byte for byte", async () => {
+    await acceptBlock(folders, "src/a.ts", await firstBlock());
+
+    expect(await read("original")).toBe(BEFORE.replace("two", "TWO"));
+    expect(await read("base")).toBe(BEFORE.replace("two", "TWO"));
+    expect(await read("copy")).toBe(AFTER);
+    expect(await blockIds()).toHaveLength(1);
+    // No temporary file is left beside the user's file.
+    expect(await readdir(join(folders.original, "src"))).toEqual(["a.ts"]);
+  });
+
+  it("ends with the file of the copy once every block is accepted", async () => {
+    await acceptBlock(folders, "src/a.ts", await firstBlock());
+    await acceptBlock(folders, "src/a.ts", await firstBlock());
+
+    expect(await read("original")).toBe(AFTER);
+    expect(await listChanges(folders)).toEqual([]);
+  });
+
+  it("writes nothing if the file changed outside the app", async () => {
+    const id = await firstBlock();
+    await writeFile(join(folders.original, "src", "a.ts"), "mine");
+
+    expect((await listChanges(folders))[0]?.conflict).toBe(true);
+    await expect(acceptBlock(folders, "src/a.ts", id)).rejects.toThrow(
+      ConflictError,
+    );
+    expect(await read("original")).toBe("mine");
+    expect(await read("base")).toBe(BEFORE);
+  });
+
+  it("creates a new file, in a new folder", async () => {
+    await writeFiles(folders.copy, { "new/b.ts": "hello\n" });
+
+    await acceptBlock(folders, "new/b.ts", await firstBlock("new/b.ts"));
+
+    expect(await read("original", "new/b.ts")).toBe("hello\n");
+  });
+
+  it("does not overwrite a file that appeared in the meantime", async () => {
+    await writeFiles(folders.copy, { "b.ts": "from the agent" });
+    await writeFiles(folders.original, { "b.ts": "from the user" });
+
+    await expect(
+      acceptBlock(folders, "b.ts", await firstBlock("b.ts")),
+    ).rejects.toThrow(ConflictError);
+    expect(await read("original", "b.ts")).toBe("from the user");
+  });
+
+  it.each(["../outside.ts", ".env", ".git/config"])(
+    "refuses %s",
+    async (path) => {
+      await expect(acceptBlock(folders, path, "any")).rejects.toThrow(
+        UnsafePathError,
+      );
+    },
+  );
+
+  it("does not write through a folder that became a link", async () => {
+    const id = await firstBlock();
+    const outside = join(root, "outside");
+    await writeFiles(outside, { "a.ts": BEFORE });
+    await removeDir(join(folders.original, "src"));
+    await linkDirectory(outside, join(folders.original, "src"));
+
+    await expect(acceptBlock(folders, "src/a.ts", id)).rejects.toThrow(
+      UnsafePathError,
+    );
+    expect(await readFile(join(outside, "a.ts"), "utf8")).toBe(BEFORE);
+  });
+
+  it.skipIf(!fileLinks)("does not write through a file link", async () => {
+    const id = await firstBlock();
+    await writeFiles(folders.original, { "other.ts": BEFORE });
+    await removeDir(join(folders.original, "src", "a.ts"));
+    await symlink(
+      join(folders.original, "other.ts"),
+      join(folders.original, "src", "a.ts"),
+      "file",
+    );
+
+    await expect(acceptBlock(folders, "src/a.ts", id)).rejects.toThrow(
+      ConflictError,
+    );
+  });
+});
+
+describe("rejectBlock", () => {
+  it("takes the block out of the copy and leaves the original", async () => {
+    expect(await rejectBlock(folders, "src/a.ts", await firstBlock())).toEqual([
+      "TWO",
+    ]);
+
+    expect(await read("copy")).toBe(BEFORE.replace("six", "SIX"));
+    expect(await read("original")).toBe(BEFORE);
+  });
+
+  it("removes a new file that is rejected", async () => {
+    await writeFiles(folders.copy, { "b.ts": "hello\n" });
+
+    await rejectBlock(folders, "b.ts", await firstBlock("b.ts"));
+
+    await expect(read("copy", "b.ts")).rejects.toThrow();
+    await expect(read("original", "b.ts")).rejects.toThrow();
+  });
+
+  it("refuses a block that changed in the meantime", async () => {
+    const id = await firstBlock();
+    await writeFiles(folders.copy, { "src/a.ts": "different" });
+
+    await expect(rejectBlock(folders, "src/a.ts", id)).rejects.toThrow(
+      BlockNotFoundError,
+    );
+  });
+});
+
+describe("useOriginal", () => {
+  it("drops the changes of the agent and keeps the user's file", async () => {
+    await writeFiles(folders.original, { "src/a.ts": "mine" });
+
+    await useOriginal(folders, "src/a.ts");
+
+    expect(await read("copy")).toBe("mine");
+    expect(await read("original")).toBe("mine");
+    expect(await listChanges(folders)).toEqual([]);
+  });
+});

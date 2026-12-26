@@ -57,3 +57,15 @@ export {
   readProjectFile,
   type FileContent,
 } from "./project-files.js";
+export {
+  acceptBlock,
+  BlockNotFoundError,
+  ConflictError,
+  listChanges,
+  rejectBlock,
+  useOriginal,
+  type ChangeBlock,
+  type Decision,
+  type FileChange,
+  type ReviewFolders,
+} from "./review.js";
