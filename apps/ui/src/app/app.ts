@@ -14,69 +14,100 @@ import {
 import { ApiKeyForm } from "./api-key-form";
 import { APP_BRIDGE } from "./app-bridge";
 import { STRINGS } from "./strings";
+import { Workspace } from "./workspace";
 
 @Component({
   selector: "app-root",
-  imports: [ApiKeyForm],
+  imports: [ApiKeyForm, Workspace],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1>{{ appName }}</h1>
-    @if (state(); as current) {
-      <p role="status">{{ strings.agentStatus[current.agent] }}</p>
-      @if (current.agent === "crashed") {
-        <button type="button" (click)="restart()">
-          {{ strings.restartAgent }}
-        </button>
-      }
-      @if (current.git === false) {
-        <p role="alert">{{ strings.gitMissing }}</p>
-      }
-
-      @if (current.apiKey === "missing" || replacingKey()) {
-        <app-api-key-form (save)="saveKey($event)" />
-        @if (replacingKey()) {
-          <button type="button" (click)="replacingKey.set(false)">
-            {{ strings.cancel }}
+    <header>
+      <h1>{{ appName }}</h1>
+      @if (state(); as current) {
+        <p role="status">{{ strings.agentStatus[current.agent] }}</p>
+        @if (current.agent === "crashed") {
+          <button type="button" (click)="restart()">
+            {{ strings.restartAgent }}
           </button>
         }
-      } @else {
-        <p>
-          {{
-            current.apiKey === "saved"
-              ? strings.apiKeySaved
-              : strings.apiKeyInMemory
-          }}
-          <button type="button" (click)="replacingKey.set(true)">
-            {{ strings.replaceApiKey }}
-          </button>
-        </p>
+        @if (current.git === false) {
+          <p role="alert">{{ strings.gitMissing }}</p>
+        }
 
-        <button
-          type="button"
-          [disabled]="
-            opening() || current.agent !== 'running' || current.git !== true
-          "
-          (click)="openFolder()"
-        >
-          {{ opening() ? strings.opening : strings.openFolder }}
-        </button>
-        @if (current.project; as project) {
-          <dl>
-            <dt>{{ strings.openedFolder }}</dt>
-            <dd>{{ project.name }}</dd>
-            <dt>{{ strings.copiedFiles }}</dt>
-            <dd>{{ project.copiedFiles }}</dd>
-            <dt>{{ strings.skippedItems }}</dt>
-            <dd>{{ project.skippedItems }}</dd>
-          </dl>
+        @if (current.apiKey === "missing" || replacingKey()) {
+          <app-api-key-form (save)="saveKey($event)" />
+          @if (replacingKey()) {
+            <button type="button" (click)="replacingKey.set(false)">
+              {{ strings.cancel }}
+            </button>
+          }
+        } @else {
+          <p>
+            {{
+              current.apiKey === "saved"
+                ? strings.apiKeySaved
+                : strings.apiKeyInMemory
+            }}
+            <button type="button" (click)="replacingKey.set(true)">
+              {{ strings.replaceApiKey }}
+            </button>
+          </p>
+
+          <button
+            type="button"
+            [disabled]="
+              opening() || current.agent !== 'running' || current.git !== true
+            "
+            (click)="openFolder()"
+          >
+            {{ opening() ? strings.opening : strings.openFolder }}
+          </button>
+          @if (current.project; as project) {
+            <dl>
+              <dt>{{ strings.openedFolder }}</dt>
+              <dd>{{ project.name }}</dd>
+              <dt>{{ strings.copiedFiles }}</dt>
+              <dd>{{ project.copiedFiles }}</dd>
+              <dt>{{ strings.skippedItems }}</dt>
+              <dd>{{ project.skippedItems }}</dd>
+            </dl>
+          }
         }
       }
+      @if (error(); as code) {
+        <p role="alert">{{ strings.errors[code] }}</p>
+      }
+      @if (failed()) {
+        <p role="alert">{{ strings.bridgeError }}</p>
+      }
+    </header>
+    @if (state()?.project; as project) {
+      <app-workspace [project]="project" />
     }
-    @if (error(); as code) {
-      <p role="alert">{{ strings.errors[code] }}</p>
+  `,
+  styles: `
+    :host {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100vh;
     }
-    @if (failed()) {
-      <p role="alert">{{ strings.bridgeError }}</p>
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 1rem;
+      padding: 0 0.75rem;
+    }
+    h1 {
+      font-size: 1.1rem;
+    }
+    dl {
+      display: flex;
+      gap: 0.4rem;
+      margin: 0;
+    }
+    dd {
+      margin: 0 0.6rem 0 0;
     }
   `,
 })

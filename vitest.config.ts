@@ -10,6 +10,7 @@ export default defineConfig({
       { test: { name: "@mane/shared", root: "packages/shared" } },
       { test: { name: "@mane/core", root: "packages/core" } },
       { test: { name: "@mane/desktop", root: "apps/desktop" } },
+      { test: { name: "@mane/ui", root: "apps/ui" } },
     ],
   },
 });

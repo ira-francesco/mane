@@ -83,8 +83,10 @@ test("the window can only call the named functions", async () => {
   );
   expect(names).toEqual([
     "getState",
+    "listFiles",
     "onState",
     "openFolder",
+    "readFile",
     "restartAgent",
     "setApiKey",
   ]);
@@ -171,4 +173,46 @@ test("a missing Git is explained", async () => {
   await expect(
     page.getByRole("button", { name: "Open folder" }),
   ).toBeDisabled();
+});
+
+test("an opened folder shows its files and their content", async () => {
+  const project = join(base, "my-project");
+  await mkdir(join(project, "src"), { recursive: true });
+  await writeFile(
+    join(project, "src", "users.ts"),
+    "export const users: string[] = [];\n",
+  );
+  await writeFile(join(project, "logo.bin"), Buffer.from([1, 0, 2]));
+
+  await launch();
+  // Errors of the page, Content Security Policy violations included.
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+
+  const files = page.getByRole("region", { name: "Files" });
+  await files.getByRole("button", { name: "src" }).click();
+  await files.getByRole("button", { name: "users.ts" }).click();
+  await expect(page.getByRole("main")).toContainText(
+    "export const users: string[] = [];",
+  );
+  await files.getByRole("button", { name: "logo.bin" }).click();
+  await expect(page.getByRole("main")).toContainText("binary file");
+
+  // The window cannot read outside the opened folder.
+  const outside = await page.evaluate(() =>
+    (
+      globalThis as unknown as {
+        agentApi: { readFile(path: string): Promise<unknown> };
+      }
+    ).agentApi.readFile("../../../api-key.bin"),
+  );
+  expect(outside).toEqual({ kind: "error", error: "file-failed" });
+  expect(errors).toEqual([]);
 });
