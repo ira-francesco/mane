@@ -18,6 +18,7 @@ const channels: typeof Shared.IPC = {
   listChanges: "app:list-changes",
   decideBlock: "app:decide-block",
   useDiskFile: "app:use-disk-file",
+  answerClose: "app:answer-close",
   state: "app:state",
 };
 
@@ -36,6 +37,7 @@ const api: Shared.PreloadApi = {
   decideBlock: (path, blockId, decision) =>
     ipcRenderer.invoke(channels.decideBlock, path, blockId, decision),
   useDiskFile: (path) => ipcRenderer.invoke(channels.useDiskFile, path),
+  answerClose: (close) => ipcRenderer.invoke(channels.answerClose, close),
   onState: (listener) => {
     const forward = (_event: unknown, state: unknown): void => {
       listener(state);

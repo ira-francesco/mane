@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import {
+  answerCloseArgumentsSchema,
   APP_NAME,
   decideBlockArgumentsSchema,
   IPC,
@@ -61,6 +62,16 @@ const devUrl =
 const fakeModel = app.isPackaged ? undefined : process.env.MANE_FAKE_MODEL;
 
 let window: BrowserWindow | null = null;
+/** Set once closing was agreed, so that it is not asked again. */
+let mayClose = false;
+/** True if the whole app is quitting, not only its window. */
+let quitting = false;
+
+function closeNow(): void {
+  mayClose = true;
+  if (quitting) app.quit();
+  else window?.close();
+}
 
 const logError = (message: string): void => {
   console.error(message);
@@ -143,7 +154,7 @@ function openExternal(url: string): void {
   }
 }
 
-async function createWindow(): Promise<void> {
+async function createWindow(controller: AppController): Promise<void> {
   window = new BrowserWindow({
     title: APP_NAME,
     width: 1200,
@@ -155,8 +166,18 @@ async function createWindow(): Promise<void> {
       nodeIntegration: false,
     },
   });
+  const contents = window.webContents;
+  window.on("close", (event) => {
+    // A page that crashed cannot ask anything.
+    if (mayClose || contents.isCrashed()) return;
+    event.preventDefault();
+    void controller.requestClose().then((may) => {
+      if (may) closeNow();
+    });
+  });
   window.on("closed", () => {
     window = null;
+    mayClose = false;
   });
   window.webContents.on("will-navigate", (event) => {
     // Reloading our own page is fine, going anywhere else is not.
@@ -222,15 +243,26 @@ async function start(): Promise<void> {
   handle(IPC.useDiskFile, useDiskFileArgumentsSchema, (path) =>
     controller.useDiskFile(path),
   );
+  handle(IPC.answerClose, answerCloseArgumentsSchema, (close) => {
+    if (close) {
+      closeNow();
+      return;
+    }
+    quitting = false;
+    controller.keepOpen();
+  });
+  app.on("activate", () => {
+    if (!window) void createWindow(controller);
+  });
   await controller.start();
-  await createWindow();
+  await createWindow(controller);
 }
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
-app.on("activate", () => {
-  if (app.isReady() && !window) void createWindow();
+app.on("before-quit", () => {
+  quitting = true;
 });
 
 start().catch((error: unknown) => {

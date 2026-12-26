@@ -100,6 +100,10 @@ export const STRINGS = {
   confirmUseDiskFile: "Drop the changes of the agent to this file?",
   confirmDrop: "Drop them",
   openAnyway: "Open anyway",
+  closeWarning:
+    "Some changes are not decided yet, or the agent is still working. If you close the app now, you will not see them again.",
+  closeAnyway: "Close anyway",
+  keepOpen: "Keep open",
   bridgeError: "Something went wrong. Close the app and open it again.",
   noBridge: "This page must be opened inside the app.",
 };

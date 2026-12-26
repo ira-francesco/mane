@@ -21,6 +21,9 @@ import {
 } from "./agent-supervisor.js";
 import type { ApiKeyStore } from "./api-key.js";
 
+/** How long to wait for the list of changes before asking anyway. */
+const CLOSE_CHECK_MS = 3000;
+
 export interface AppControllerOptions {
   keys: ApiKeyStore;
   spawnAgent: () => AgentChild;
@@ -34,6 +37,7 @@ export class AppController {
   #git: boolean | null = null;
   #project: Project | null = null;
   #opening = false;
+  #closing: "no" | "checking" | "asking" = "no";
   #steps: StepSummary[] = [];
   #turn: Turn | null = null;
   readonly #agent: AgentSupervisor;
@@ -67,6 +71,7 @@ export class AppController {
       project: this.#project,
       steps: this.#steps,
       turn: this.#turn,
+      closing: this.#closing === "asking",
     };
   }
 
@@ -186,6 +191,42 @@ export class AppController {
     this.#steps = this.#steps.map((step) =>
       step.status === "pending" ? { ...step, status: "failed" } : step,
     );
+  }
+
+  /**
+   * True if the window may close now. Otherwise the user is asked, and a second
+   * attempt to close is taken as a yes: a broken page must not trap the app.
+   */
+  async requestClose(): Promise<boolean> {
+    if (this.#closing === "asking") return true;
+    if (this.#closing === "checking") return false;
+    if (!this.#project || this.#agent.status !== "running") return true;
+    this.#closing = "checking";
+    const left = this.#turn?.status === "running" || (await this.#hasChanges());
+    this.#closing = left ? "asking" : "no";
+    if (left) this.#publish();
+    return !left;
+  }
+
+  keepOpen(): void {
+    this.#closing = "no";
+    this.#publish();
+  }
+
+  /** Also true when it cannot be known: better one question too many. */
+  async #hasChanges(): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<true>((resolve) => {
+      timer = setTimeout(resolve, CLOSE_CHECK_MS, true);
+    });
+    const known = this.listChanges().then(
+      ({ error, changes }) => error !== null || changes.length > 0,
+    );
+    try {
+      return await Promise.race([known, late]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async listChanges(): Promise<ChangeList> {

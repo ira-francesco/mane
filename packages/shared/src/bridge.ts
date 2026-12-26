@@ -68,6 +68,8 @@ export const appStateSchema = z.strictObject({
   project: projectSchema.nullable(),
   /** The steps of the session, oldest first. */
   steps: z.array(stepSummarySchema),
+  /** True while the app asks before closing with changes left to decide. */
+  closing: z.boolean(),
   /** The last turn asked. */
   turn: turnSchema.nullable(),
 });
@@ -157,6 +159,7 @@ export const IPC = {
   listChanges: "app:list-changes",
   decideBlock: "app:decide-block",
   useDiskFile: "app:use-disk-file",
+  answerClose: "app:answer-close",
   state: "app:state",
 } as const;
 
@@ -165,6 +168,7 @@ export const noArgumentsSchema = z.tuple([]);
 export const setApiKeyArgumentsSchema = z.tuple([apiKeySchema]);
 export const readFileArgumentsSchema = z.tuple([relativePathSchema]);
 export const sendMessageArgumentsSchema = z.tuple([messageSchema]);
+export const answerCloseArgumentsSchema = z.tuple([z.boolean()]);
 export const openFolderArgumentsSchema = z.tuple([z.boolean()]);
 export const decideBlockArgumentsSchema = z.tuple([
   relativePathSchema,
@@ -194,6 +198,7 @@ export interface PreloadApi {
     decision: Decision,
   ): Promise<unknown>;
   useDiskFile(path: string): Promise<unknown>;
+  answerClose(close: boolean): Promise<unknown>;
   /** Returns a function that removes the listener. */
   onState(listener: (state: unknown) => void): () => void;
 }
@@ -224,6 +229,8 @@ export interface AppBridge {
   ): Promise<CommandResult>;
   /** Drops the changes of the agent to a file changed outside the app. */
   useDiskFile(path: string): Promise<CommandResult>;
+  /** The answer of the user to the question asked before closing. */
+  answerClose(close: boolean): Promise<void>;
   /** Returns a function that removes the listener. */
   onState(listener: (state: AppState) => void): () => void;
 }

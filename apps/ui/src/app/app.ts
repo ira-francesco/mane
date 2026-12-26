@@ -22,6 +22,17 @@ import { Workspace } from "./workspace";
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
+      @if (state()?.closing) {
+        <div class="closing" role="alertdialog" aria-labelledby="closing-text">
+          <p id="closing-text">{{ strings.closeWarning }}</p>
+          <button type="button" (click)="answerClose(false)">
+            {{ strings.keepOpen }}
+          </button>
+          <button type="button" (click)="answerClose(true)">
+            {{ strings.closeAnyway }}
+          </button>
+        </div>
+      }
       <h1>{{ appName }}</h1>
       @if (state(); as current) {
         <p role="status">{{ strings.agentStatus[current.agent] }}</p>
@@ -116,6 +127,14 @@ import { Workspace } from "./workspace";
       gap: 0 1rem;
       padding: 0 0.75rem;
     }
+    .closing {
+      display: flex;
+      flex-basis: 100%;
+      align-items: center;
+      gap: 0.5rem;
+      background: #fff3cd;
+      padding: 0 0.75rem;
+    }
     h1 {
       font-size: 1.1rem;
     }
@@ -150,6 +169,12 @@ export class App {
 
   protected restart(): void {
     this.#bridge.restartAgent().catch((error: unknown) => {
+      this.#fail(error);
+    });
+  }
+
+  protected answerClose(close: boolean): void {
+    this.#bridge.answerClose(close).catch((error: unknown) => {
       this.#fail(error);
     });
   }

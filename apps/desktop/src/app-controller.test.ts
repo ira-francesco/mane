@@ -179,6 +179,12 @@ describe("a turn", () => {
     return world;
   }
 
+  it("lets the app close when there is nothing to lose", async () => {
+    const { controller } = await withProject();
+    expect(await controller.requestClose()).toBe(true);
+    expect(controller.state.closing).toBe(false);
+  });
+
   it("cannot start without an open folder", async () => {
     const { controller } = await withProject();
     expect(controller.sendMessage("hello")).toEqual({ error: "no-project" });
@@ -205,6 +211,12 @@ describe("a turn", () => {
     await opening;
 
     expect(controller.sendMessage("Change it")).toEqual({ error: null });
+    // Closing now asks first; insisting closes.
+    expect(await controller.requestClose()).toBe(false);
+    expect(controller.state.closing).toBe(true);
+    expect(await controller.requestClose()).toBe(true);
+    controller.keepOpen();
+    expect(controller.state.closing).toBe(false);
     expect(controller.sendMessage("Again")).toEqual({ error: "turn-running" });
     expect(await controller.openFolder(false)).toEqual({
       error: "turn-running",

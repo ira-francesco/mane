@@ -82,6 +82,10 @@ export class ElectronBridge implements AppBridge {
     return commandResultSchema.parse(await this.#api.useDiskFile(path));
   }
 
+  async answerClose(close: boolean): Promise<void> {
+    await this.#api.answerClose(close);
+  }
+
   onState(listener: (state: AppState) => void): () => void {
     return this.#api.onState((state) => {
       listener(appStateSchema.parse(state));

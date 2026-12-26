@@ -61,7 +61,13 @@ test.beforeEach(async () => {
 });
 
 test.afterEach(async () => {
-  await app.close();
+  // Without asking: a test may leave changes to decide, or have closed the app.
+  await app
+    .evaluate(({ app: a }) => {
+      a.exit(0);
+    })
+    .catch(() => undefined);
+  await app.close().catch(() => undefined);
   await rm(base, { recursive: true, force: true });
 });
 
@@ -82,6 +88,7 @@ test("the window can only call the named functions", async () => {
     Object.keys((globalThis as { agentApi?: object }).agentApi ?? {}).sort(),
   );
   expect(names).toEqual([
+    "answerClose",
     "cancelTurn",
     "decideBlock",
     "getState",
@@ -558,4 +565,38 @@ test("guide example: a change to two files goes from the prompt to disk", async 
     "users.service.ts",
   ]);
   expect(errors).toEqual([]);
+});
+
+/** What the close button of the window does. */
+const pressClose = () =>
+  app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.close();
+  });
+
+test("closing with a change left to decide asks first", async () => {
+  await openWithModel(0);
+  await ask("Change the value");
+  await expect(page.getByText("The agent has finished.")).toBeVisible();
+  const question = page.getByRole("alertdialog");
+
+  await pressClose();
+  await expect(question).toContainText("you will not see them again");
+  await page.getByRole("button", { name: "Keep open" }).click();
+  await expect(question).toHaveCount(0);
+
+  await pressClose();
+  const closed = app.waitForEvent("close");
+  await page.getByRole("button", { name: "Close anyway" }).click();
+  await closed;
+});
+
+test("quitting with nothing to decide does not ask", async () => {
+  await openWithModel(0);
+  const closed = app.waitForEvent("close");
+  await app.evaluate(({ app: a }) => {
+    setImmediate(() => {
+      a.quit();
+    });
+  });
+  await closed;
 });
