@@ -1,3 +1,4 @@
+import type Anthropic from "@anthropic-ai/sdk";
 import { readFile, stat } from "node:fs/promises";
 import * as z from "zod";
 
@@ -27,7 +28,7 @@ export type ToolOutput = Omit<ToolResult, "isError">;
 export interface ToolDefinition {
   name: string;
   description: string;
-  input_schema: Record<string, unknown>;
+  input_schema: Anthropic.Tool.InputSchema;
 }
 
 export interface Tool {
@@ -44,8 +45,14 @@ export function defineTool<Schema extends z.ZodType>(
 ): Tool {
   const inputSchema: Record<string, unknown> = z.toJSONSchema(schema);
   delete inputSchema.$schema;
+  if (inputSchema.type !== "object")
+    throw new Error(`The input of ${name} must be an object`);
   return {
-    definition: { name, description, input_schema: inputSchema },
+    definition: {
+      name,
+      description,
+      input_schema: { ...inputSchema, type: "object" },
+    },
     async run(root, input) {
       const parsed = schema.safeParse(input);
       if (!parsed.success) {

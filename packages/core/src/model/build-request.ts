@@ -1,0 +1,109 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import type { ContextItem } from "@mane/shared";
+import * as z from "zod";
+import type { ToolDefinition } from "../tools/index.js";
+import { contentBlockSchema, type MessageRequest } from "./model-client.js";
+
+/**
+ * What a request is made of, apart from the context items. It is saved with the
+ * session, so an old request can be rebuilt after the app has changed.
+ */
+export interface RequestParams {
+  model: string;
+  max_tokens: number;
+  tools: ToolDefinition[];
+}
+
+function textOf(item: ContextItem): string {
+  return z.string().parse(item.content);
+}
+
+/**
+ * Builds the body of a request from the context items, in their order. Pure:
+ * the same input always gives the same request. It refuses what the API would
+ * reject, before any money is spent.
+ */
+export function buildRequest(
+  items: readonly ContextItem[],
+  params: RequestParams,
+): MessageRequest {
+  const system: Anthropic.TextBlockParam[] = [];
+  const messages: Anthropic.MessageParam[] = [];
+  /** Tool calls of the last assistant message still without a result. */
+  const unanswered = new Set<string>();
+  let results: Anthropic.ToolResultBlockParam[] = [];
+
+  // All the results of one assistant message go in a single user message.
+  const closeResults = () => {
+    if (unanswered.size > 0) {
+      throw new Error(
+        `Tool calls without a result: ${[...unanswered].join(", ")}`,
+      );
+    }
+    if (results.length === 0) return;
+    messages.push({ role: "user", content: results });
+    results = [];
+  };
+
+  for (const item of items) {
+    // Switching items off and editing them arrives in task 3.1.
+    if (item.state !== "on")
+      throw new Error(`Items that are ${item.state} are not supported yet`);
+
+    switch (item.kind) {
+      case "instruction":
+        system.push({ type: "text", text: textOf(item) });
+        break;
+      case "user":
+        closeResults();
+        messages.push({ role: "user", content: textOf(item) });
+        break;
+      case "assistant": {
+        closeResults();
+        const blocks = z.array(contentBlockSchema).parse(item.content);
+        // The API rejects an empty message in the middle of a conversation.
+        if (blocks.length === 0) break;
+        for (const block of blocks) {
+          if (block.type === "tool_use") unanswered.add(block.id);
+        }
+        // The saved blocks, not the parsed copy: they go back as they arrived.
+        messages.push({
+          role: "assistant",
+          content: item.content as Anthropic.ContentBlockParam[],
+        });
+        break;
+      }
+      case "file":
+      case "search":
+      case "edit":
+      case "tool-error": {
+        const id = item.toolUseId;
+        if (id === undefined || !unanswered.delete(id)) {
+          throw new Error(`Result of an unknown tool call: ${item.id}`);
+        }
+        results.push({
+          type: "tool_result",
+          tool_use_id: id,
+          content: textOf(item),
+          ...(item.kind === "tool-error" && { is_error: true }),
+        });
+        break;
+      }
+    }
+  }
+  closeResults();
+
+  if (messages[0]?.role !== "user" || messages.at(-1)?.role !== "user") {
+    throw new Error("A conversation must start and end with the user");
+  }
+
+  return {
+    model: params.model,
+    max_tokens: params.max_tokens,
+    // Kept off: thinking blocks would tie later requests to an unchanged history.
+    thinking: { type: "disabled" },
+    ...(system.length > 0 && { system }),
+    tools: params.tools,
+    messages,
+  };
+}

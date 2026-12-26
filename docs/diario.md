@@ -32,3 +32,7 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **L'immutabilità dei passi la impongono dei trigger di SQLite.** Scartato il controllo solo nel codice: un errore potrebbe riscrivere la cronologia. Serve `recursive_triggers`, altrimenti `INSERT OR REPLACE` cancella righe senza attivarli.
 - **Un solo passo `pending` per sessione,** con un indice unico. L'agente lavora in sequenza: due passi aperti sono un errore.
 - **Recupero: prima i file, poi lo stato del passo.** Al contrario, un arresto a metà lascerebbe un passo chiuso con i file non ripristinati.
+- **Tipo di elemento `edit`** per il risultato di `edit_file` riuscito, in sola lettura. Scartato `file`: spegnendolo si nasconderebbe una modifica come se fosse una lettura.
+- **`@anthropic-ai/sdk` installato già ora, per i soli tipi:** il compilatore controlla la forma della richiesta. Scartati tipi scritti a mano, che col tempo divergono.
+- **Le definizioni degli strumenti si salvano nella sessione.** Ricostruendo una richiesta con quelle correnti, un aggiornamento dell'app la cambierebbe.
+- **`buildRequest` rifiuta ciò che l'API rifiuterebbe** (chiamata senza risultato, ultimo messaggio dell'assistente): l'errore emerge prima di spendere.

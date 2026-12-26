@@ -68,7 +68,7 @@ Punto di partenza, da rifinire nel compito 2.1.
 ```ts
 type ContextItem = {
   id: string;             // stabile tra i passi: lo stesso file letto resta lo stesso elemento
-  kind: 'instruction' | 'user' | 'assistant' | 'file' | 'search' | 'tool-error';
+  kind: 'instruction' | 'user' | 'assistant' | 'file' | 'search' | 'edit' | 'tool-error';
   source: string;         // percorso, query o nome dell'istruzione
   enteredAtStep: string | null;
   content: unknown;       // testo, oppure i blocchi originali per i messaggi dell'assistente
@@ -104,7 +104,7 @@ type HunkDecision = { editPath: string; hunkId: string; decision: 'accepted' | '
 type LineOrigin = { stepId: string | null; editedByUser: boolean }; // una per riga del file
 ```
 
-`Step` in SQLite: `items`, `request` e `response` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri. Schemi e tipi sono in `packages/shared`.
+`Step` in SQLite: `items`, `request` e `response` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri; tra i parametri ci sono `max_tokens` e le definizioni degli strumenti, per poter ricostruire una vecchia richiesta. Schemi e tipi sono in `packages/shared`.
 
 ## Ciclo dell'agente
 
@@ -181,7 +181,7 @@ Regole per spegnere un elemento:
 | `instruction` | Si toglie dalla richiesta |
 | `file`, `search` | Il risultato resta, con testo `[content removed]`: la chiamata deve avere la sua risposta |
 | `user` | Non si spegne, si può modificare |
-| `assistant`, `tool-error` | Nella prima versione solo in lettura |
+| `assistant`, `edit`, `tool-error` | Nella prima versione solo in lettura |
 
 **Esclusione nel ramo:** se un file è spento, `read_file` e `search` non devono restituirlo nei passi successivi di quel ramo. Altrimenti l'agente lo rilegge e la prova non vale più.
 

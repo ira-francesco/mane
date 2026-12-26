@@ -26,3 +26,13 @@ export {
   type NewStep,
   type StepResult,
 } from "./step-log.js";
+export { buildRequest, type RequestParams } from "./model/build-request.js";
+export { MAX_TOKENS, MODEL } from "./model/config.js";
+export { FakeModelClient } from "./model/fake-model-client.js";
+export {
+  parseModelResponse,
+  type ContentBlock,
+  type MessageRequest,
+  type ModelClient,
+  type ModelResponse,
+} from "./model/model-client.js";

@@ -11,6 +11,7 @@ export const contextItemSchema = z.strictObject({
     "assistant",
     "file",
     "search",
+    "edit",
     "tool-error",
   ]),
   /** Path, query or name of the instruction. */
