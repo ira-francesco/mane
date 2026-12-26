@@ -8,6 +8,7 @@ import {
   noArgumentsSchema,
   openFolderArgumentsSchema,
   readFileArgumentsSchema,
+  readStepArgumentsSchema,
   sendMessageArgumentsSchema,
   setApiKeyArgumentsSchema,
   useDiskFileArgumentsSchema,
@@ -237,6 +238,9 @@ async function start(): Promise<void> {
   handle(IPC.listFiles, noArgumentsSchema, () => controller.listFiles());
   handle(IPC.readFile, readFileArgumentsSchema, (path) =>
     controller.readFile(path),
+  );
+  handle(IPC.readStep, readStepArgumentsSchema, (stepId) =>
+    controller.readStep(stepId),
   );
   handle(IPC.sendMessage, sendMessageArgumentsSchema, (message) =>
     controller.sendMessage(message),

@@ -14,7 +14,7 @@ export interface ItemPart {
 }
 
 /** What the model had in front of it in one step, and how big each part was. */
-export interface StepContext {
+export interface RequestParts {
   /** One for each item of the step, in the same order. */
   items: ItemPart[];
   /** Tools and parameters: the same for the whole session, never switched off. */
@@ -64,7 +64,7 @@ export function valueAt(request: unknown, path: RequestPath): unknown {
  */
 export function describeContext(
   step: Pick<Step, "id" | "items" | "request" | "usage">,
-): StepContext {
+): RequestParts {
   const saved = step.request as RequestParams;
   const { request, places } = traceRequest(step.items, saved);
   // Otherwise the places could point at something else.

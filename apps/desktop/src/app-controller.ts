@@ -8,6 +8,7 @@ import type {
   FileContentResult,
   FileList,
   Project,
+  StepContextResult,
   StepSummary,
   Turn,
 } from "@mane/shared";
@@ -150,6 +151,18 @@ export class AppController {
     return reply.type === "file-read"
       ? reply.file
       : { kind: "error", error: errorOf(reply, "file-failed") };
+  }
+
+  async readStep(stepId: string): Promise<StepContextResult> {
+    if (!this.#project) return { kind: "error", error: "no-project" };
+    const reply = await this.#agent.request({
+      type: "read-step",
+      sessionId: this.#project.id,
+      stepId,
+    });
+    return reply.type === "step-read"
+      ? { kind: "context", context: reply.context }
+      : { kind: "error", error: errorOf(reply, "step-failed") };
   }
 
   sendMessage(message: string): CommandResult {

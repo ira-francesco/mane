@@ -80,3 +80,5 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Correzioni dell'utente abbinate per somiglianza** quando le righe non sono altrettante. Scartato l'abbinamento per posizione, che poteva indicare un passo sbagliato.
 - **Le origini delle righe viaggiano insieme al testo del file.** Scartato un comando separato: tra le due risposte il file può cambiare, e il clic porterebbe al passo sbagliato.
 - **Righe cliccabili anche nei blocchi da approvare,** non solo nel file intero: è lì che l'utente si accorge dell'errore.
+- **Il pannello mostra il testo preso dalla richiesta salvata,** alla posizione dell'elemento. Scartato il testo dell'elemento: è una copia, e se divergesse il pannello mostrerebbe qualcosa che il modello non ha ricevuto.
+- **Richiesta grezza al centro, nell'editor.** Scartato il pannello destro, troppo stretto per leggere JSON.

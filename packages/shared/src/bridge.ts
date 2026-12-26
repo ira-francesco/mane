@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { lineOriginSchema } from "./step.js";
+import { contextItemSchema, lineOriginSchema } from "./step.js";
 
 export const agentStatusSchema = z.enum(["starting", "running", "crashed"]);
 export type AgentStatus = z.infer<typeof agentStatusSchema>;
@@ -85,6 +85,7 @@ export const commandErrorSchema = z.enum([
   "no-project",
   "files-failed",
   "file-failed",
+  "step-failed",
   "key-missing",
   "turn-running",
   "conflict",
@@ -122,6 +123,39 @@ export const fileContentSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("error"), error: commandErrorSchema }),
 ]);
 export type FileContentResult = z.infer<typeof fileContentSchema>;
+
+/** What the model was given in one step. The API key is never in a request. */
+export const stepContextSchema = z.strictObject({
+  stepId: z.string(),
+  /** The saved request, as it was sent. */
+  request: z.unknown(),
+  /** In the order of the request. The text of each is in the request. */
+  items: z.array(
+    z.strictObject({
+      id: z.string(),
+      kind: contextItemSchema.shape.kind,
+      source: z.string(),
+      enteredAtStep: z.string().nullable(),
+      /** Keys that lead to it in the request; `null` if it left nothing. */
+      path: z.array(z.union([z.string(), z.int().nonnegative()])).nullable(),
+      /** An estimate. */
+      tokens: z.int().nonnegative().nullable(),
+    }),
+  ),
+  /** Of the tools and parameters. An estimate too. */
+  settingsTokens: z.int().nonnegative().nullable(),
+  /** Counted by the API; `null` without an answer. */
+  inputTokens: z.int().nonnegative().nullable(),
+});
+export type StepContext = z.infer<typeof stepContextSchema>;
+
+export const stepContextResultSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("context"), context: stepContextSchema }),
+  z.strictObject({ kind: z.literal("error"), error: commandErrorSchema }),
+]);
+export type StepContextResult = z.infer<typeof stepContextResultSchema>;
+
+export const stepIdSchema = z.string().min(1).max(64);
 
 export const changeBlockSchema = z.strictObject({
   id: z.string().min(1).max(64),
@@ -165,6 +199,7 @@ export const IPC = {
   openFolder: "app:open-folder",
   listFiles: "app:list-files",
   readFile: "app:read-file",
+  readStep: "app:read-step",
   sendMessage: "app:send-message",
   cancelTurn: "app:cancel-turn",
   listChanges: "app:list-changes",
@@ -178,6 +213,7 @@ export const IPC = {
 export const noArgumentsSchema = z.tuple([]);
 export const setApiKeyArgumentsSchema = z.tuple([apiKeySchema]);
 export const readFileArgumentsSchema = z.tuple([relativePathSchema]);
+export const readStepArgumentsSchema = z.tuple([stepIdSchema]);
 export const sendMessageArgumentsSchema = z.tuple([messageSchema]);
 export const answerCloseArgumentsSchema = z.tuple([z.boolean()]);
 export const openFolderArgumentsSchema = z.tuple([z.boolean()]);
@@ -200,6 +236,7 @@ export interface PreloadApi {
   openFolder(discardChanges: boolean): Promise<unknown>;
   listFiles(): Promise<unknown>;
   readFile(path: string): Promise<unknown>;
+  readStep(stepId: string): Promise<unknown>;
   sendMessage(message: string): Promise<unknown>;
   cancelTurn(): Promise<unknown>;
   listChanges(): Promise<unknown>;
@@ -227,6 +264,8 @@ export interface AppBridge {
   /** The files of the working copy of the opened folder. */
   listFiles(): Promise<FileList>;
   readFile(path: string): Promise<FileContentResult>;
+  /** What the model was given in a step of the opened folder. */
+  readStep(stepId: string): Promise<StepContextResult>;
   /** Resolves once the turn has started; its steps arrive with the state. */
   sendMessage(message: string): Promise<CommandResult>;
   cancelTurn(): Promise<void>;

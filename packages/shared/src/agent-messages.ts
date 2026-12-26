@@ -8,6 +8,8 @@ import {
   projectSchema,
   readableFileSchema,
   relativePathSchema,
+  stepContextSchema,
+  stepIdSchema,
   stepSummarySchema,
   turnSchema,
 } from "./bridge.js";
@@ -29,6 +31,12 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
     requestId: z.string(),
     sessionId: z.uuid(),
     path: relativePathSchema,
+  }),
+  z.strictObject({
+    type: z.literal("read-step"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    stepId: stepIdSchema,
   }),
   z.strictObject({
     type: z.literal("send-message"),
@@ -86,6 +94,11 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
     file: readableFileSchema,
   }),
   z.strictObject({
+    type: z.literal("step-read"),
+    requestId: z.string(),
+    context: stepContextSchema,
+  }),
+  z.strictObject({
     type: z.literal("changes-listed"),
     requestId: z.string(),
     changes: z.array(fileChangeSchema),
@@ -99,6 +112,7 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
       "folder-failed",
       "files-failed",
       "file-failed",
+      "step-failed",
       "conflict",
       "block-changed",
       "review-failed",

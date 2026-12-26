@@ -6,6 +6,8 @@ import {
   commandResultSchema,
   fileContentSchema,
   fileListSchema,
+  stepContextResultSchema,
+  type StepContextResult,
   type FileContentResult,
   type FileList,
   type AppBridge,
@@ -54,6 +56,10 @@ export class ElectronBridge implements AppBridge {
 
   async readFile(path: string): Promise<FileContentResult> {
     return fileContentSchema.parse(await this.#api.readFile(path));
+  }
+
+  async readStep(stepId: string): Promise<StepContextResult> {
+    return stepContextResultSchema.parse(await this.#api.readStep(stepId));
   }
 
   async sendMessage(message: string): Promise<CommandResult> {

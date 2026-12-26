@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
 } from "@angular/core";
 import type { StepSummary } from "@mane/shared";
 import { STRINGS } from "./strings";
@@ -16,17 +17,21 @@ import { STRINGS } from "./strings";
   template: `
     <ol>
       @for (step of steps(); track step.id; let index = $index) {
-        <li [attr.aria-current]="step.id === selected() ? 'step' : null">
+        <li
+          [attr.aria-current]="step.id === selected() ? 'step' : null"
+          (click)="choose.emit(step.id)"
+        >
           @if (step.prompt !== null) {
             <p class="prompt">{{ step.prompt }}</p>
           }
-          <p class="title">
+          <!-- The click reaches the whole step; the button is for the keyboard. -->
+          <button type="button" class="title">
             {{ strings.step }} {{ index + 1 }} ·
             {{ strings.stepStatus[step.status] }}
             @if (step.costUsd !== null) {
               · \${{ step.costUsd.toFixed(5) }}
             }
-          </p>
+          </button>
           @for (entry of step.entries; track $index) {
             @if (entry.kind === "text") {
               <p>{{ entry.text }}</p>
@@ -62,7 +67,17 @@ import { STRINGS } from "./strings";
     .prompt {
       font-weight: 600;
     }
+    li {
+      cursor: pointer;
+    }
     .title {
+      display: block;
+      padding: 0.15rem 0.5rem;
+      border: 0;
+      background: none;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
       color: #666;
       font-size: 0.8rem;
     }
@@ -72,6 +87,8 @@ export class StepList {
   readonly steps = input.required<StepSummary[]>();
   /** The step to highlight and bring into view. */
   readonly selected = input<string | null>(null);
+  /** The id of the step. */
+  readonly choose = output<string>();
   protected readonly strings = STRINGS;
   readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 

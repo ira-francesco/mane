@@ -108,7 +108,7 @@ type LineOrigin = {       // una per riga del file, calcolata e mai salvata
 };
 
 // Calcolato da un passo salvato con describeContext, mai salvato
-type StepContext = {
+type RequestParts = {
   items: { itemId: string; path: (string | number)[] | null; tokens: number | null }[];
   settings: { tokens: number | null }; // strumenti e parametri, uguali per tutta la sessione
 };
@@ -117,6 +117,8 @@ type StepContext = {
 `Step` in SQLite: `items`, `request`, `response` e `newItems` come JSON. Un passo passa da `pending` a uno stato finale una volta sola, poi non cambia più. Lo impongono dei trigger del database; per sessione c'è al massimo un passo `pending`. Le sessioni hanno cartella, modello e parametri; tra i parametri ci sono `max_tokens` e le definizioni degli strumenti, per poter ricostruire una vecchia richiesta. Schemi e tipi salvati sono in `packages/shared`.
 
 **Elementi e richiesta.** Ogni parte della richiesta appartiene a un solo elemento, indicato dal suo percorso (`messages[2].content[0]`), oppure alle impostazioni: `model`, `max_tokens`, `thinking`, `tools`. Fa eccezione il `role` del messaggio che raccoglie i risultati degli strumenti, che è solo un contenitore. Un file letto al passo N entra al passo N+1.
+
+**Pannello del contesto.** `readStep` manda la richiesta salvata e, per ogni elemento, il suo percorso. La finestra legge il testo da lì, non dall'elemento: ciò che si vede è ciò che il modello ha ricevuto. Cambiano solo i fine riga e i caratteri nascosti, scritti per esteso. La richiesta grezza è lo stesso JSON con i rientri aggiunti.
 
 **Token.** L'API dà solo il totale: si divide in proporzione alla lunghezza dei testi. La somma è esatta, il valore di ogni elemento è una **stima** e va mostrato con "~". Senza risposta dell'API non ci sono numeri.
 
@@ -133,7 +135,7 @@ sessions/<id>/base/          versioni concordate dei file
 sessions/<id>/rejected.json  rifiuti da segnalare al modello
 ```
 
-La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza della chiave, presenza di Git, cartella aperta, riassunto dei passi e ultimo turno. Un riassunto contiene ciò che il modello ha detto e gli strumenti usati, mai la richiesta né il contenuto dei file. Ogni cambiamento lo rimanda per intero. I comandi che possono fallire restituiscono un codice di errore, e il testo sta nell'interfaccia.
+La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza della chiave, presenza di Git, cartella aperta, riassunto dei passi e ultimo turno. Un riassunto contiene ciò che il modello ha detto e gli strumenti usati, mai la richiesta né il contenuto dei file. Ogni cambiamento lo rimanda per intero. La richiesta di un passo si chiede a parte con `readStep`, solo per i passi della cartella aperta. I comandi che possono fallire restituiscono un codice di errore, e il testo sta nell'interfaccia.
 
 La finestra elenca e legge i file della copia di lavoro con `listFiles` e `readProjectFile` di `core`, che passano dagli stessi controlli degli strumenti. L'editor mostra la copia, in sola lettura.
 

@@ -28,6 +28,8 @@ export class CodeEditor implements OnDestroy {
   /** Decides the language. */
   readonly path = input.required<string>();
   readonly content = input.required<string>();
+  /** Folds long lines and never cuts them: a request has whole files in one. */
+  readonly wrap = input(false);
   /** The number of the line the user chose, from 1. */
   readonly chooseLine = output<number>();
   readonly #editor = monaco.editor.create(
@@ -51,6 +53,13 @@ export class CodeEditor implements OnDestroy {
         const position = editor.getPosition();
         if (position) this.chooseLine.emit(position.lineNumber);
       },
+    });
+    effect(() => {
+      this.#editor.updateOptions(
+        this.wrap()
+          ? { wordWrap: "on", stopRenderingLineAfter: -1 }
+          : { wordWrap: "off", stopRenderingLineAfter: 10_000 },
+      );
     });
     effect(() => {
       const uri = monaco.Uri.file(this.path());

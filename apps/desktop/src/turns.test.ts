@@ -5,7 +5,7 @@ import { FakeModelClient, StepLog } from "@mane/core";
 import type { StepSummary } from "@mane/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openProject, workingCopyDir } from "./projects.js";
-import { recoverSessions, runSessionTurn } from "./turns.js";
+import { recoverSessions, runSessionTurn, stepContext } from "./turns.js";
 
 const usage = { input_tokens: 100, output_tokens: 10 };
 const answers = [
@@ -85,6 +85,50 @@ describe("runSessionTurn", { timeout: 30_000 }, () => {
     });
     expect(steps[3]?.prompt).toBeNull();
     expect((await copy()).toString()).toBe("two\n");
+  });
+});
+
+describe("stepContext", { timeout: 30_000 }, () => {
+  it("gives the saved request, with a place for each item", async () => {
+    await turn(() => undefined);
+    const [first, second] = log.listSteps(sessionId);
+    const context = stepContext(log, sessionId, second?.id ?? "");
+    expect(context.request).toEqual(second?.request);
+    expect(context.inputTokens).toBe(100);
+    expect(
+      context.items.map((item) => [item.kind, item.path, item.enteredAtStep]),
+    ).toEqual([
+      ["instruction", ["system", 0], first?.id],
+      ["user", ["messages", 0], first?.id],
+      ["assistant", ["messages", 1], second?.id],
+      ["edit", ["messages", 2, "content", 0], second?.id],
+    ]);
+  });
+
+  it("has no tokens for a step that failed without an answer", async () => {
+    await runSessionTurn({
+      dataDir: data,
+      log,
+      sessionId,
+      message: "Change it",
+      model: { send: () => Promise.reject(new Error("overloaded")) },
+      signal: new AbortController().signal,
+      onStep: () => undefined,
+      logError: () => undefined,
+    });
+    const step = log.listSteps(sessionId)[0];
+    const context = stepContext(log, sessionId, step?.id ?? "");
+    expect(context.items).toHaveLength(2);
+    expect(context.inputTokens).toBeNull();
+    expect(context.settingsTokens).toBeNull();
+  });
+
+  it("refuses the step of another session", async () => {
+    await turn(() => undefined);
+    const step = log.listSteps(sessionId)[0]?.id ?? "";
+    const other = await openProject(data, join(base, "project"), log);
+    expect(() => stepContext(log, other.id, step)).toThrow("Unknown step");
+    expect(() => stepContext(log, sessionId, "nothing")).toThrow("Unknown");
   });
 });
 

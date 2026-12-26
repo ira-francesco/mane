@@ -21,7 +21,11 @@ export {
   type ToolDefinition,
   type ToolResult,
 } from "./tools/index.js";
-export { describeContext, type ItemPart, type StepContext } from "./context.js";
+export {
+  describeContext,
+  type ItemPart,
+  type RequestParts,
+} from "./context.js";
 export { lineOrigins } from "./line-origins.js";
 export { recoverInterruptedSteps } from "./recovery.js";
 export {

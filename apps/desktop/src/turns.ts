@@ -2,13 +2,20 @@
 import { join } from "node:path";
 import {
   contentBlockSchema,
+  describeContext,
   recoverInterruptedSteps,
   runTurn,
   SnapshotRepository,
   type ModelClient,
   type StepLog,
 } from "@mane/core";
-import type { Step, StepEntry, StepSummary, Turn } from "@mane/shared";
+import type {
+  Step,
+  StepContext,
+  StepEntry,
+  StepSummary,
+  Turn,
+} from "@mane/shared";
 import * as z from "zod";
 import { workingCopyDir } from "./projects.js";
 import { clearNotices, noticeText, readNotices } from "./reviews.js";
@@ -42,6 +49,31 @@ export function summarize(step: Step): StepSummary {
     prompt: last?.kind === "user" ? String(last.content) : null,
     entries,
     costUsd: step.usage?.costUsd ?? null,
+  };
+}
+
+/** What the model was given in a step, which must be of this session. */
+export function stepContext(
+  log: StepLog,
+  sessionId: string,
+  stepId: string,
+): StepContext {
+  const step = log.getStep(stepId);
+  if (step?.sessionId !== sessionId) throw new Error("Unknown step");
+  const { items, settings } = describeContext(step);
+  return {
+    stepId,
+    request: step.request,
+    items: step.items.map(({ id, kind, source, enteredAtStep }, index) => ({
+      id,
+      kind,
+      source,
+      enteredAtStep,
+      path: items[index]?.path ? [...items[index].path] : null,
+      tokens: items[index]?.tokens ?? null,
+    })),
+    settingsTokens: settings.tokens,
+    inputTokens: step.usage?.inputTokens ?? null,
   };
 }
 

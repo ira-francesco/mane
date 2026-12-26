@@ -24,7 +24,7 @@ import {
 import { openProject, workingCopyDir } from "./projects.js";
 import { decideBlock, sessionChanges, useDiskFile } from "./reviews.js";
 import { loadScriptedModel } from "./scripted-model.js";
-import { recoverSessions, runSessionTurn } from "./turns.js";
+import { recoverSessions, runSessionTurn, stepContext } from "./turns.js";
 
 const [, , dataDir, fakeScript] = process.argv;
 if (!dataDir) throw new Error("The app data folder is missing.");
@@ -112,6 +112,10 @@ async function answer(
       const file = await readFile(data, request.sessionId, request.path);
       return { type: "file-read", requestId, file };
     }
+    case "read-step": {
+      const context = stepContext(log, request.sessionId, request.stepId);
+      return { type: "step-read", requestId, context };
+    }
     case "list-changes": {
       const changes = await sessionChanges(data, log, request.sessionId);
       return { type: "changes-listed", requestId, changes };
@@ -131,6 +135,7 @@ const FAILURES = {
   "open-folder": "folder-failed",
   "list-files": "files-failed",
   "read-file": "file-failed",
+  "read-step": "step-failed",
   "list-changes": "review-failed",
   "decide-block": "review-failed",
   "use-disk-file": "review-failed",

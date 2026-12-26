@@ -15,14 +15,17 @@ import type {
   FileChange,
   FileContentResult,
   Project,
+  StepContextResult,
   StepSummary,
   Turn,
 } from "@mane/shared";
 import { APP_BRIDGE } from "./app-bridge";
 import { ChangeView } from "./change-view";
 import { CodeEditor } from "./code-editor";
+import { ContextPanel } from "./context-panel";
 import { FileTree } from "./file-tree";
 import { describeOrigin, stepOf } from "./line-text";
+import { requestText } from "./request-text";
 import { StepList } from "./step-list";
 import { STRINGS } from "./strings";
 import { visibleText } from "./visible-text";
@@ -35,7 +38,7 @@ interface OpenedFile {
 /** The three panels of an opened folder. */
 @Component({
   selector: "app-workspace",
-  imports: [ChangeView, CodeEditor, FileTree, StepList],
+  imports: [ChangeView, CodeEditor, ContextPanel, FileTree, StepList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside>
@@ -66,13 +69,29 @@ interface OpenedFile {
       </section>
       <section [attr.aria-label]="strings.steps">
         <h2>{{ strings.steps }}</h2>
-        <app-step-list [steps]="steps()" [selected]="selectedStep()" />
+        <app-step-list
+          [steps]="steps()"
+          [selected]="selectedStep()"
+          (choose)="chooseStep($event)"
+        />
       </section>
     </aside>
 
     <main>
       <div class="code">
-        @if (selected(); as path) {
+        @if (rawRequest(); as raw) {
+          <header>
+            <h2>{{ strings.rawRequestOf }} {{ raw.step }}</h2>
+            <button type="button" (click)="rawOpen.set(false)">
+              {{ strings.closeRequest }}
+            </button>
+          </header>
+          <app-code-editor
+            path="request.txt"
+            [content]="raw.text"
+            [wrap]="true"
+          />
+        } @else if (selected(); as path) {
           <header>
             <h2>{{ visible(path) }}</h2>
             @if (change()) {
@@ -161,13 +180,26 @@ interface OpenedFile {
 
     <aside [attr.aria-label]="strings.context">
       <h2>{{ strings.context }}</h2>
-      <p>{{ strings.noContext }}</p>
+      @if (context(); as result) {
+        @if (result.kind === "context") {
+          <app-context-panel
+            [context]="result.context"
+            [steps]="steps()"
+            [rawOpen]="rawOpen()"
+            (toggleRaw)="rawOpen.set(!rawOpen())"
+          />
+        } @else {
+          <p role="alert">{{ strings.errors[result.error] }}</p>
+        }
+      } @else if (selectedStep() === null) {
+        <p>{{ strings.noContext }}</p>
+      }
     </aside>
   `,
   styles: `
     :host {
       display: grid;
-      grid-template-columns: 20rem minmax(0, 1fr) 16rem;
+      grid-template-columns: 20rem minmax(0, 1fr) 22rem;
       min-height: 0;
       border-top: 1px solid #ccc;
     }
@@ -294,9 +326,27 @@ export class Workspace {
     const origin = this.#origin();
     return origin && describeOrigin(origin, this.steps());
   });
+  /** The step chosen in the list, or left from the last line chosen. */
+  readonly #pickedStep = signal<string | null>(null);
   protected readonly selectedStep = computed(() => {
     const origin = this.#origin();
-    return origin && stepOf(origin);
+    return origin ? stepOf(origin) : this.#pickedStep();
+  });
+  /** What the model was given in the selected step, once it is read. */
+  protected readonly context = signal<StepContextResult | null>(null);
+  protected readonly rawOpen = signal(false);
+  protected readonly rawRequest = computed(() => {
+    const result = this.context();
+    if (!this.rawOpen() || result?.kind !== "context") return null;
+    const { stepId, request } = result.context;
+    const index = this.steps().findIndex((step) => step.id === stepId);
+    return { step: index + 1, text: requestText(request) };
+  });
+  /** Changes also when the step ends: only then its tokens are known. */
+  readonly #stepToRead = computed(() => {
+    const id = this.selectedStep();
+    const status = this.steps().find((step) => step.id === id)?.status;
+    return id === null ? null : `${id} ${status ?? ""}`;
   });
   protected readonly deciding = signal(false);
   protected readonly reviewError = signal<CommandError | null>(null);
@@ -308,6 +358,10 @@ export class Workspace {
       untracked(() => void this.#load(id));
     });
     effect(() => {
+      const key = this.#stepToRead();
+      untracked(() => void this.#readStep(key));
+    });
+    effect(() => {
       const revision = this.revision();
       untracked(() => {
         if (revision > 0) void this.#refresh(this.projectId());
@@ -315,10 +369,22 @@ export class Workspace {
     });
   }
 
+  protected chooseStep(id: string): void {
+    this.chosenLine.set(null);
+    this.#pickedStep.set(id);
+  }
+
+  /** The line is no longer there, but its step stays on the screen. */
+  #leaveLine(): void {
+    this.#pickedStep.set(this.selectedStep());
+    this.chosenLine.set(null);
+  }
+
   protected openFile(path: string): void {
+    this.rawOpen.set(false);
     if (path !== this.selected()) {
+      this.#leaveLine();
       this.opened.set(null);
-      this.chosenLine.set(null);
       this.wholeFile.set(false);
       this.reviewError.set(null);
     }
@@ -410,6 +476,8 @@ export class Workspace {
     this.selected.set(null);
     this.opened.set(null);
     this.chosenLine.set(null);
+    this.#pickedStep.set(null);
+    this.rawOpen.set(false);
     this.changes.set([]);
     this.reviewError.set(null);
     try {
@@ -422,6 +490,25 @@ export class Workspace {
       console.error(error);
       this.listError.set("files-failed");
     }
+  }
+
+  async #readStep(key: string | null): Promise<void> {
+    const id = this.selectedStep();
+    const shown = this.context();
+    // The same step read again stays on the screen in the meantime.
+    if (shown?.kind !== "context" || shown.context.stepId !== id) {
+      this.context.set(null);
+    }
+    if (id === null) return;
+    let result: StepContextResult;
+    try {
+      result = await this.#bridge.readStep(id);
+    } catch (error) {
+      console.error(error);
+      result = { kind: "error", error: "step-failed" };
+    }
+    // Another step was chosen, or this one ended, while waiting.
+    if (key === this.#stepToRead()) this.context.set(result);
   }
 
   async #read(path: string, id: string): Promise<void> {
@@ -440,7 +527,7 @@ export class Workspace {
       old?.kind === "text" &&
       (result.kind !== "text" || result.content !== old.content)
     ) {
-      this.chosenLine.set(null);
+      this.#leaveLine();
     }
     this.opened.set({ path, result });
   }

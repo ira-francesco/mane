@@ -8,6 +8,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   _electron as electron,
   expect,
@@ -97,6 +98,7 @@ test("the window can only call the named functions", async () => {
     "onState",
     "openFolder",
     "readFile",
+    "readStep",
     "restartAgent",
     "sendMessage",
     "setApiKey",
@@ -314,6 +316,21 @@ async function copiedFile(): Promise<string> {
   return join(sessions, session ?? "", "copy", "a.ts");
 }
 
+/** A request as it is in the step log; steps count from 1. */
+function savedRequest(step: number): {
+  messages: { content: unknown }[];
+} {
+  const db = new DatabaseSync(join(userData, "steps.db"), { readOnly: true });
+  try {
+    const rows = db.prepare("SELECT request FROM steps ORDER BY rowid").all();
+    return JSON.parse(String(rows[step - 1]?.request)) as {
+      messages: { content: unknown }[];
+    };
+  } finally {
+    db.close();
+  }
+}
+
 const steps = () => page.locator("app-step-list > ol > li");
 const editorLine = () => page.locator(".monaco-editor .view-line").first();
 
@@ -360,6 +377,12 @@ test("a turn can be cancelled and the step leaves no trace", async () => {
   await openWithModel(60_000);
   await ask("Change the value");
   await expect(steps()).toHaveCount(1);
+  // The request of a step can be read while the model is still answering.
+  await steps().first().getByRole("button").click();
+  const context = page.getByRole("complementary", { name: "Context" });
+  await expect(context).toContainText("the tokens are not known");
+  await context.getByRole("button", { name: "Your message" }).click();
+  await expect(context.locator(".content")).toHaveText("Change the value");
   // As if the step had already written something.
   await writeFile(await copiedFile(), "half done");
 
@@ -558,6 +581,40 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   await expect(main).toContainText(written);
   await expect(current).toHaveCount(1);
   await expect(current).toContainText("Edited src/app/users.service.ts");
+
+  // What the model had in front of it there: the old service, as it was sent.
+  const saved = savedRequest(2);
+  const context = page.getByRole("complementary", { name: "Context" });
+  await expect(context).toContainText("Input tokens: 100");
+  const culprit = context.getByRole("button", { name: "orders-old" });
+  await expect(culprit).toContainText("new");
+  await culprit.click();
+  const sent = saved.messages[2]?.content as { content: string }[];
+  expect(sent[0]?.content).toContain("new BehaviorSubject");
+  expect(await context.locator(".content").textContent()).toBe(
+    sent[0]?.content.replaceAll("\r\n", "\n"),
+  );
+  await page.screenshot({ path: test.info().outputPath("context.png") });
+  // The whole request: the window gets the saved one, and shows it.
+  const read = await page.evaluate(async () => {
+    const { agentApi } = globalThis as unknown as {
+      agentApi: {
+        getState(): Promise<{ steps: { id: string }[] }>;
+        readStep(id: string): Promise<{ context: { request: unknown } }>;
+      };
+    };
+    const id = (await agentApi.getState()).steps[1]?.id ?? "";
+    return (await agentApi.readStep(id)).context;
+  });
+  expect(read.request).toEqual(saved);
+  expect(JSON.stringify(read)).not.toContain(KEY);
+  await context.getByRole("button", { name: "Raw request" }).click();
+  await expect(main).toContainText("Request of step 2");
+  await expect(page.locator(".monaco-editor .view-line").nth(1)).toContainText(
+    "claude-haiku-5-5",
+  );
+  await page.screenshot({ path: test.info().outputPath("raw.png") });
+  await page.getByRole("button", { name: "Close request" }).click();
   // The same in the whole file, where a line of another block is no trap.
   await page.getByRole("button", { name: "Whole file" }).click();
   const codeLine = page.locator(".monaco-editor .view-line");
@@ -570,14 +627,19 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   await expect(main).toContainText("Line 3: written at step 2");
   // The other file: one line was already there, one is of the third step.
   await toReview.getByRole("button", { name: "index.ts" }).click();
-  await expect(current).toHaveCount(0);
+  // The step stays on the screen while looking at other files.
+  await expect(current).toContainText("Edited src/app/users.service.ts");
   await main.getByRole("button", { name: "orders-old" }).click();
   await expect(main).toContainText("Line 1: never changed by the agent");
   await expect(current).toHaveCount(0);
   await main.getByRole("button", { name: "users.service" }).press("Enter");
   await expect(main).toContainText("Line 2: written at step 3");
   await expect(current).toContainText("Edited src/app/index.ts");
-  await page.screenshot({ path: test.info().outputPath("origin.png") });
+  // A step can also be chosen in the list, without a line.
+  await steps().first().click();
+  await expect(current).toContainText("Read src/app/orders-old.service.ts");
+  await expect(main).not.toContainText("Line 2: written");
+  await expect(culprit).toHaveCount(0);
 
   for (const path of ["src/app/index.ts", "src/app/users.service.ts"]) {
     await toReview.getByRole("button", { name: path }).click();
