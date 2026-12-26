@@ -6,9 +6,9 @@ Un compito alla volta, in ordine. Spunta la casella solo dopo aver verificato il
 
 Lo script esiste già: `prova/prova-contesto.ts`. Lo lancia Francesco, perché usa l'API a pagamento.
 
-- [ ] **0.1 Esegui lo script e leggi i risultati.**
+- [x] **0.1 Esegui lo script e leggi i risultati.**
   Verifica: lo script finisce, `prova/risultati.md` esiste e la verifica della cronologia è riuscita.
-- [ ] **0.2 Decidi sulla fase 4** e annota la scelta in `docs/diario.md`.
+- [x] **0.2 Decidi sulla fase 4** e annota la scelta in `docs/diario.md`.
   Verifica: con almeno 4 casi su 5 la fase 4 resta nel piano. Un "errore non innescato" significa che va cambiato il caso, non l'idea.
 
 Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'approccio prima della fase 3. Le fasi 1 e 2 restano valide.
@@ -86,7 +86,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 Da dettagliare quando ci arriviamo.
 
-- [ ] **Fase 4. Confronto**, se la fase 0 è riuscita
+- [ ] **Fase 4. Confronto:** la fase 0 è riuscita (4 casi su 5)
 - [ ] **Demo online:** la stessa interfaccia con `RecordedBridge`, 2 o 3 sessioni registrate, codice inventato e nessuna chiamata al modello
 - [ ] **Case study** per il portfolio, a partire da `docs/diario.md`
 
