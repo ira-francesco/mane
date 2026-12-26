@@ -545,6 +545,40 @@ test("guide example: a change to two files goes from the prompt to disk", async 
     "src/app/index.ts",
     "src/app/users.service.ts",
   ]);
+
+  // From the line to the step that wrote it: the second one, after the reading.
+  const main = page.getByRole("main");
+  const current = page.locator("app-step-list li[aria-current]");
+  const written = "Line 4: written at step 2";
+  await toReview.getByRole("button", { name: "users.service.ts" }).click();
+  const wrong = main.getByRole("button", { name: "new BehaviorSubject" });
+  // With the spaces of the code, and no other.
+  expect(await wrong.textContent()).toBe(`+ ${service.split("\n")[3] ?? ""}`);
+  await wrong.click();
+  await expect(main).toContainText(written);
+  await expect(current).toHaveCount(1);
+  await expect(current).toContainText("Edited src/app/users.service.ts");
+  // The same in the whole file, where a line of another block is no trap.
+  await page.getByRole("button", { name: "Whole file" }).click();
+  const codeLine = page.locator(".monaco-editor .view-line");
+  await codeLine.filter({ hasText: "export class" }).click();
+  await expect(main).toContainText("Line 3: written at step 2");
+  await codeLine.filter({ hasText: "BehaviorSubject<string" }).click();
+  await expect(main).toContainText(written);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(main).toContainText("Line 3: written at step 2");
+  // The other file: one line was already there, one is of the third step.
+  await toReview.getByRole("button", { name: "index.ts" }).click();
+  await expect(current).toHaveCount(0);
+  await main.getByRole("button", { name: "orders-old" }).click();
+  await expect(main).toContainText("Line 1: never changed by the agent");
+  await expect(current).toHaveCount(0);
+  await main.getByRole("button", { name: "users.service" }).press("Enter");
+  await expect(main).toContainText("Line 2: written at step 3");
+  await expect(current).toContainText("Edited src/app/index.ts");
+  await page.screenshot({ path: test.info().outputPath("origin.png") });
+
   for (const path of ["src/app/index.ts", "src/app/users.service.ts"]) {
     await toReview.getByRole("button", { name: path }).click();
     await page.getByRole("button", { name: "Accept" }).click();

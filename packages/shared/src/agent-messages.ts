@@ -6,6 +6,7 @@ import {
   fileChangeSchema,
   messageSchema,
   projectSchema,
+  readableFileSchema,
   relativePathSchema,
   stepSummarySchema,
   turnSchema,
@@ -82,10 +83,7 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("file-read"),
     requestId: z.string(),
-    file: z.discriminatedUnion("kind", [
-      z.strictObject({ kind: z.literal("text"), content: z.string() }),
-      z.strictObject({ kind: z.literal("binary") }),
-    ]),
+    file: readableFileSchema,
   }),
   z.strictObject({
     type: z.literal("changes-listed"),

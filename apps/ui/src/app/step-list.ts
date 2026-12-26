@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  input,
+} from "@angular/core";
 import type { StepSummary } from "@mane/shared";
 import { STRINGS } from "./strings";
 
@@ -9,7 +16,7 @@ import { STRINGS } from "./strings";
   template: `
     <ol>
       @for (step of steps(); track step.id; let index = $index) {
-        <li>
+        <li [attr.aria-current]="step.id === selected() ? 'step' : null">
           @if (step.prompt !== null) {
             <p class="prompt">{{ step.prompt }}</p>
           }
@@ -43,6 +50,9 @@ import { STRINGS } from "./strings";
     li {
       border-bottom: 1px solid #eee;
     }
+    li[aria-current] {
+      background: #dbe7ff;
+    }
     p {
       margin: 0;
       padding: 0.15rem 0.5rem;
@@ -60,5 +70,17 @@ import { STRINGS } from "./strings";
 })
 export class StepList {
   readonly steps = input.required<StepSummary[]>();
+  /** The step to highlight and bring into view. */
+  readonly selected = input<string | null>(null);
   protected readonly strings = STRINGS;
+  readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.selected() === null) return;
+      this.#element
+        .querySelector("li[aria-current]")
+        ?.scrollIntoView({ block: "nearest" });
+    });
+  }
 }

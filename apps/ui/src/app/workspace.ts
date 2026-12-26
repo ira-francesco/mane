@@ -22,6 +22,7 @@ import { APP_BRIDGE } from "./app-bridge";
 import { ChangeView } from "./change-view";
 import { CodeEditor } from "./code-editor";
 import { FileTree } from "./file-tree";
+import { describeOrigin, stepOf } from "./line-text";
 import { StepList } from "./step-list";
 import { STRINGS } from "./strings";
 import { visibleText } from "./visible-text";
@@ -65,7 +66,7 @@ interface OpenedFile {
       </section>
       <section [attr.aria-label]="strings.steps">
         <h2>{{ strings.steps }}</h2>
-        <app-step-list [steps]="steps()" />
+        <app-step-list [steps]="steps()" [selected]="selectedStep()" />
       </section>
     </aside>
 
@@ -94,6 +95,11 @@ interface OpenedFile {
           @if (reviewError(); as code) {
             <p role="alert">{{ strings.errors[code] }}</p>
           }
+          @if (originText(); as text) {
+            <p class="origin" aria-live="polite">
+              {{ strings.line }} {{ chosenLine() }}: {{ text }}
+            </p>
+          }
           @if (change() && !wholeFile()) {
             @for (current of [change()!]; track current.path) {
               <app-change-view
@@ -101,6 +107,8 @@ interface OpenedFile {
                 [disabled]="deciding() || turn()?.status === 'running'"
                 (decide)="decide(current.path, $event.blockId, $event.decision)"
                 (useDisk)="useDisk(current.path)"
+                [chosenLine]="chosenLine()"
+                (chooseLine)="chosenLine.set($event)"
               />
             }
           } @else if (opened(); as file) {
@@ -109,6 +117,7 @@ interface OpenedFile {
                 <app-code-editor
                   [path]="file.path"
                   [content]="file.result.content"
+                  (chooseLine)="chosenLine.set($event)"
                 />
               }
               @case ("binary") {
@@ -213,6 +222,12 @@ interface OpenedFile {
       overflow-wrap: anywhere;
       cursor: pointer;
     }
+    .origin {
+      margin: 0;
+      padding: 0.25rem 0.5rem;
+      background: #f4f4f4;
+      font-size: 0.85rem;
+    }
     header {
       display: flex;
       align-items: center;
@@ -266,6 +281,23 @@ export class Workspace {
     this.changes().find((change) => change.path === this.selected()),
   );
   protected readonly wholeFile = signal(false);
+  /** The line of the selected file whose origin is shown, from 1. */
+  protected readonly chosenLine = signal<number | null>(null);
+  readonly #origin = computed(() => {
+    const line = this.chosenLine();
+    const file = this.opened();
+    if (line === null || file?.result.kind !== "text") return null;
+    // The empty line after the last one has no origin.
+    return file.result.origins[line - 1] ?? null;
+  });
+  protected readonly originText = computed(() => {
+    const origin = this.#origin();
+    return origin && describeOrigin(origin, this.steps());
+  });
+  protected readonly selectedStep = computed(() => {
+    const origin = this.#origin();
+    return origin && stepOf(origin);
+  });
   protected readonly deciding = signal(false);
   protected readonly reviewError = signal<CommandError | null>(null);
   readonly #bridge = inject(APP_BRIDGE);
@@ -286,6 +318,7 @@ export class Workspace {
   protected openFile(path: string): void {
     if (path !== this.selected()) {
       this.opened.set(null);
+      this.chosenLine.set(null);
       this.wholeFile.set(false);
       this.reviewError.set(null);
     }
@@ -376,6 +409,7 @@ export class Workspace {
     this.listError.set(null);
     this.selected.set(null);
     this.opened.set(null);
+    this.chosenLine.set(null);
     this.changes.set([]);
     this.reviewError.set(null);
     try {
@@ -400,6 +434,14 @@ export class Workspace {
     }
     // A later click or another folder makes this answer old.
     if (id !== this.projectId() || path !== this.selected()) return;
+    // The same number may now be another line.
+    const old = this.opened()?.result;
+    if (
+      old?.kind === "text" &&
+      (result.kind !== "text" || result.content !== old.content)
+    ) {
+      this.chosenLine.set(null);
+    }
     this.opened.set({ path, result });
   }
 }

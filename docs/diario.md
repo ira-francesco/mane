@@ -78,3 +78,5 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Le righe ripristinate da un rifiuto riprendono l'origine di prima.** Con la regola iniziale ("cambiata dall'utente: tiene il passo") il clic avrebbe portato al passo rifiutato, che quella riga non l'ha scritta.
 - **Una riga spostata tiene chi l'ha scritta, e ricorda chi l'ha spostata.** Per capire un errore conta dove il modello ha deciso il contenuto. La soglia di 20 lettere o cifre è quella di `git blame -M`. Scartato il confronto a ogni singola modifica: non vedrebbe gli spostamenti in cui l'agente incolla prima di tagliare.
 - **Correzioni dell'utente abbinate per somiglianza** quando le righe non sono altrettante. Scartato l'abbinamento per posizione, che poteva indicare un passo sbagliato.
+- **Le origini delle righe viaggiano insieme al testo del file.** Scartato un comando separato: tra le due risposte il file può cambiare, e il clic porterebbe al passo sbagliato.
+- **Righe cliccabili anche nei blocchi da approvare,** non solo nel file intero: è lì che l'utente si accorge dell'errore.

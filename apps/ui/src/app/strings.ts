@@ -86,6 +86,15 @@ export const STRINGS = {
   newFile: "New file",
   emptyFile: "(empty file)",
   line: "Line",
+  showOrigin: "Show the step that wrote this line",
+  origin: {
+    step: "step",
+    written: "written at",
+    moved: "moved at",
+    untouched: "never changed by the agent",
+    byUser: "written by you",
+    thenByUser: "then changed by you",
+  },
   accept: "Accept",
   hiddenCharacters:
     "This block has hidden characters, shown as ⟨U+…⟩. Check them before accepting.",

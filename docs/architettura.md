@@ -210,6 +210,8 @@ Per ogni file si tiene un `LineOrigin` per riga. Dopo ogni modifica si confronta
 
 L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro, lungo il ramo del passo indicato. Se il testo trovato dall'agente è diverso da quello che aveva lasciato, in mezzo è intervenuto l'utente. Il confronto ignora i fine riga.
 
+**Nella finestra.** `readFile` restituisce il testo e le origini calcolate su quel testo: chiederle a parte potrebbe dare origini di una versione diversa. Si sceglie una riga con il clic o con Invio, nei blocchi da approvare e nel file intero; le righe tolte non si scelgono, perché nella copia non ci sono più. Compare una frase sull'origine e il passo si evidenzia nell'elenco. Se l'agente non ha scritto la riga ma l'ha spostata, si apre il passo che l'ha spostata.
+
 **Righe spostate.** Si confronta il file all'inizio e alla fine del passo. Un gruppo di righe tolto e aggiunto identico altrove tiene chi l'ha scritto e segna `movedAtStep`, se ha almeno 20 lettere o cifre e la corrispondenza è una sola. Tra file diversi, in passi diversi o con un rientro diverso, vale il passo che ha incollato.
 
 **Righe corrette.** Se il blocco ha lo stesso numero di righe si abbinano per posizione; altrimenti per somiglianza (almeno metà del testo, parola per parola), nello stesso ordine. Senza una riga simile non c'è passo: meglio nessuno che uno sbagliato.

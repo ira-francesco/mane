@@ -8,6 +8,7 @@ import {
   BlockNotFoundError,
   ConflictError,
   findGit,
+  lineOrigins,
   listFiles,
   readProjectFile,
   OverlappingFoldersError,
@@ -17,6 +18,7 @@ import {
 import {
   toAgentMessageSchema,
   type FromAgentMessage,
+  type ReadableFile,
   type ToAgentMessage,
 } from "@mane/shared";
 import { openProject, workingCopyDir } from "./projects.js";
@@ -80,6 +82,18 @@ async function startTurn(
   send({ type: "turn-ended", sessionId, turn });
 }
 
+/** A file of the working copy, with the step that wrote each line. */
+async function readFile(
+  data: string,
+  sessionId: string,
+  path: string,
+): Promise<ReadableFile> {
+  const file = await readProjectFile(workingCopyDir(data, sessionId), path);
+  if (file.kind === "binary") return file;
+  const step = log.lastDoneStep(sessionId)?.id ?? null;
+  return { ...file, origins: lineOrigins(log, step, path, file.content) };
+}
+
 async function answer(
   request: Request,
   data: string,
@@ -95,8 +109,7 @@ async function answer(
       return { type: "files-listed", requestId, files };
     }
     case "read-file": {
-      const root = workingCopyDir(data, request.sessionId);
-      const file = await readProjectFile(root, request.path);
+      const file = await readFile(data, request.sessionId, request.path);
       return { type: "file-read", requestId, file };
     }
     case "list-changes": {

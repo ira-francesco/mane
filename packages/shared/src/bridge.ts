@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { lineOriginSchema } from "./step.js";
 
 export const agentStatusSchema = z.enum(["starting", "running", "crashed"]);
 export type AgentStatus = z.infer<typeof agentStatusSchema>;
@@ -105,9 +106,19 @@ export const fileListSchema = z.strictObject({
 });
 export type FileList = z.infer<typeof fileListSchema>;
 
-export const fileContentSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("text"), content: z.string() }),
+export const readableFileSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("text"),
+    content: z.string(),
+    /** Who wrote each line of this very content. */
+    origins: z.array(lineOriginSchema),
+  }),
   z.strictObject({ kind: z.literal("binary") }),
+]);
+export type ReadableFile = z.infer<typeof readableFileSchema>;
+
+export const fileContentSchema = z.discriminatedUnion("kind", [
+  ...readableFileSchema.options,
   z.strictObject({ kind: z.literal("error"), error: commandErrorSchema }),
 ]);
 export type FileContentResult = z.infer<typeof fileContentSchema>;

@@ -57,7 +57,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: ogni parte della richiesta appartiene a un elemento o alle impostazioni della sessione.
 - [x] **2.2 Origine delle righe.**
   Verifica: test su righe inserite, cancellate, spostate da altre modifiche e corrette dall'utente.
-- [ ] **2.3 Clic sulla riga** che apre il passo.
+- [x] **2.3 Clic sulla riga** che apre il passo.
   Verifica: nell'esempio guida, la riga con `BehaviorSubject` porta al passo giusto.
 - [ ] **2.4 Pannello del contesto** in sola lettura, con vista della richiesta grezza.
   Verifica: contenuto mostrato e richiesta salvata coincidono.
