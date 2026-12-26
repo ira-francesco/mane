@@ -46,7 +46,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: i passi compaiono uno alla volta.
 - [x] **1.13 Differenze da approvare**, blocco per blocco.
   Verifica: accettare scrive sull'originale, rifiutare no; un file cambiato fuori dall'app genera un conflitto.
-- [ ] **1.14 Prova completa con Playwright dentro Electron.**
+- [x] **1.14 Prova completa con Playwright dentro Electron.**
   Verifica: una modifica su due file arriva dal prompt al disco.
 
 **Fermati qui.** Riassunto e prova a mano.

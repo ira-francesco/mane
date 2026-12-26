@@ -458,3 +458,104 @@ test("changes to two files are decided block by block", async () => {
   await expect(toReview).toHaveCount(0);
   expect(await original("b.txt")).toBe("mine\n");
 });
+
+// The guide example of docs/prodotto.md, as far as phase 1 goes: from the
+// message to the files of the user, without leaving the app.
+test("guide example: a change to two files goes from the prompt to disk", async () => {
+  const project = join(base, "shop");
+  const sources = join(project, "src", "app");
+  await mkdir(sources, { recursive: true });
+  const oldService = [
+    "import { BehaviorSubject } from 'rxjs';",
+    "",
+    "export class OrdersService {",
+    "  readonly orders$ = new BehaviorSubject<string[]>([]);",
+    "}",
+    "",
+  ].join("\r\n");
+  const index = "export * from './orders-old.service';\r\n";
+  await writeFile(join(sources, "orders-old.service.ts"), oldService);
+  await writeFile(join(sources, "index.ts"), index);
+
+  const service = [
+    "import { BehaviorSubject } from 'rxjs';",
+    "",
+    "export class UsersService {",
+    "  readonly users$ = new BehaviorSubject<string[]>([]);",
+    "}",
+    "",
+  ].join("\n");
+  const exported = `${index}export * from './users.service';\r\n`;
+  const script = join(base, "script.json");
+  await writeFile(
+    script,
+    JSON.stringify({
+      delayMs: 0,
+      responses: [
+        use("1", "read_file", { path: "src/app/orders-old.service.ts" }),
+        edit("2", "src/app/users.service.ts", "", service),
+        // Written with \n: the tool keeps the CRLF endings of the file.
+        edit(
+          "3",
+          "src/app/index.ts",
+          "export * from './orders-old.service';\n",
+          "export * from './orders-old.service';\nexport * from './users.service';\n",
+        ),
+        {
+          content: [{ type: "text", text: "I created UsersService." }],
+          stop_reason: "end_turn",
+          usage,
+        },
+      ],
+    }),
+  );
+
+  await launch({ MANE_FAKE_MODEL: script });
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  await ask("Create a UsersService that keeps a list of users in memory");
+
+  await expect(page.getByText("The agent has finished.")).toBeVisible();
+  await expect(steps()).toHaveCount(4);
+  await expect(steps().first()).toContainText(
+    "Read src/app/orders-old.service.ts",
+  );
+
+  // Nothing reached the folder of the user yet.
+  expect((await readdir(sources)).sort()).toEqual([
+    "index.ts",
+    "orders-old.service.ts",
+  ]);
+  expect(await readFile(join(sources, "index.ts"), "utf8")).toBe(index);
+
+  const toReview = page.getByRole("list", { name: "To review" });
+  await expect(toReview.getByRole("button")).toHaveText([
+    "src/app/index.ts",
+    "src/app/users.service.ts",
+  ]);
+  for (const path of ["src/app/index.ts", "src/app/users.service.ts"]) {
+    await toReview.getByRole("button", { name: path }).click();
+    await page.getByRole("button", { name: "Accept" }).click();
+    await expect(toReview.getByRole("button", { name: path })).toHaveCount(0);
+  }
+
+  // Byte for byte, and nothing else changed or left behind.
+  expect(await readFile(join(sources, "users.service.ts"), "utf8")).toBe(
+    service,
+  );
+  expect(await readFile(join(sources, "index.ts"), "utf8")).toBe(exported);
+  expect(await readFile(join(sources, "orders-old.service.ts"), "utf8")).toBe(
+    oldService,
+  );
+  expect((await readdir(sources)).sort()).toEqual([
+    "index.ts",
+    "orders-old.service.ts",
+    "users.service.ts",
+  ]);
+  expect(errors).toEqual([]);
+});
