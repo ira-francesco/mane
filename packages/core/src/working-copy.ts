@@ -76,6 +76,59 @@ async function readScope(
   return { base, matcher: ignore().add(rules) };
 }
 
+/** What `lstat` and `readdir` say about an entry. */
+interface EntryType {
+  isSymbolicLink(): boolean;
+  isDirectory(): boolean;
+  isFile(): boolean;
+}
+
+/** Why an entry is not given to the agent, judging by its name and type. */
+function entryReason(
+  entry: EntryType,
+  name: string,
+  path: string,
+  scopes: readonly IgnoreScope[],
+): SkipReason | null {
+  const reason = protectedReason(name);
+  if (reason !== null) return reason;
+  if (isUnsupportedName(name)) return "unsupported-name";
+  if (entry.isSymbolicLink()) return "symlink";
+  if (isGitignored(scopes, entry.isDirectory() ? `${path}/` : path)) {
+    return "gitignore";
+  }
+  return entry.isDirectory() || entry.isFile() ? null : "not-a-file";
+}
+
+/**
+ * Why the working copy of `source` would not hold the file at `path`, or
+ * `null` if it would, or if there is nothing there. The same rules as the copy,
+ * for a single path: whatever is left out must never get in later.
+ */
+export async function leftOutReason(
+  source: string,
+  path: string,
+): Promise<SkipReason | null> {
+  const scopes: IgnoreScope[] = [];
+  let prefix = "";
+  for (const name of path.split("/")) {
+    const own = await readScope(join(source, prefix), prefix);
+    if (own) scopes.push(own);
+    const current = prefix + name;
+    const stats = await lstat(join(source, current)).catch((error: unknown) => {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT")
+        return null;
+      throw error;
+    });
+    if (!stats) return null;
+    const reason = entryReason(stats, name, current, scopes);
+    if (reason !== null) return reason;
+    if (stats.isFile() && stats.size > MAX_FILE_BYTES) return "too-large";
+    prefix = `${current}/`;
+  }
+  return null;
+}
+
 /** Real path of a directory that may not exist yet. */
 async function realTarget(path: string): Promise<string> {
   try {
@@ -122,17 +175,13 @@ export async function createWorkingCopy(
       const path = prefix + entry.name;
       const skip = (reason: SkipReason) =>
         report.skipped.push({ path, reason });
-      const reason = protectedReason(entry.name);
+      const reason = entryReason(entry, entry.name, path, scopes);
 
       if (reason !== null) skip(reason);
-      else if (isUnsupportedName(entry.name)) skip("unsupported-name");
-      else if (entry.isSymbolicLink()) skip("symlink");
-      else if (isGitignored(scopes, entry.isDirectory() ? `${path}/` : path))
-        skip("gitignore");
       else if (entry.isDirectory()) {
         await mkdir(join(to, path));
         await copyDirectory(`${path}/`, scopes);
-      } else if (entry.isFile()) {
+      } else {
         const stats = await lstat(join(from, path));
         if (stats.size > MAX_FILE_BYTES) {
           skip("too-large");
@@ -142,7 +191,7 @@ export async function createWorkingCopy(
         // A read-only original must still be editable in the copy.
         await chmod(join(to, path), stats.mode | 0o200);
         report.copied.push(path);
-      } else skip("not-a-file");
+      }
     }
   }
 

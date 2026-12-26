@@ -109,10 +109,12 @@ export async function useDiskFile(
   sessionId: string,
   path: string,
 ): Promise<void> {
-  await useOriginal(foldersOf(dataDir, log, sessionId), path);
+  const result = await useOriginal(foldersOf(dataDir, log, sessionId), path);
   await addNotice(
     dataDir,
     sessionId,
-    `${path} was changed by the user outside the app: your changes to it were dropped. Read it again before editing it.`,
+    result === "left-out"
+      ? `A file of the user that you are not given is already at ${path}: yours was dropped. Do not create it again.`
+      : `${path} was changed by the user outside the app: your changes to it were dropped. Read it again before editing it.`,
   );
 }

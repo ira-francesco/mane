@@ -18,9 +18,19 @@ import { STRINGS } from "./strings";
     }
     @if (change().conflict) {
       <div role="alert">
-        <p>{{ strings.conflictNotice }}</p>
+        <p>
+          {{
+            change().leftOut ? strings.leftOutNotice : strings.conflictNotice
+          }}
+        </p>
         @if (confirming()) {
-          <p>{{ strings.confirmUseDiskFile }}</p>
+          <p>
+            {{
+              change().leftOut
+                ? strings.confirmDropAgentFile
+                : strings.confirmUseDiskFile
+            }}
+          </p>
           <button
             type="button"
             [disabled]="disabled()"
@@ -33,7 +43,7 @@ import { STRINGS } from "./strings";
           </button>
         } @else {
           <button type="button" (click)="confirming.set(true)">
-            {{ strings.useDiskFile }}
+            {{ change().leftOut ? strings.dropAgentFile : strings.useDiskFile }}
           </button>
         }
       </div>

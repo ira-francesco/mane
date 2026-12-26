@@ -126,6 +126,8 @@ export const fileChangeSchema = z.strictObject({
   isNew: z.boolean(),
   /** The user's file changed outside the app. */
   conflict: z.boolean(),
+  /** The file in the way is one the agent is not given. */
+  leftOut: z.boolean(),
   blocks: z.array(changeBlockSchema),
 });
 export type FileChange = z.infer<typeof fileChangeSchema>;

@@ -20,6 +20,7 @@ import { diffLines } from "diff";
 import { listFiles } from "./project-files.js";
 import { resolveInside } from "./safe-path.js";
 import { decodeText } from "./tools/tool.js";
+import { leftOutReason } from "./working-copy.js";
 
 /** Lines kept around a block, to show where it is. */
 const CONTEXT_LINES = 2;
@@ -49,6 +50,11 @@ export interface FileChange {
   isNew: boolean;
   /** The user's file is no longer the agreed one: nothing can be written. */
   conflict: boolean;
+  /**
+   * The conflict is with a file of the user that the agent is not given
+   * (ignored by Git, too large): its content must never reach the copy.
+   */
+  leftOut: boolean;
   blocks: ChangeBlock[];
 }
 
@@ -243,10 +249,13 @@ export async function listChanges(
     // The agent writes only text: a binary difference is not one of its edits.
     if (after === null || (base !== null && before === null)) continue;
     const current = await readBytes(join(folders.original, path));
+    const conflict = !sameBytes(current, base);
     changes.push({
       path,
       isNew: base === null,
-      conflict: !sameBytes(current, base),
+      conflict,
+      leftOut:
+        conflict && (await leftOutReason(folders.original, path)) !== null,
       blocks: changeBlocks(before, after),
     });
   }
@@ -302,19 +311,27 @@ export async function rejectBlock(
   return block.added;
 }
 
-/** Drops the changes of the agent to a file and takes the one of the user. */
+/**
+ * Drops the changes of the agent to a file and takes the one of the user. A
+ * file the working copy leaves out is not taken: the copy just loses the path,
+ * and `left-out` is returned.
+ */
 export async function useOriginal(
   folders: ReviewFolders,
   path: string,
-): Promise<void> {
+): Promise<"taken" | "left-out"> {
   const copyFile = await resolveInside(folders.copy, path);
   const baseFile = await resolveInside(folders.base, path);
-  const current = await readBytes(await originalPath(folders.original, path));
+  const target = await originalPath(folders.original, path);
+  // Judged by the user's folder: the agent can edit the rules in the copy.
+  const leftOut = (await leftOutReason(folders.original, path)) !== null;
+  const current = leftOut ? null : await readBytes(target);
   if (current === null) {
     await rm(copyFile, { force: true });
     await rm(baseFile, { force: true });
-    return;
+    return leftOut ? "left-out" : "taken";
   }
   await writeAtomic(copyFile, current);
   await writeAtomic(baseFile, current);
+  return "taken";
 }

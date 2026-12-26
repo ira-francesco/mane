@@ -91,6 +91,10 @@ export const STRINGS = {
   conflictNotice:
     "This file changed outside the app, so the changes cannot be written.",
   useDiskFile: "Use the file on disk",
+  leftOutNotice:
+    "You already have a file here that the agent cannot see (ignored by Git or too large). Nothing can be written over it.",
+  dropAgentFile: "Drop the agent's file",
+  confirmDropAgentFile: "Drop the file of the agent? Yours stays private.",
   confirmUseDiskFile: "Drop the changes of the agent to this file?",
   confirmDrop: "Drop them",
   openAnyway: "Open anyway",

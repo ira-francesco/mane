@@ -20,6 +20,7 @@ import {
   removeDir,
   writeFiles,
 } from "./test-helpers.js";
+import { MAX_FILE_BYTES } from "./working-copy.js";
 
 const fileLinks = await canLinkFiles();
 
@@ -205,5 +206,44 @@ describe("useOriginal", () => {
     expect(await read("copy")).toBe("mine");
     expect(await read("original")).toBe("mine");
     expect(await listChanges(folders)).toEqual([]);
+  });
+});
+
+// Files the working copy leaves out must not get in through a conflict.
+describe("useOriginal on a file the agent was never given", () => {
+  const secret = "token-of-the-user";
+
+  it.each([
+    ["ignored by .gitignore", "config.local.json", "config.local.json", secret],
+    ["in an ignored folder", "private/", "private/keys.txt", secret],
+    ["over the size limit", "", "big.txt", secret + "x".repeat(MAX_FILE_BYTES)],
+  ])("never copies a file %s", async (_name, rule, path, content) => {
+    await writeFiles(folders.original, {
+      ".gitignore": rule,
+      [path]: content,
+    });
+    await writeFiles(folders.copy, { [path]: "from the agent" });
+
+    const change = (await listChanges(folders)).find((c) => c.path === path);
+    expect(change).toMatchObject({ conflict: true, leftOut: true });
+    expect(await useOriginal(folders, path)).toBe("left-out");
+
+    await expect(read("copy", path)).rejects.toThrow();
+    await expect(read("base", path)).rejects.toThrow();
+    expect(await read("original", path)).toBe(content);
+  });
+
+  it("follows the rules of the user, not those the agent wrote", async () => {
+    await writeFiles(folders.original, {
+      ".gitignore": "config.local.json",
+      "config.local.json": secret,
+    });
+    await writeFiles(folders.copy, {
+      ".gitignore": "!config.local.json",
+      "config.local.json": "from the agent",
+    });
+
+    expect(await useOriginal(folders, "config.local.json")).toBe("left-out");
+    await expect(read("copy", "config.local.json")).rejects.toThrow();
   });
 });
