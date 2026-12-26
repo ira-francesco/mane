@@ -19,7 +19,7 @@ export async function openProject(
   dataDir: string,
   folder: string,
   log: StepLog,
-): Promise<{ sessionId: string; project: Project }> {
+): Promise<Project> {
   const sessions = join(dataDir, "sessions");
   // The session is saved only after a successful copy, so no empty ones stay.
   const pending = join(sessions, `opening-${randomUUID()}`);
@@ -29,12 +29,10 @@ export async function openProject(
     const session = createAgentSession(log, folder);
     await rename(pending, join(sessions, session.id));
     return {
-      sessionId: session.id,
-      project: {
-        name: basename(folder) || folder,
-        copiedFiles: report.copied.length,
-        skippedItems: report.skipped.length,
-      },
+      id: session.id,
+      name: basename(folder) || folder,
+      copiedFiles: report.copied.length,
+      skippedItems: report.skipped.length,
     };
   } finally {
     await rm(pending, { recursive: true, force: true });

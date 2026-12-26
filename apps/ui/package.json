@@ -9,6 +9,7 @@
     "@angular/core": "22.3.4",
     "@angular/platform-browser": "22.3.4",
     "@mane/shared": "0.0.0",
+    "monaco-editor": "0.58.0",
     "rxjs": "7.8.2",
     "tslib": "2.9.1"
   },

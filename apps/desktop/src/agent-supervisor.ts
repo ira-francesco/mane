@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   fromAgentMessageSchema,
   type AgentStatus,
-  type CommandError,
-  type Project,
+  type FromAgentMessage,
   type ToAgentMessage,
 } from "@mane/shared";
 
@@ -23,7 +22,16 @@ export interface AgentSupervisorOptions {
   logError: (message: string) => void;
 }
 
-export type OpenResult = { project: Project } | { error: CommandError };
+/** An answer of the agent to a request. */
+export type AgentReply = Exclude<FromAgentMessage, { type: "ready" }>;
+export interface NoAgent {
+  type: "no-agent";
+}
+
+type WithoutId<T> = T extends unknown ? Omit<T, "requestId"> : never;
+export type AgentRequest = WithoutId<
+  Exclude<ToAgentMessage, { type: "set-api-key" }>
+>;
 
 /** Starts the agent process, notices when it stops and starts it again. */
 export class AgentSupervisor {
@@ -31,7 +39,7 @@ export class AgentSupervisor {
   #child: AgentChild | null = null;
   readonly #options: AgentSupervisorOptions;
   /** Requests waiting for an answer, by request id. */
-  readonly #pending = new Map<string, (result: OpenResult) => void>();
+  readonly #pending = new Map<string, (result: AgentReply | NoAgent) => void>();
 
   constructor(options: AgentSupervisorOptions) {
     this.#options = options;
@@ -79,14 +87,15 @@ export class AgentSupervisor {
     this.#child?.postMessage(message);
   }
 
-  openFolder(folder: string): Promise<OpenResult> {
+  /** Sends a request and waits for the answer. */
+  request(request: AgentRequest): Promise<AgentReply | NoAgent> {
     if (this.#status !== "running" || !this.#child) {
-      return Promise.resolve({ error: "agent-not-running" });
+      return Promise.resolve({ type: "no-agent" });
     }
     const requestId = randomUUID();
     return new Promise((resolve) => {
       this.#pending.set(requestId, resolve);
-      this.send({ type: "open-folder", requestId, folder });
+      this.send({ ...request, requestId });
     });
   }
 
@@ -104,16 +113,12 @@ export class AgentSupervisor {
     const { requestId } = message.data;
     const resolve = this.#pending.get(requestId);
     this.#pending.delete(requestId);
-    resolve?.(
-      message.data.type === "folder-opened"
-        ? { project: message.data.project }
-        : { error: message.data.error },
-    );
+    resolve?.(message.data);
   }
 
   #failPending(): void {
     for (const resolve of this.#pending.values()) {
-      resolve({ error: "agent-not-running" });
+      resolve({ type: "no-agent" });
     }
     this.#pending.clear();
   }

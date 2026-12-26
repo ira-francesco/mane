@@ -1,6 +1,18 @@
 // What the window can do, and the state it sees. No Electron here.
-import type { AppState, CommandResult, Project } from "@mane/shared";
-import { AgentSupervisor, type AgentChild } from "./agent-supervisor.js";
+import type {
+  AppState,
+  CommandError,
+  CommandResult,
+  FileContentResult,
+  FileList,
+  Project,
+} from "@mane/shared";
+import {
+  AgentSupervisor,
+  type AgentChild,
+  type AgentReply,
+  type NoAgent,
+} from "./agent-supervisor.js";
 import type { ApiKeyStore } from "./api-key.js";
 
 export interface AppControllerOptions {
@@ -72,14 +84,39 @@ export class AppController {
     try {
       const folder = await this.#options.chooseFolder();
       if (folder === null) return { error: null };
-      const result = await this.#agent.openFolder(folder);
-      if ("error" in result) return { error: result.error };
-      this.#project = result.project;
+      const reply = await this.#agent.request({ type: "open-folder", folder });
+      if (reply.type !== "folder-opened") {
+        return { error: errorOf(reply, "folder-failed") };
+      }
+      this.#project = reply.project;
       this.#publish();
       return { error: null };
     } finally {
       this.#opening = false;
     }
+  }
+
+  async listFiles(): Promise<FileList> {
+    if (!this.#project) return { error: "no-project", files: [] };
+    const reply = await this.#agent.request({
+      type: "list-files",
+      sessionId: this.#project.id,
+    });
+    return reply.type === "files-listed"
+      ? { error: null, files: reply.files }
+      : { error: errorOf(reply, "files-failed"), files: [] };
+  }
+
+  async readFile(path: string): Promise<FileContentResult> {
+    if (!this.#project) return { kind: "error", error: "no-project" };
+    const reply = await this.#agent.request({
+      type: "read-file",
+      sessionId: this.#project.id,
+      path,
+    });
+    return reply.type === "file-read"
+      ? reply.file
+      : { kind: "error", error: errorOf(reply, "file-failed") };
   }
 
   #sendKey(): void {
@@ -90,4 +127,13 @@ export class AppController {
   #publish(): void {
     this.#options.publish(this.state);
   }
+}
+
+/** The error to show when the agent did not give the expected answer. */
+function errorOf(
+  reply: AgentReply | NoAgent,
+  fallback: CommandError,
+): CommandError {
+  if (reply.type === "no-agent") return "agent-not-running";
+  return reply.type === "request-failed" ? reply.error : fallback;
 }

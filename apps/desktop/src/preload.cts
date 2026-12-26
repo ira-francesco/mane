@@ -11,6 +11,8 @@ const channels: typeof Shared.IPC = {
   restartAgent: "agent:restart",
   setApiKey: "app:set-api-key",
   openFolder: "app:open-folder",
+  listFiles: "app:list-files",
+  readFile: "app:read-file",
   state: "app:state",
 };
 
@@ -21,6 +23,8 @@ const api: Shared.PreloadApi = {
   restartAgent: () => ipcRenderer.invoke(channels.restartAgent),
   setApiKey: (apiKey) => ipcRenderer.invoke(channels.setApiKey, apiKey),
   openFolder: () => ipcRenderer.invoke(channels.openFolder),
+  listFiles: () => ipcRenderer.invoke(channels.listFiles),
+  readFile: (path) => ipcRenderer.invoke(channels.readFile, path),
   onState: (listener) => {
     const forward = (_event: unknown, state: unknown): void => {
       listener(state);

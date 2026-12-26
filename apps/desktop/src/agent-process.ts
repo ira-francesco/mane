@@ -5,12 +5,18 @@ import { join } from "node:path";
 import {
   AnthropicModelClient,
   findGit,
+  listFiles,
+  readProjectFile,
   OverlappingFoldersError,
   StepLog,
   type ModelClient,
 } from "@mane/core";
-import { toAgentMessageSchema, type FromAgentMessage } from "@mane/shared";
-import { openProject } from "./projects.js";
+import {
+  toAgentMessageSchema,
+  type FromAgentMessage,
+  type ToAgentMessage,
+} from "@mane/shared";
+import { openProject, workingCopyDir } from "./projects.js";
 
 const dataDir = process.argv[2];
 if (!dataDir) throw new Error("The app data folder is missing.");
@@ -24,19 +30,48 @@ function send(message: FromAgentMessage): void {
   process.parentPort.postMessage(message);
 }
 
-async function open(requestId: string, folder: string, data: string) {
+type Request = Exclude<ToAgentMessage, { type: "set-api-key" }>;
+
+async function answer(
+  request: Request,
+  data: string,
+): Promise<FromAgentMessage> {
+  const { requestId } = request;
+  switch (request.type) {
+    case "open-folder": {
+      const project = await openProject(data, request.folder, log);
+      return { type: "folder-opened", requestId, project };
+    }
+    case "list-files": {
+      const files = await listFiles(workingCopyDir(data, request.sessionId));
+      return { type: "files-listed", requestId, files };
+    }
+    case "read-file": {
+      const root = workingCopyDir(data, request.sessionId);
+      const file = await readProjectFile(root, request.path);
+      return { type: "file-read", requestId, file };
+    }
+  }
+}
+
+const FAILURES = {
+  "open-folder": "folder-failed",
+  "list-files": "files-failed",
+  "read-file": "file-failed",
+} as const;
+
+async function reply(request: Request, data: string): Promise<void> {
   try {
-    const { project } = await openProject(data, folder, log);
-    send({ type: "folder-opened", requestId, project });
+    send(await answer(request, data));
   } catch (error) {
-    console.error(`Cannot open the folder: ${String(error)}`);
+    console.error(`The request ${request.type} failed: ${String(error)}`);
     send({
-      type: "folder-failed",
-      requestId,
+      type: "request-failed",
+      requestId: request.requestId,
       error:
         error instanceof OverlappingFoldersError
           ? "folder-overlaps"
-          : "folder-failed",
+          : FAILURES[request.type],
     });
   }
 }
@@ -48,13 +83,10 @@ process.parentPort.on("message", ({ data }: { data: unknown }) => {
     console.error("Rejected an invalid message from the app.");
     return;
   }
-  switch (message.data.type) {
-    case "set-api-key":
-      agent.model = new AnthropicModelClient(message.data.apiKey);
-      break;
-    case "open-folder":
-      void open(message.data.requestId, message.data.folder, dataDir);
-      break;
+  if (message.data.type === "set-api-key") {
+    agent.model = new AnthropicModelClient(message.data.apiKey);
+  } else {
+    void reply(message.data, dataDir);
   }
 });
 

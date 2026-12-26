@@ -26,15 +26,16 @@ describe("openProject", () => {
     await writeFile(join(folder, "a.ts"), "export {};\n");
     await writeFile(join(folder, ".env"), "SECRET=1\n");
 
-    const { sessionId, project } = await openProject(data, folder, log);
+    const project = await openProject(data, folder, log);
 
     expect(project).toEqual({
+      id: project.id,
       name: basename(folder),
       copiedFiles: 1,
       skippedItems: 1,
     });
-    expect(await readdir(workingCopyDir(data, sessionId))).toEqual(["a.ts"]);
-    expect(log.getSession(sessionId)?.folder).toBe(folder);
+    expect(await readdir(workingCopyDir(data, project.id))).toEqual(["a.ts"]);
+    expect(log.getSession(project.id)?.folder).toBe(folder);
   });
 
   it("refuses a folder that contains the app data, and leaves nothing", async () => {

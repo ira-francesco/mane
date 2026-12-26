@@ -4,6 +4,7 @@ import {
   APP_NAME,
   IPC,
   noArgumentsSchema,
+  readFileArgumentsSchema,
   setApiKeyArgumentsSchema,
 } from "@mane/shared";
 import {
@@ -190,6 +191,10 @@ async function start(): Promise<void> {
     controller.setApiKey(key),
   );
   handle(IPC.openFolder, noArgumentsSchema, () => controller.openFolder());
+  handle(IPC.listFiles, noArgumentsSchema, () => controller.listFiles());
+  handle(IPC.readFile, readFileArgumentsSchema, (path) =>
+    controller.readFile(path),
+  );
   await controller.start();
   await createWindow();
 }

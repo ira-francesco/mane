@@ -31,6 +31,9 @@ export const STRINGS = {
     "folder-failed": "The folder could not be opened.",
     "key-not-saved":
       "The API key could not be saved. You can use it until you close the app.",
+    "no-project": "Open a folder first.",
+    "files-failed": "The list of files could not be read.",
+    "file-failed": "The file could not be read.",
   } satisfies Record<CommandError, string>,
   bridgeError: "Something went wrong. Close the app and open it again.",
   noBridge: "This page must be opened inside the app.",

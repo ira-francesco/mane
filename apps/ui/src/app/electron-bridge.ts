@@ -1,6 +1,10 @@
 import {
   appStateSchema,
   commandResultSchema,
+  fileContentSchema,
+  fileListSchema,
+  type FileContentResult,
+  type FileList,
   type AppBridge,
   type AppState,
   type CommandResult,
@@ -37,6 +41,14 @@ export class ElectronBridge implements AppBridge {
 
   async openFolder(): Promise<CommandResult> {
     return commandResultSchema.parse(await this.#api.openFolder());
+  }
+
+  async listFiles(): Promise<FileList> {
+    return fileListSchema.parse(await this.#api.listFiles());
+  }
+
+  async readFile(path: string): Promise<FileContentResult> {
+    return fileContentSchema.parse(await this.#api.readFile(path));
   }
 
   onState(listener: (state: AppState) => void): () => void {

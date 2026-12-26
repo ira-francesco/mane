@@ -51,3 +51,8 @@ export {
   ModelError,
   type AnthropicClientOptions,
 } from "./model/anthropic-client.js";
+export {
+  listFiles,
+  readProjectFile,
+  type FileContent,
+} from "./project-files.js";

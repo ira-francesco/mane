@@ -42,7 +42,7 @@ function setup() {
 /** The id of the last request sent to the agent. */
 function requestId(child: FakeChild): string {
   const message = toAgentMessageSchema.parse(child.sent.at(-1));
-  if (message.type !== "open-folder") throw new Error("Not a request.");
+  if (message.type === "set-api-key") throw new Error("Not a request.");
   return message.requestId;
 }
 
@@ -104,26 +104,32 @@ describe("AgentSupervisor", () => {
     expect(statuses).toEqual(["starting", "crashed"]);
   });
 
-  it("returns the answer of the agent about a folder", async () => {
+  it("returns the answer of the agent to a request", async () => {
     const { supervisor, child } = setup();
     supervisor.start();
     child().emit("message", ready);
-    const result = supervisor.openFolder("/project");
-    const project = { name: "project", copiedFiles: 2, skippedItems: 0 };
-    child().emit("message", {
-      type: "folder-opened",
-      requestId: requestId(child()),
-      project,
+    const result = supervisor.request({
+      type: "open-folder",
+      folder: "/project",
     });
-    expect(await result).toEqual({ project });
+    const reply = {
+      type: "files-listed",
+      requestId: requestId(child()),
+      files: ["a.ts"],
+    };
+    child().emit("message", reply);
+    expect(await result).toEqual(reply);
   });
 
   it("does not leave a request waiting if the agent stops", async () => {
     const { supervisor, child } = setup();
     supervisor.start();
     child().emit("message", ready);
-    const result = supervisor.openFolder("/project");
+    const result = supervisor.request({
+      type: "open-folder",
+      folder: "/project",
+    });
     child().emit("exit", 1);
-    expect(await result).toEqual({ error: "agent-not-running" });
+    expect(await result).toEqual({ type: "no-agent" });
   });
 });
