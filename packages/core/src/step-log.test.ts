@@ -115,6 +115,14 @@ describe("StepLog", () => {
   });
 
   // Invariant 2: saved steps are never changed or deleted.
+  it("lists the sessions with a step left open", () => {
+    expect(log.pendingSessionIds()).toEqual([]);
+    const step = log.createStep(newStep());
+    expect(log.pendingSessionIds()).toEqual([sessionId]);
+    log.completeStep(step.id, done);
+    expect(log.pendingSessionIds()).toEqual([]);
+  });
+
   describe("saved steps", () => {
     it.each(["done", "failed", "cancelled"] as const)(
       "cannot close a %s step again",

@@ -32,6 +32,7 @@ export { buildRequest, type RequestParams } from "./model/build-request.js";
 export { MAX_TOKENS, MODEL } from "./model/config.js";
 export { FakeModelClient } from "./model/fake-model-client.js";
 export {
+  contentBlockSchema,
   parseModelResponse,
   type ContentBlock,
   type MessageRequest,

@@ -237,6 +237,14 @@ export class StepLog {
       .map(toStep);
   }
 
+  /** Sessions with a step left open, to be recovered. */
+  pendingSessionIds(): string[] {
+    return this.db
+      .prepare("SELECT session_id FROM steps WHERE status = 'pending'")
+      .all()
+      .map((row) => String(row.session_id));
+  }
+
   /** Where the conversation continues from: the newest step that succeeded. */
   lastDoneStep(sessionId: string): Step | null {
     const row = this.db
