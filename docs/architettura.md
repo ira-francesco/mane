@@ -42,7 +42,7 @@ apps/desktop        Electron: processo principale, preload, processo agente
 apps/ui             interfaccia Angular
 packages/shared     tipi, schemi zod e interfaccia AppBridge
 packages/core       agente, strumenti, registro. Nessuna rete tranne ModelClient
-scripts/            avvio in sviluppo, cattura della sessione registrata e GIF del README
+scripts/            avvio in sviluppo, cattura della sessione registrata e immagini del README
 recordings/         risposte vere del modello per l'esempio guida
 prova/              script di prova del contesto, indipendente dal resto
 brand/              logo e icone, con le regole d'uso in LEGGIMI.md

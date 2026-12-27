@@ -1,4 +1,4 @@
-// `npm run record:gif`: follows the recorded session in the real app and makes
+// Part of `npm run record:media`: follows the recorded session in the real app and makes
 // the animation of the README. No network, no costs. It needs `ffmpeg`.
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
