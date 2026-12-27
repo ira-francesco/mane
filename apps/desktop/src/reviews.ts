@@ -42,6 +42,16 @@ async function addNotice(dataDir: string, sessionId: string, notice: string) {
   await writeFile(noticeFile(dataDir, sessionId), JSON.stringify(notices));
 }
 
+/** Those of the branch that is now active. */
+export async function writeNotices(
+  dataDir: string,
+  sessionId: string,
+  notices: readonly string[],
+): Promise<void> {
+  if (notices.length === 0) return clearNotices(dataDir, sessionId);
+  await writeFile(noticeFile(dataDir, sessionId), JSON.stringify(notices));
+}
+
 export async function clearNotices(
   dataDir: string,
   sessionId: string,

@@ -105,3 +105,7 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Un file escluso si riconosce dalla sua identità su disco.** Scartato il confronto dei nomi: maiuscole, `./` e barre rovesciate lo aggirerebbero.
 - **Spegnendo una ricerca si rifiuta la stessa ricerca, non i file che aveva trovato,** per scelta di Francesco: escluderli poteva togliere al modello mezzo progetto. Limite: una ricerca diversa ritrova le righe.
 - **`edit_file` resta permesso su un file escluso,** per scelta di Francesco: non restituisce il contenuto e spesso è il file da modificare. Limite: un `old_text` di prova rivela se quel testo c'è.
+- **Tornando su un ramo si ritrovano i file come li avevi lasciati** (3.4), per scelta di Francesco. Scartato rimettere quelli dell'agente, più semplice ma cancellerebbe i rifiuti.
+- **Il confronto mostra solo i file,** per scelta di Francesco: bastano per decidere quale ramo tenere. Scartato affiancare anche passi e contesto: molto più lavoro.
+- **I rami si ricavano dall'albero dei passi.** Scartata una tabella dei rami, da tenere allineata. Si salva solo ciò che dall'albero non si ricava: i file e gli avvisi di un ramo lasciato.
+- **Confronto con l'editor delle differenze di Monaco,** già tra le dipendenze. Scartato quello usato per approvare: lì i blocchi devono essere i nostri, qui non si decide nulla.

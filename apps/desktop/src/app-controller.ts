@@ -1,6 +1,8 @@
 // What the window can do, and the state it sees. No Electron here.
 import type {
   AppState,
+  BranchSummary,
+  ComparisonResult,
   ChangeList,
   Decision,
   CommandError,
@@ -49,6 +51,9 @@ export class AppController {
   #filesVersion = 0;
   #steps: StepSummary[] = [];
   #turn: Turn | null = null;
+  #branches: BranchSummary[] = [];
+  /** True while the files of another branch are being brought back. */
+  #switching = false;
   /** Set while a new branch starts: what to go back to if it does not. */
   #restart: { steps: StepSummary[]; from: number; shown: boolean } | null =
     null;
@@ -82,6 +87,7 @@ export class AppController {
       git: this.#git,
       project: this.#project,
       steps: this.#steps,
+      branches: this.#branches,
       turn: this.#turn,
       closing: this.#closing === "asking",
     };
@@ -119,7 +125,7 @@ export class AppController {
   async openFolder(discardChanges: boolean): Promise<CommandResult> {
     if (this.#git === false) return { error: "git-missing" };
     // Two sessions would get mixed.
-    if (this.#turn?.status === "running") return { error: "turn-running" };
+    if (this.#busy) return { error: "turn-running" };
     // A second request while the first is in progress does nothing.
     if (this.#opening) return { error: null };
     this.#opening = true;
@@ -136,6 +142,7 @@ export class AppController {
       this.#project = reply.project;
       this.#forgetChanges();
       this.#steps = [];
+      this.#branches = [];
       this.#turn = null;
       this.#publish();
       return { error: null };
@@ -199,7 +206,7 @@ export class AppController {
   #turnRefusal(): CommandError | null {
     if (this.#options.keys.key === null) return "key-missing";
     if (this.#agent.status !== "running") return "agent-not-running";
-    return this.#turn?.status === "running" ? "turn-running" : null;
+    return this.#busy ? "turn-running" : null;
   }
 
   sendMessage(message: string): CommandResult {
@@ -276,6 +283,48 @@ export class AppController {
     }
   }
 
+  async switchBranch(
+    tipId: string,
+    confirmed: boolean,
+  ): Promise<CommandResult> {
+    if (!this.#project) return { error: "no-project" };
+    if (this.#busy) return { error: "turn-running" };
+    this.#switching = true;
+    this.#forgetChanges();
+    try {
+      const reply = await this.#agent.request({
+        type: "switch-branch",
+        sessionId: this.#project.id,
+        tipId,
+        confirmed,
+      });
+      if (reply.type !== "branch-switched") {
+        return { error: errorOf(reply, "branch-failed") };
+      }
+      this.#steps = reply.steps;
+      this.#branches = reply.branches;
+      // The last turn was of the branch that was left.
+      this.#turn = null;
+      this.#publish();
+      return { error: null };
+    } finally {
+      this.#switching = false;
+      this.#forgetChanges();
+    }
+  }
+
+  async compareBranch(tipId: string): Promise<ComparisonResult> {
+    if (!this.#project) return { kind: "error", error: "no-project" };
+    const reply = await this.#agent.request({
+      type: "compare-branch",
+      sessionId: this.#project.id,
+      tipId,
+    });
+    return reply.type === "branch-compared"
+      ? { kind: "comparison", files: reply.files }
+      : { kind: "error", error: errorOf(reply, "branch-failed") };
+  }
+
   cancelTurn(): void {
     this.#agent.send({ type: "cancel-turn" });
   }
@@ -285,6 +334,7 @@ export class AppController {
     if (event.sessionId !== this.#project?.id) return;
     if (event.type === "turn-ended") {
       this.#turn = event.turn;
+      this.#branches = event.branches;
       this.#settleRestart();
       this.#forgetChanges();
     } else {
@@ -345,6 +395,11 @@ export class AppController {
   resetClose(): void {
     this.#closing = "no";
     this.#publish();
+  }
+
+  /** The files are being changed: nothing else may touch them. */
+  get #busy(): boolean {
+    return this.#turnRunning || this.#switching;
   }
 
   get #turnRunning(): boolean {
@@ -422,7 +477,7 @@ export class AppController {
     request: (sessionId: string) => AgentRequest,
   ): Promise<CommandResult> {
     if (!this.#project) return { error: "no-project" };
-    if (this.#turn?.status === "running") return { error: "turn-running" };
+    if (this.#busy) return { error: "turn-running" };
     this.#forgetChanges();
     const reply = await this.#agent.request(request(this.#project.id));
     this.#forgetChanges();

@@ -28,6 +28,13 @@ export {
   type ItemPart,
   type RequestParts,
 } from "./context.js";
+export {
+  compareBranch,
+  listBranches,
+  switchBranch,
+  type Branch,
+  type BranchDifference,
+} from "./branches.js";
 export { lineOrigins } from "./line-origins.js";
 export { recoverInterruptedSteps } from "./recovery.js";
 export {

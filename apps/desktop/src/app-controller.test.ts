@@ -271,6 +271,7 @@ describe("closing", () => {
       type: "turn-ended",
       sessionId,
       turn: { status: "done", message: "" },
+      branches: [],
     });
     children[0]?.emit("message", {
       ...listed(),
@@ -387,7 +388,7 @@ describe("starting again from a step", () => {
     const ids = () => controller.state.steps.map(({ id }) => id);
     controller.sendMessage("Change it");
     for (const id of ["1", "2", "3"]) emit({ type: "step", step: step(id) });
-    emit({ type: "turn-ended", turn: done });
+    emit({ type: "turn-ended", turn: done, branches: [] });
     return { ...world, emit, ids };
   }
 
@@ -401,7 +402,7 @@ describe("starting again from a step", () => {
     expect(await starting).toEqual({ error: null });
     expect(ids()).toEqual(["1"]);
     emit({ type: "step", step: step("4") });
-    emit({ type: "turn-ended", turn: done });
+    emit({ type: "turn-ended", turn: done, branches: [] });
     expect(ids()).toEqual(["1", "4"]);
     expect(controller.state.turn).toEqual(done);
   });
@@ -414,7 +415,7 @@ describe("starting again from a step", () => {
     emit({ type: "step", step: step("4", "pending") });
     emit({ type: "step", step: step("4", "failed") });
     const failed = { status: "failed", message: "overloaded" };
-    emit({ type: "turn-ended", turn: failed });
+    emit({ type: "turn-ended", turn: failed, branches: [] });
     expect(ids()).toEqual(["1", "2", "3"]);
     expect(controller.state.turn).toEqual(failed);
   });

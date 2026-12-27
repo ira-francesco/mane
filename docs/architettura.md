@@ -232,7 +232,15 @@ L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro,
 
 **Quando nasce il ramo.** Il ramo nuovo diventa attivo solo se il suo primo passo riesce. Se fallisce, si annulla o l'app si ferma, i file tornano a `restoreTo` e resta attivo il ramo di prima. `restoreTo` si salva prima di toccare i file, così anche un arresto improvviso si recupera. L'elenco dei passi mostra solo il ramo attivo.
 
-**Avvisi dei rifiuti.** Quelli in sospeso (`rejected.json`) parlano dei file del ramo che si lascia: il ramo nuovo non li riceve e, se parte, si cancellano.
+**Avvisi dei rifiuti.** Quelli in sospeso (`rejected.json`) parlano dei file del ramo che si lascia: il ramo nuovo non li riceve e, se parte, si cancellano. Restano salvati con il ramo lasciato.
+
+## Rami
+
+Un ramo è il percorso dalla radice a un passo `done` dopo il quale non ce ne sono altri `done`. Non si salva: `listBranches` lo ricava dall'albero. Il suo nome nella finestra è un numero in ordine di nascita, con il passo da cui è ripartito e ciò che era spento o modificato.
+
+**Cambiare ramo** (`switchBranch`): salva file e avvisi del ramo attivo, rimette quelli dell'altro **come li avevi lasciati**, poi sposta `sessions.head`. La tabella `left_branches` li conserva: a differenza dei passi si riscrive ogni volta che il ramo si lascia, anche con "Riparti da qui". I passi non cambiano. Durante un turno non si cambia ramo, e durante il cambio non parte un turno. Se è stata accettata una modifica che l'altro ramo non ha, prima si avvisa. Di un ramo ripreso si vedono i passi riusciti: quelli falliti non fanno parte della conversazione.
+
+**Confronto** (`compareBranch`): i file che differiscono tra la copia attuale e quelli salvati dell'altro ramo, affiancati nell'editor delle differenze di Monaco, in sola lettura. Dei file binari si dice solo che differiscono. Passi e contesto non si affiancano.
 
 Regole per cambiare un elemento (`ITEM_CONTROLS` in `packages/shared`, usate da interfaccia e nucleo):
 

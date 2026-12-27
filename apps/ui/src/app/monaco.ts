@@ -67,6 +67,15 @@ function applyTheme(): void {
       "editorWidget.background": color("raised"),
       "editorWidget.border": color("edge"),
       focusBorder: color("focus"),
+      // Of the comparison of two branches.
+      "diffEditor.insertedLineBackground": color("add-bg"),
+      "diffEditor.removedLineBackground": color("del-bg"),
+      "diffEditor.insertedTextBackground": clear,
+      "diffEditor.removedTextBackground": clear,
+      "diffEditor.insertedTextBorder": color("add"),
+      "diffEditor.removedTextBorder": color("del"),
+      "diffEditor.border": color("rule"),
+      "diffEditor.diagonalFill": color("rule"),
     },
   });
   monaco.editor.setTheme("mane");

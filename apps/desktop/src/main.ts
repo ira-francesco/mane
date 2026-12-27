@@ -3,6 +3,8 @@ import { extname, join } from "node:path";
 import {
   acceptFileArgumentsSchema,
   answerCloseArgumentsSchema,
+  compareBranchArgumentsSchema,
+  switchBranchArgumentsSchema,
   APP_NAME,
   decideBlockArgumentsSchema,
   IPC,
@@ -256,6 +258,12 @@ async function start(): Promise<void> {
     restartFromArgumentsSchema,
     (stepId, changes, confirmed) =>
       controller.restartFrom(stepId, changes, confirmed),
+  );
+  handle(IPC.switchBranch, switchBranchArgumentsSchema, (tipId, confirmed) =>
+    controller.switchBranch(tipId, confirmed),
+  );
+  handle(IPC.compareBranch, compareBranchArgumentsSchema, (tipId) =>
+    controller.compareBranch(tipId),
   );
   handle(IPC.cancelTurn, noArgumentsSchema, () => {
     controller.cancelTurn();

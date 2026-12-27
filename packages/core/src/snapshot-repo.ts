@@ -142,13 +142,59 @@ export class SnapshotRepository {
    * then are deleted. Empty folders are not part of a snapshot.
    */
   async restore(hash: string): Promise<void> {
-    if (!HASH.test(hash))
-      throw new Error(`Not a snapshot hash: ${JSON.stringify(hash)}`);
+    this.checkHash(hash);
     // Check first, so an unknown hash changes nothing.
     await this.git("cat-file", "-e", `${hash}^{commit}`);
     // Git only deletes files it knows about, so record the current ones first.
     await this.stageAll();
     await this.git("read-tree", "--reset", "-u", hash);
+  }
+
+  /** The files that differ between two saved states. */
+  async changes(
+    from: string,
+    to: string,
+  ): Promise<{ path: string; inFrom: boolean; inTo: boolean }[]> {
+    this.checkHash(from);
+    this.checkHash(to);
+    const output = await this.git(
+      "diff",
+      "--name-status",
+      "--no-renames",
+      "-z",
+      from,
+      to,
+    );
+    // Status and path, one after the other.
+    const parts = output.split("\0").filter((part) => part !== "");
+    const changes = [];
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const [status, path] = [parts[i] ?? "", parts[i + 1] ?? ""];
+      changes.push({ path, inFrom: status !== "A", inTo: status !== "D" });
+    }
+    return changes;
+  }
+
+  /** The bytes of a file in a saved state. */
+  async readAt(hash: string, path: string): Promise<Buffer> {
+    this.checkHash(hash);
+    const { stdout } = await run(
+      this.gitPath,
+      ["cat-file", "blob", `${hash}:${path}`],
+      {
+        cwd: this.dataDir,
+        env: this.env,
+        windowsHide: true,
+        encoding: "buffer",
+        maxBuffer: 16 * 1024 * 1024,
+      },
+    );
+    return stdout;
+  }
+
+  private checkHash(hash: string): void {
+    if (!HASH.test(hash))
+      throw new Error(`Not a snapshot hash: ${JSON.stringify(hash)}`);
   }
 
   private async stageAll(): Promise<void> {

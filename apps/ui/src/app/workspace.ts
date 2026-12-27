@@ -16,6 +16,7 @@ import {
   type AppState,
   type CommandError,
   type CommandResult,
+  type ComparisonResult,
   type Decision,
   type FileChange,
   type FileContentResult,
@@ -25,6 +26,8 @@ import {
   type StepPreviewResult,
 } from "@mane/shared";
 import { APP_BRIDGE } from "./app-bridge";
+import { BranchCompare } from "./branch-compare";
+import { BranchList } from "./branch-list";
 import { ChangeNotices } from "./change-notices";
 import { CodeEditor, type Caret } from "./code-editor";
 import { ContextPanel } from "./context-panel";
@@ -57,6 +60,8 @@ interface OpenedFile {
 @Component({
   selector: "app-workspace",
   imports: [
+    BranchCompare,
+    BranchList,
     ChangeNotices,
     CodeEditor,
     ContextPanel,
@@ -132,6 +137,29 @@ interface OpenedFile {
           [selected]="selectedStep()"
           (choose)="chooseStep($event)"
         />
+        @if (branches().length > 1) {
+          <app-branch-list
+            [branches]="branches()"
+            [disabled]="busy() || switching()"
+            (choose)="switchBranch($event, false)"
+            (compare)="compare($event)"
+          />
+        }
+        @if (switchError(); as failed) {
+          <div class="notice" role="alert">
+            <p>{{ strings.errors[failed.error] }}</p>
+            @if (failed.error === "accepted-elsewhere") {
+              <button
+                class="btn"
+                type="button"
+                [disabled]="busy() || switching()"
+                (click)="switchBranch(failed.id, true)"
+              >
+                {{ strings.switchAnyway }}
+              </button>
+            }
+          </div>
+        }
         @if (turnProblem(); as text) {
           <p class="notice" role="alert">{{ text }}</p>
         }
@@ -187,7 +215,10 @@ interface OpenedFile {
         </button>
         <div class="tab-list scroll">
           @for (path of tabs(); track path) {
-            <div class="tab" [class.on]="!rawRequest() && path === selected()">
+            <div
+              class="tab"
+              [class.on]="!comparison() && !rawRequest() && path === selected()"
+            >
               <button
                 type="button"
                 [title]="visible(path)"
@@ -202,6 +233,20 @@ interface OpenedFile {
                 type="button"
                 [attr.aria-label]="strings.close + ' ' + visible(path)"
                 (click)="closeTab(path)"
+              >
+                ×
+              </button>
+            </div>
+          }
+          @if (comparison(); as shown) {
+            <div class="tab on">
+              <button type="button" aria-current="true">
+                {{ strings.comparing }} {{ shown.number }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-label]="strings.closeComparison"
+                (click)="comparison.set(null)"
               >
                 ×
               </button>
@@ -223,7 +268,12 @@ interface OpenedFile {
             </div>
           }
         </div>
-        @if (!rawRequest() && placed().length > 0 && !change()?.conflict) {
+        @if (
+          !comparison() &&
+          !rawRequest() &&
+          placed().length > 0 &&
+          !change()?.conflict
+        ) {
           <button
             class="btn accept-all"
             type="button"
@@ -235,7 +285,18 @@ interface OpenedFile {
         }
       </div>
       <div class="code">
-        @if (rawRequest(); as raw) {
+        @if (comparison(); as shown) {
+          @if (shown.result.kind === "comparison") {
+            <app-branch-compare
+              [files]="shown.result.files"
+              [name]="strings.branch + ' ' + shown.number"
+            />
+          } @else {
+            <p class="notice" role="alert">
+              {{ strings.errors[shown.result.error] }}
+            </p>
+          }
+        } @else if (rawRequest(); as raw) {
           @if (raw.error; as code) {
             <p class="notice" role="alert">{{ strings.errors[code] }}</p>
           } @else if (raw.text !== null) {
@@ -292,8 +353,10 @@ interface OpenedFile {
         }
       </div>
       <footer>
-        <span class="grow cut said" aria-live="polite">{{ caretText() }}</span>
-        @if (fileInfo(); as info) {
+        <span class="grow cut said" aria-live="polite">{{
+          comparison() ? "" : caretText()
+        }}</span>
+        @if (!comparison() && fileInfo(); as info) {
           <span
             >{{ strings.lineShort }} {{ caret().line }},
             {{ strings.columnShort }} {{ caret().column }}</span
@@ -605,6 +668,17 @@ export class Workspace {
   protected readonly sendError = signal<CommandError | null>(null);
   protected readonly restartError = signal<CommandError | null>(null);
   protected readonly restarting = signal(false);
+  protected readonly branches = computed(() => this.state().branches);
+  protected readonly switching = signal(false);
+  protected readonly switchError = signal<{
+    id: string;
+    error: CommandError;
+  } | null>(null);
+  /** Shown in place of the code. */
+  protected readonly comparison = signal<{
+    number: number;
+    result: ComparisonResult;
+  } | null>(null);
   /** Changes when the agent may have changed some files; empty at first. */
   protected readonly revision = computed(() =>
     [
@@ -750,6 +824,9 @@ export class Workspace {
     effect(() => {
       const revision = this.revision();
       untracked(() => {
+        // What was compared, or refused, may no longer be true.
+        this.comparison.set(null);
+        this.switchError.set(null);
         if (revision !== "") void this.#refresh(this.projectId());
       });
     });
@@ -822,6 +899,7 @@ export class Workspace {
   }
 
   protected openFile(path: string): void {
+    this.comparison.set(null);
     this.rawOpen.set(false);
     if (path !== this.selected()) {
       this.#leaveLine();
@@ -870,6 +948,34 @@ export class Workspace {
       this.restartError.set("agent-not-running");
     }
     this.restarting.set(false);
+  }
+
+  protected async switchBranch(id: string, confirmed: boolean): Promise<void> {
+    this.switching.set(true);
+    this.switchError.set(null);
+    this.comparison.set(null);
+    try {
+      const { error } = await this.#bridge.switchBranch(id, confirmed);
+      if (error === null) this.closeContext();
+      else this.switchError.set({ id, error });
+    } catch (error) {
+      console.error(error);
+      this.switchError.set({ id, error: "agent-not-running" });
+    }
+    this.switching.set(false);
+  }
+
+  protected async compare(id: string): Promise<void> {
+    const number = this.branches().findIndex((one) => one.id === id) + 1;
+    this.sideShown.set(false);
+    let result: ComparisonResult;
+    try {
+      result = await this.#bridge.compareBranch(id);
+    } catch (error) {
+      console.error(error);
+      result = { kind: "error", error: "agent-not-running" };
+    }
+    this.comparison.set({ number, result });
   }
 
   protected cancel(): void {

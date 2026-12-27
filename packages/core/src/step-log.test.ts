@@ -256,6 +256,7 @@ describe("StepLog", () => {
     const step = log.completeStep(log.createStep(newStep()).id, done);
     log.close();
     sql(`
+      DROP TABLE left_branches;
       DROP TABLE acceptances;
       DROP TRIGGER sent_data_is_final;
       ALTER TABLE steps DROP COLUMN restore_to;

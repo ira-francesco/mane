@@ -74,7 +74,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: file identici a `filesBefore`, ramo originale invariato.
 - [x] **3.3 Esclusione nel ramo e avviso sulle tracce.**
   Verifica: un file spento non torna con `read_file` né con `search`.
-- [ ] **3.4 Vista dei rami** e confronto affiancato.
+- [x] **3.4 Vista dei rami** e confronto affiancato.
   Verifica: si passa da un ramo all'altro e si vedono le differenze.
 - [ ] **3.4b Scrivere nel file:** l'utente modifica la copia di lavoro nell'editor, non durante un turno. Le sue modifiche si distinguono da quelle dell'agente e arrivano all'originale solo con Accetta.
   Verifica: invarianti 3 e 4 ancora valide, e l'origine delle righe scritte dall'utente è giusta.

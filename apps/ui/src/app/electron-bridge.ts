@@ -4,6 +4,8 @@ import {
   type ChangeList,
   type Decision,
   commandResultSchema,
+  comparisonResultSchema,
+  type ComparisonResult,
   fileContentSchema,
   fileListSchema,
   stepContextResultSchema,
@@ -86,6 +88,19 @@ export class ElectronBridge implements AppBridge {
     return commandResultSchema.parse(
       await this.#api.restartFrom(stepId, changes, confirmed),
     );
+  }
+
+  async switchBranch(
+    tipId: string,
+    confirmed: boolean,
+  ): Promise<CommandResult> {
+    return commandResultSchema.parse(
+      await this.#api.switchBranch(tipId, confirmed),
+    );
+  }
+
+  async compareBranch(tipId: string): Promise<ComparisonResult> {
+    return comparisonResultSchema.parse(await this.#api.compareBranch(tipId));
   }
 
   async cancelTurn(): Promise<void> {

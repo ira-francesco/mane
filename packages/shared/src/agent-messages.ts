@@ -3,6 +3,8 @@ import * as z from "zod";
 import {
   apiKeySchema,
   blockIdSchema,
+  branchDifferenceSchema,
+  branchSummarySchema,
   blockIdsSchema,
   decisionSchema,
   itemChangesSchema,
@@ -67,6 +69,19 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
     /** The user agreed to decide again what was accepted later. */
     confirmed: z.boolean(),
   }),
+  z.strictObject({
+    type: z.literal("switch-branch"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    tipId: stepIdSchema,
+    confirmed: z.boolean(),
+  }),
+  z.strictObject({
+    type: z.literal("compare-branch"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    tipId: stepIdSchema,
+  }),
   z.strictObject({ type: z.literal("cancel-turn") }),
   z.strictObject({
     type: z.literal("list-changes"),
@@ -118,6 +133,19 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("turn-ended"),
     sessionId: z.uuid(),
     turn: turnSchema,
+    branches: z.array(branchSummarySchema),
+  }),
+  z.strictObject({
+    type: z.literal("branch-switched"),
+    requestId: z.string(),
+    /** The steps of the branch that is now active. */
+    steps: z.array(stepSummarySchema),
+    branches: z.array(branchSummarySchema),
+  }),
+  z.strictObject({
+    type: z.literal("branch-compared"),
+    requestId: z.string(),
+    files: z.array(branchDifferenceSchema),
   }),
   z.strictObject({
     type: z.literal("files-listed"),
@@ -161,6 +189,8 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
       "review-failed",
       "turn-running",
       "accepted-later",
+      "accepted-elsewhere",
+      "branch-failed",
     ]),
   }),
 ]);

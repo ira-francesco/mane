@@ -30,11 +30,14 @@ import {
 } from "./reviews.js";
 import { loadScriptedModel } from "./scripted-model.js";
 import {
+  branchSummaries,
+  compareSessionBranch,
   recoverSessions,
   runSessionTurn,
   type SessionTurn,
   stepContext,
   stepPreview,
+  switchSessionBranch,
 } from "./turns.js";
 
 const [, , dataDir, fakeScript] = process.argv;
@@ -77,6 +80,7 @@ async function startTurn(
       type: "turn-ended",
       sessionId,
       turn: { status: "failed", message: "The API key is missing." },
+      branches: branchSummaries(log, sessionId),
     });
     return;
   }
@@ -94,7 +98,8 @@ async function startTurn(
     logError,
   });
   agent.turn = null;
-  send({ type: "turn-ended", sessionId, turn });
+  const branches = branchSummaries(log, sessionId);
+  send({ type: "turn-ended", sessionId, turn, branches });
 }
 
 /** A file of the working copy, with the step that wrote each line. */
@@ -148,6 +153,26 @@ async function answer(
       }
       return { type: "restarting", requestId };
     }
+    case "switch-branch": {
+      const { sessionId, tipId, confirmed } = request;
+      const refuse = (error: "turn-running" | "accepted-elsewhere") =>
+        ({ type: "request-failed", requestId, error }) as const;
+      if (agent.turn) return refuse("turn-running");
+      if (!confirmed && log.hasAcceptedOutside(tipId)) {
+        return refuse("accepted-elsewhere");
+      }
+      const shown = await switchSessionBranch(data, log, sessionId, tipId);
+      return { type: "branch-switched", requestId, ...shown };
+    }
+    case "compare-branch": {
+      const { sessionId, tipId } = request;
+      // The files are being changed: there is nothing steady to compare.
+      if (agent.turn) {
+        return { type: "request-failed", requestId, error: "turn-running" };
+      }
+      const files = await compareSessionBranch(data, log, sessionId, tipId);
+      return { type: "branch-compared", requestId, files };
+    }
     case "list-changes": {
       const changes = await sessionChanges(data, log, request.sessionId);
       return { type: "changes-listed", requestId, changes };
@@ -175,6 +200,8 @@ const FAILURES = {
   "read-step": "step-failed",
   "preview-step": "step-failed",
   "restart-from": "step-failed",
+  "switch-branch": "branch-failed",
+  "compare-branch": "branch-failed",
   "list-changes": "review-failed",
   "decide-block": "review-failed",
   "accept-file": "review-failed",

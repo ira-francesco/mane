@@ -1,17 +1,22 @@
 // Running the turns of the agent: used by the agent process.
 import { join } from "node:path";
 import {
+  compareBranch,
   contentBlockSchema,
   describeContext,
+  listBranches,
   previewRequest,
   recoverInterruptedSteps,
   restartTurn,
   runTurn,
   SnapshotRepository,
+  switchBranch,
   type ModelClient,
   type StepLog,
 } from "@mane/core";
 import type {
+  BranchDifference,
+  BranchSummary,
   ItemChange,
   Step,
   StepContext,
@@ -21,7 +26,12 @@ import type {
 } from "@mane/shared";
 import * as z from "zod";
 import { workingCopyDir } from "./projects.js";
-import { clearNotices, noticeText, readNotices } from "./reviews.js";
+import {
+  clearNotices,
+  noticeText,
+  readNotices,
+  writeNotices,
+} from "./reviews.js";
 
 function snapshotsOf(dataDir: string, sessionId: string) {
   return SnapshotRepository.open({
@@ -100,6 +110,64 @@ export function stepContext(
   };
 }
 
+export function branchSummaries(
+  log: StepLog,
+  sessionId: string,
+): BranchSummary[] {
+  const head = log.headStep(sessionId)?.id;
+  return listBranches(log, sessionId).map(({ tip, path, origin }) => {
+    const restarted = origin.restoreTo !== null;
+    const changed = new Map<string, BranchSummary["changed"][number]>();
+    for (const { kind, source, state } of restarted ? origin.items : []) {
+      // A file read twice is named once.
+      if (state !== "on") {
+        changed.set(`${kind} ${source}`, { kind, source, state });
+      }
+    }
+    return {
+      id: tip.id,
+      active: tip.id === head,
+      fromStep: restarted ? path.indexOf(origin) + 1 : null,
+      changed: [...changed.values()],
+      steps: path.length,
+    };
+  });
+}
+
+/** Goes to another branch. Gives what the window shows of it. */
+export async function switchSessionBranch(
+  dataDir: string,
+  log: StepLog,
+  sessionId: string,
+  tipId: string,
+): Promise<{ steps: StepSummary[]; branches: BranchSummary[] }> {
+  const notices = await switchBranch({
+    log,
+    snapshots: await snapshotsOf(dataDir, sessionId),
+    sessionId,
+    tipId,
+    notices: await readNotices(dataDir, sessionId),
+  });
+  await writeNotices(dataDir, sessionId, notices);
+  const active = listBranches(log, sessionId).find(
+    ({ tip }) => tip.id === tipId,
+  );
+  return {
+    steps: active?.path.map(summarize) ?? [],
+    branches: branchSummaries(log, sessionId),
+  };
+}
+
+export async function compareSessionBranch(
+  dataDir: string,
+  log: StepLog,
+  sessionId: string,
+  tipId: string,
+): Promise<BranchDifference[]> {
+  const snapshots = await snapshotsOf(dataDir, sessionId);
+  return compareBranch({ log, snapshots, sessionId, tipId });
+}
+
 /**
  * Closes the steps left open by a sudden stop and restores their files. A
  * session that cannot be recovered does not stop the others.
@@ -146,10 +214,15 @@ export async function runSessionTurn(turn: SessionTurn): Promise<Turn> {
     const { ask } = turn;
     const notices = await readNotices(dataDir, sessionId);
     const before = log.headStep(sessionId)?.id;
+    const snapshots = await snapshotsOf(dataDir, sessionId);
+    // Starting again leaves the active branch: keep it as it is now.
+    if (typeof ask !== "string" && before !== undefined) {
+      log.saveBranch(before, await snapshots.save(), notices);
+    }
     const options = {
       sessionId,
       log,
-      snapshots: await snapshotsOf(dataDir, sessionId),
+      snapshots,
       model: turn.model,
       workTree: workingCopyDir(dataDir, sessionId),
       signal: turn.signal,

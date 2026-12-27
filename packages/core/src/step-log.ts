@@ -11,6 +11,7 @@ import {
   type StepStatus,
   type Usage,
 } from "@mane/shared";
+import * as z from "zod";
 
 /**
  * The triggers are what keeps saved steps unchanged: a mistake in the code
@@ -100,8 +101,20 @@ const BRANCHES = `
   ) STRICT;
 `;
 
+/**
+ * What a branch was like when it was left. Unlike a step it changes: it is
+ * written again every time the branch is left.
+ */
+const LEFT_BRANCHES = `
+  CREATE TABLE left_branches (
+    tip TEXT PRIMARY KEY REFERENCES steps (id),
+    files TEXT NOT NULL,
+    notices TEXT NOT NULL
+  ) STRICT;
+`;
+
 /** Each one brings a database to the next version. Never change an old one. */
-const MIGRATIONS = [SCHEMA, BRANCHES];
+const MIGRATIONS = [SCHEMA, BRANCHES, LEFT_BRANCHES];
 
 export interface NewSession {
   folder: string;
@@ -318,6 +331,38 @@ export class StepLog {
     return row ? toStep(row) : null;
   }
 
+  /** Makes a branch the active one: see `switchBranch`. */
+  setHead(sessionId: string, stepId: string): void {
+    const { changes } = this.db
+      .prepare(
+        `UPDATE sessions SET head = ?1 WHERE id = ?2 AND EXISTS
+           (SELECT 1 FROM steps WHERE id = ?1 AND session_id = ?2 AND status = 'done')`,
+      )
+      .run(stepId, sessionId);
+    if (changes === 0) throw new Error(`Not a step to go on from: ${stepId}`);
+  }
+
+  /** Keeps the files and the notices of a branch that is being left. */
+  saveBranch(tip: string, files: string, notices: readonly string[]): void {
+    this.db
+      .prepare(
+        `INSERT INTO left_branches VALUES (?, ?, ?)
+         ON CONFLICT (tip) DO UPDATE SET files = excluded.files, notices = excluded.notices`,
+      )
+      .run(tip, files, JSON.stringify(notices));
+  }
+
+  savedBranch(tip: string): { files: string; notices: string[] } | null {
+    const row = this.db
+      .prepare("SELECT * FROM left_branches WHERE tip = ?")
+      .get(tip);
+    if (!row) return null;
+    return {
+      files: String(row.files),
+      notices: z.array(z.string()).parse(parseJson(row.notices)),
+    };
+  }
+
   /** Notes that changes to a file reached the user's one, at the current head. */
   addAcceptance(sessionId: string, path: string): void {
     this.db
@@ -329,10 +374,20 @@ export class StepLog {
 
   /** True if the user's files got something the files before a step lack. */
   hasAcceptedAfter(stepId: string): boolean {
+    return this.hasAcceptedBeyond(stepId, "parent_id");
+  }
+
+  /** True if the user's files got something the branch up to a step lacks. */
+  hasAcceptedOutside(tipId: string): boolean {
+    return this.hasAcceptedBeyond(tipId, "id");
+  }
+
+  /** Decisions taken away from the steps that lead to one, or to its parent. */
+  private hasAcceptedBeyond(stepId: string, from: "id" | "parent_id"): boolean {
     const row = this.db
       .prepare(
         `WITH RECURSIVE earlier (id) AS (
-           SELECT parent_id FROM steps WHERE id = ?1
+           SELECT ${from} FROM steps WHERE id = ?1
            UNION ALL
            SELECT steps.parent_id FROM steps JOIN earlier ON steps.id = earlier.id
          )

@@ -61,6 +61,35 @@ export type Turn = z.infer<typeof turnSchema>;
 
 export const messageSchema = z.string().trim().min(1).max(20_000);
 
+/** One path in the tree of the steps, told apart by where it started. */
+export const branchSummarySchema = z.strictObject({
+  /** Its last step. */
+  id: z.string(),
+  active: z.boolean(),
+  /** The step it was started again from; `null` for the first one. */
+  fromStep: z.int().positive().nullable(),
+  /** What the user had changed when it started. */
+  changed: z.array(
+    z.strictObject({
+      kind: contextItemSchema.shape.kind,
+      source: z.string(),
+      state: z.enum(["off", "edited"]),
+    }),
+  ),
+  steps: z.int().positive(),
+});
+export type BranchSummary = z.infer<typeof branchSummarySchema>;
+
+/** A file that is not the same on two branches. */
+export const branchDifferenceSchema = z.strictObject({
+  path: z.string(),
+  /** On the active branch; `null` if it is not there. */
+  current: z.string().nullable(),
+  other: z.string().nullable(),
+  binary: z.boolean(),
+});
+export type BranchDifference = z.infer<typeof branchDifferenceSchema>;
+
 /** Everything the window knows. The API key itself is never part of it. */
 export const appStateSchema = z.strictObject({
   agent: agentStatusSchema,
@@ -71,6 +100,8 @@ export const appStateSchema = z.strictObject({
   project: projectSchema.nullable(),
   /** The steps of the active branch, oldest first. */
   steps: z.array(stepSummarySchema),
+  /** In the order they were born. */
+  branches: z.array(branchSummarySchema),
   /** True while the app asks before closing with changes left to decide. */
   closing: z.boolean(),
   /** The last turn asked. */
@@ -97,6 +128,8 @@ export const commandErrorSchema = z.enum([
   "review-failed",
   "unreviewed-changes",
   "accepted-later",
+  "accepted-elsewhere",
+  "branch-failed",
 ]);
 export type CommandError = z.infer<typeof commandErrorSchema>;
 
@@ -177,6 +210,15 @@ export const stepPreviewResultSchema = z.discriminatedUnion("kind", [
 ]);
 export type StepPreviewResult = z.infer<typeof stepPreviewResultSchema>;
 
+export const comparisonResultSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("comparison"),
+    files: z.array(branchDifferenceSchema),
+  }),
+  z.strictObject({ kind: z.literal("error"), error: commandErrorSchema }),
+]);
+export type ComparisonResult = z.infer<typeof comparisonResultSchema>;
+
 export const stepIdSchema = z.string().min(1).max(64);
 export const itemChangesSchema = z.array(itemChangeSchema).max(1000);
 
@@ -229,6 +271,8 @@ export const IPC = {
   previewStep: "app:preview-step",
   sendMessage: "app:send-message",
   restartFrom: "app:restart-from",
+  switchBranch: "app:switch-branch",
+  compareBranch: "app:compare-branch",
   cancelTurn: "app:cancel-turn",
   listChanges: "app:list-changes",
   decideBlock: "app:decide-block",
@@ -253,6 +297,8 @@ export const restartFromArgumentsSchema = z.tuple([
   itemChangesSchema,
   z.boolean(),
 ]);
+export const switchBranchArgumentsSchema = z.tuple([stepIdSchema, z.boolean()]);
+export const compareBranchArgumentsSchema = z.tuple([stepIdSchema]);
 export const answerCloseArgumentsSchema = z.tuple([z.boolean()]);
 export const openFolderArgumentsSchema = z.tuple([z.boolean()]);
 export const decideBlockArgumentsSchema = z.tuple([
@@ -286,6 +332,8 @@ export interface PreloadApi {
     changes: ItemChange[],
     confirmed: boolean,
   ): Promise<unknown>;
+  switchBranch(tipId: string, confirmed: boolean): Promise<unknown>;
+  compareBranch(tipId: string): Promise<unknown>;
   cancelTurn(): Promise<unknown>;
   listChanges(): Promise<unknown>;
   decideBlock(
@@ -333,6 +381,14 @@ export interface AppBridge {
     changes: ItemChange[],
     confirmed: boolean,
   ): Promise<CommandResult>;
+  /**
+   * Goes to another branch: its files come back as they were left. Refused with
+   * `accepted-elsewhere` if the user accepted changes it does not have, unless
+   * they agreed to decide them again.
+   */
+  switchBranch(tipId: string, confirmed: boolean): Promise<CommandResult>;
+  /** The files that differ between the active branch and another one. */
+  compareBranch(tipId: string): Promise<ComparisonResult>;
   cancelTurn(): Promise<void>;
   /** What the agent changed and the user has not decided yet. */
   listChanges(): Promise<ChangeList>;

@@ -99,6 +99,7 @@ test("the window can only call the named functions", async () => {
     "acceptFile",
     "answerClose",
     "cancelTurn",
+    "compareBranch",
     "decideBlock",
     "getState",
     "listChanges",
@@ -112,6 +113,7 @@ test("the window can only call the named functions", async () => {
     "restartFrom",
     "sendMessage",
     "setApiKey",
+    "switchBranch",
     "useDiskFile",
   ]);
 });
@@ -911,6 +913,34 @@ test("starting again from a step makes a new branch from its files", async () =>
   await expect(steps()).toHaveCount(3);
   await expect(steps().nth(2)).toContainText("Another way.");
   await expect(editorLine()).toContainText("three");
+
+  // The two branches side by side, then the other one with its files.
+  const branches = page.locator("app-branch-list li");
+  await expect(branches).toHaveCount(2);
+  await expect(branches.nth(1)).toContainText("from step 2, without a.ts");
+  await branches.nth(0).getByRole("button", { name: "Compare" }).click();
+  const sides = page.locator("app-branch-compare .view-lines");
+  await expect(sides.first()).toContainText("three");
+  await expect(sides.last()).toContainText("two");
+  await page.screenshot({ path: test.info().outputPath("compared.png") });
+
+  await branches.nth(0).getByRole("button", { name: "Switch" }).click();
+  await expect(page.locator("app-branch-compare")).toHaveCount(0);
+  await expect(steps().nth(2)).toContainText("I changed the value.");
+  await expect(branches.nth(0)).toContainText("current");
+  await expect(editorLine()).toContainText("two");
+  await expect(removed()).toHaveCount(0);
+  await branches.nth(1).getByRole("button", { name: "Switch" }).click();
+  // The other branch does not have what was accepted: asked first.
+  await expect(page.locator("app-workspace .talk [role=alert]")).toContainText(
+    "decide again",
+  );
+  await expect(steps().nth(2)).toContainText("I changed the value.");
+  await page.getByRole("button", { name: "Switch anyway" }).click();
+  await expect(steps().nth(2)).toContainText("Another way.");
+  await expect(editorLine()).toContainText("three");
+  expect(await original()).toContain("two");
+  await page.screenshot({ path: test.info().outputPath("branches.png") });
 });
 
 /** What the close button of the window does. */

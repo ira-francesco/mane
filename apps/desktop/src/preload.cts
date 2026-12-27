@@ -17,6 +17,8 @@ const channels: typeof Shared.IPC = {
   previewStep: "app:preview-step",
   sendMessage: "app:send-message",
   restartFrom: "app:restart-from",
+  switchBranch: "app:switch-branch",
+  compareBranch: "app:compare-branch",
   cancelTurn: "app:cancel-turn",
   listChanges: "app:list-changes",
   decideBlock: "app:decide-block",
@@ -41,6 +43,9 @@ const api: Shared.PreloadApi = {
   sendMessage: (message) => ipcRenderer.invoke(channels.sendMessage, message),
   restartFrom: (stepId, changes, confirmed) =>
     ipcRenderer.invoke(channels.restartFrom, stepId, changes, confirmed),
+  switchBranch: (tipId, confirmed) =>
+    ipcRenderer.invoke(channels.switchBranch, tipId, confirmed),
+  compareBranch: (tipId) => ipcRenderer.invoke(channels.compareBranch, tipId),
   cancelTurn: () => ipcRenderer.invoke(channels.cancelTurn),
   listChanges: () => ipcRenderer.invoke(channels.listChanges),
   decideBlock: (path, blockId, decision) =>
