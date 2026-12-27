@@ -325,7 +325,7 @@ File e contenuti:
 ## Distribuzione
 
 - `electron-builder` crea i pacchetti (`apps/desktop/electron-builder.yml`): `.exe` per Windows x64, `.dmg` per Apple Silicon, `.deb` per Linux x64.
-- GitHub Actions li costruisce, li installa e prova l'app installata. Parte a mano o con un tag `v*`: il repository è privato e i minuti si contano.
+- GitHub Actions li costruisce, li installa e prova l'app installata. Parte a mano o con un tag `v*`: tre sistemi sono troppi per ogni push.
 - L'app impacchettata si prova solo attraverso la finestra: i fuse spenti impediscono a Playwright di entrare nel processo principale. Il modello finto lì non c'è, quindi si segue la sessione registrata.
 - Le licenze di font, icone e librerie dell'interfaccia sono in `resources/licenses`.
 - L'identificativo `io.github.ira-francesco.mane` non si cambia dopo la pubblicazione.

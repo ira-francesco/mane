@@ -1,5 +1,5 @@
 # Makes the installers, installs them and tries the installed app.
-# Only by hand or for a version tag: the minutes of a private repository count.
+# Only by hand or for a version tag: three systems are too much for every push.
 name: Package
 
 on:
