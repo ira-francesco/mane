@@ -7,7 +7,9 @@ import { listBranches } from "./branches.js";
 import {
   estimateComparison,
   judge,
+  MOST_REQUESTS,
   outcomeOf,
+  REQUESTS_EACH,
   runComparison,
   type ComparisonOptions,
   type Counts,
@@ -43,7 +45,8 @@ const says = (text: string) =>
 
 const WRONG = asks(edit("try {}\ncatch {\n    return null;\n}"));
 const RIGHT = asks(edit("throw new Error();"));
-const NO_CODE = asks({
+const NO_CODE = says("Which file do you mean?");
+const READ = asks({
   type: "tool_use",
   id: "r",
   name: "read_file",
@@ -145,6 +148,7 @@ const compare = (model: ModelClient, more: Partial<ComparisonOptions> = {}) =>
     itemId: "old",
     rule,
     model,
+    filesAt: () => Promise.reject(new Error("No files are needed")),
     ...more,
   });
 const saved = () => {
@@ -174,7 +178,7 @@ describe("outcomeOf", () => {
 
   it.each([
     ["only words, even with the text in them", says("I return null;")],
-    ["another tool", NO_CODE],
+    ["another tool", READ],
     ["an edit with no code", asks({ ...edit(""), input: {} })],
     ["an answer cut off", { ...WRONG, stop_reason: "max_tokens" }],
   ])("cannot use %s", (_name, response) => {
@@ -389,13 +393,13 @@ describe("the log of a comparison", () => {
   });
 
   it.each([
-    [{ sessionUsd: ONE * 20, monthUsd: 10 }, "this session"],
-    [{ sessionUsd: 10, monthUsd: ONE * 20 }, "monthly"],
+    [{ sessionUsd: ONE * (10 + MOST_REQUESTS), monthUsd: 10 }, "this session"],
+    [{ sessionUsd: 10, monthUsd: ONE * (10 + MOST_REQUESTS) }, "monthly"],
   ])(
     "does not start one that could pass the limit %j",
     async (limits, word) => {
-      expect(estimateComparison(step)).toBeCloseTo(ONE * 10, 10);
-      // Something was already spent: room for nine answers and not for ten.
+      expect(estimateComparison(step)).toBeCloseTo(ONE * MOST_REQUESTS, 10);
+      // Something was already spent: room for all the answers but one.
       for (let count = 0; count < 10; count++) addStep();
       const model = new TwoSidedModel([], []);
       await expect(compare(model, { limits })).rejects.toThrow(word);
@@ -405,9 +409,9 @@ describe("the log of a comparison", () => {
   );
 
   it("stops at the limit if the answers cost more than expected", async () => {
-    const long = { ...WRONG, usage: { ...usage, output_tokens: 1000 } };
+    const long = { ...WRONG, usage: { ...usage, output_tokens: 4000 } };
     const model = new TwoSidedModel(times(5, long), []);
-    const limits = { sessionUsd: ONE * 12, monthUsd: 10 };
+    const limits = { sessionUsd: ONE * (2 + MOST_REQUESTS), monthUsd: 10 };
     await expect(compare(model, { limits })).rejects.toThrow("was reached");
     // Only those already on their way.
     expect(model.requests).toHaveLength(3);
@@ -429,6 +433,258 @@ describe("the log of a comparison", () => {
     expect(saved().comparison).toMatchObject({ id, status: "failed" });
     await compare(model);
     expect(saved().comparison.status).toBe("done");
+  });
+});
+
+describe("a repetition that reads first", { timeout: 30_000 }, () => {
+  const OLD = "old.ts";
+  const OLD_TEXT = "catch { return null; }\n";
+  const call = (id: string, name: string, input: object) => ({
+    type: "tool_use",
+    id,
+    name,
+    input,
+  });
+  let base: string;
+  let folders: string[];
+  let files: Partial<ComparisonOptions>;
+  let fileId: string;
+
+  beforeEach(async () => {
+    base = await makeTempDir();
+    folders = [];
+    const workTree = join(base, "copy");
+    await writeFiles(workTree, { [OLD]: OLD_TEXT, "new.ts": "then();\n" });
+    const snapshots = await SnapshotRepository.open({
+      dataDir: join(base, "data"),
+      workTree,
+    });
+    sessionId = createAgentSession(log, base).id;
+    await runTurn({
+      sessionId,
+      log,
+      snapshots,
+      workTree,
+      message: "Write it",
+      model: new FakeModelClient([
+        asks(call("r0", "read_file", { path: OLD })),
+        asks(
+          call("w0", "edit_file", {
+            path: "a.ts",
+            old_text: "",
+            new_text: "return null;",
+          }),
+        ),
+        says("Done."),
+      ]),
+    });
+    const [, target] = log.listSteps(sessionId);
+    const file = target?.items.find(({ kind }) => kind === "file");
+    if (!target || !file) throw new Error("The file was not read");
+    step = target;
+    fileId = file.id;
+    // What the user does later must not be seen.
+    await writeFiles(workTree, { "new.ts": "now();\n", [OLD]: "now();\n" });
+    files = {
+      itemId: file.id,
+      filesAt: async (snapshot) => {
+        const folder = join(base, `files-${String(folders.length)}`);
+        folders.push(folder);
+        await snapshots.extract(snapshot, folder);
+        return folder;
+      },
+    };
+  });
+  afterEach(async () => {
+    await removeDir(base);
+  });
+
+  /** Answers by how far the repetition is, and by its side. */
+  const model = (answer: (position: number, withFile: boolean) => unknown) => {
+    const sent: MessageRequest[] = [];
+    const client: ModelClient = {
+      async send(asked, signal) {
+        sent.push(structuredClone(asked));
+        await Promise.resolve();
+        signal?.throwIfAborted();
+        const first = asked.messages.slice(0, 3);
+        const position = (asked.messages.length - 3) / 2 + 1;
+        return parseModelResponse(
+          answer(position, JSON.stringify(first).includes("catch")),
+        );
+      },
+    };
+    return { sent, client };
+  };
+  const looks = asks(
+    { type: "text", text: "Let me look." },
+    call("s1", "search", { query: "return null" }),
+    call("r1", "read_file", { path: OLD }),
+    call("r2", "read_file", { path: "new.ts" }),
+  );
+
+  it("goes on until the code, without what is off", async () => {
+    const { sent, client } = model((position, withFile) =>
+      position === 1 ? looks : withFile ? WRONG : RIGHT,
+    );
+    let spent = 0;
+    const { counts, verdict } = await compare(client, {
+      ...files,
+      onSpent: ({ costUsd }) => (spent += costUsd),
+    });
+
+    expect(verdict).toBe("probable-cause");
+    expect(counts.without["no-mistake"]).toBe(5);
+    expect(sent).toHaveLength(20);
+    expect(folders).toHaveLength(1);
+    expect(spent).toBeCloseTo(ONE * 20, 10);
+    expect(log.totalCost({ sessionId })).toBeCloseTo(ONE * 23, 10);
+
+    const { comparison, trials } = saved();
+    const readings = log.listReadings(comparison.id);
+    expect(readings.map(({ trialId }) => trialId).sort()).toEqual(
+      trials.map(({ id }) => id).sort(),
+    );
+    const next = (side: string) =>
+      readings.find(({ group }) => group === side)
+        ?.nextRequest as MessageRequest;
+    // Word for word what was asked before, the answer, and what it asked for.
+    const first = comparison.requests.without as MessageRequest;
+    const { messages, ...rest } = next("without");
+    expect(JSON.stringify({ ...rest, messages: messages.slice(0, -2) })).toBe(
+      JSON.stringify({ ...rest, messages: first.messages }),
+    );
+    expect(messages.at(-2)).toEqual({
+      role: "assistant",
+      content: looks.content,
+    });
+    expect(messages.at(-1)?.content).toEqual([
+      { type: "tool_result", tool_use_id: "s1", content: "No matches." },
+      {
+        type: "tool_result",
+        tool_use_id: "r1",
+        content: `This file is not available: ${OLD}`,
+        is_error: true,
+      },
+      { type: "tool_result", tool_use_id: "r2", content: "then();\n" },
+    ]);
+    // On the other side the file is there, as it was at that step.
+    expect(next("with").messages.at(-1)?.content).toMatchObject([
+      { content: `${OLD}:1: ${OLD_TEXT.trim()}` },
+      { content: OLD_TEXT },
+      { content: "then();\n" },
+    ]);
+  });
+
+  // Invariant 1: the saved request is identical to the one sent.
+  it("saves every request before it is sent", async () => {
+    const { sent, client } = model((position, withFile) =>
+      position < 3 ? looks : withFile ? WRONG : RIGHT,
+    );
+    const missing: string[] = [];
+    await compare(
+      {
+        send: (asked, signal) => {
+          const { comparison } = saved();
+          const known = [
+            comparison.requests.with,
+            comparison.requests.without,
+            ...log.listReadings(comparison.id).map((one) => one.nextRequest),
+          ].map((one) => JSON.stringify(one));
+          const text = JSON.stringify(asked);
+          if (!known.includes(text)) missing.push(text);
+          return client.send(asked, signal);
+        },
+      },
+      files,
+    );
+    expect(sent).toHaveLength(30);
+    expect(missing).toEqual([]);
+  });
+
+  it("gives up after a few requests, and that is not a good answer", async () => {
+    const { sent, client } = model((_position, withFile) =>
+      withFile ? WRONG : looks,
+    );
+    const { counts, verdict } = await compare(client, files);
+    expect(verdict).toBe("inconclusive");
+    expect(counts.without.unusable).toBeGreaterThan(1);
+    expect(counts.without["no-mistake"]).toBe(0);
+    expect(Math.max(...sent.map(({ messages }) => messages.length))).toBe(
+      3 + (REQUESTS_EACH - 1) * 2,
+    );
+  });
+
+  it("never runs what would change a file", async () => {
+    const both = asks(
+      call("r1", "read_file", { path: OLD }),
+      call("w1", "edit_file", {
+        path: "new.ts",
+        old_text: "then",
+        new_text: "return null;",
+      }),
+    );
+    const odd = asks(call("x1", "delete_file", { path: OLD }));
+    const { sent, client } = model((_position, withFile) =>
+      withFile ? both : odd,
+    );
+    const { counts } = await compare(client, files);
+    expect(counts.with.mistake).toBe(5);
+    expect(counts.without.unusable).toBeGreaterThan(1);
+    // Every answer was the last of its repetition.
+    expect(sent.every(({ messages }) => messages.length === 3)).toBe(true);
+    expect(folders).toEqual([]);
+  });
+
+  it("leaves the read files, the steps and the copy as they were", async () => {
+    const { client } = model((position) => (position === 1 ? looks : WRONG));
+    const read = async (folder: string) =>
+      Promise.all(
+        (await readdir(join(base, folder)))
+          .sort()
+          .map(async (name) => [
+            name,
+            await readFile(join(base, folder, name), "utf8"),
+          ]),
+      );
+    const before = [log.listSteps(sessionId), await read("copy")];
+    await compare(client, files);
+    expect([log.listSteps(sessionId), await read("copy")]).toEqual(before);
+    expect(await read("files-0")).toEqual([
+      ["new.ts", "then();\n"],
+      [OLD, OLD_TEXT],
+    ]);
+  });
+
+  it.each(["cancelled", "failed"])(
+    "keeps what it read when %s half way",
+    async (status) => {
+      const stop = new AbortController();
+      const { sent, client } = model((position) => {
+        if (position === 1) return looks;
+        if (status === "failed") throw new Error("No network.");
+        stop.abort();
+        return WRONG;
+      });
+      await expect(
+        compare(client, { ...files, signal: stop.signal }),
+      ).rejects.toThrow();
+      const { comparison } = saved();
+      expect(comparison.status).toBe(status);
+      expect(log.listReadings(comparison.id).length).toBeGreaterThan(0);
+      const count = sent.length;
+      await new Promise((done) => setTimeout(done, 20));
+      expect(sent).toHaveLength(count);
+    },
+  );
+
+  it("fails, and says why, if the files cannot be read", async () => {
+    const { client } = model(() => looks);
+    const filesAt = () => Promise.reject(new Error("The disk is full."));
+    await expect(compare(client, { itemId: fileId, filesAt })).rejects.toThrow(
+      "The disk is full.",
+    );
+    expect(saved().comparison.status).toBe("failed");
   });
 });
 

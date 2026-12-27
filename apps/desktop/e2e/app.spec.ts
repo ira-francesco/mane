@@ -1093,7 +1093,8 @@ function savedTests(): { status: string; trials: number }[] {
 /** From the wrong line to the old service switched off, ready to be tested. */
 async function switchOffCulprit() {
   await ask(MESSAGE);
-  await expect(page.getByText(/^Finished, /)).toBeVisible();
+  // The answers can be slow on purpose: four of them take a few seconds.
+  await expect(page.getByText(/^Finished, /)).toBeVisible({ timeout: 15_000 });
   await inTree("users.service.ts").click();
   await page
     .locator("app-code-editor .view-line")
@@ -1211,7 +1212,9 @@ test("an item is put to the test, from the wrong line to the counts", async () =
   await expect(culprit.getByLabel("Text to look for")).toHaveValue(
     "readonly users$ = new BehaviorSubject<string[]>([]);",
   );
-  await expect(culprit).toContainText("Up to 10 requests, about $0.0002.");
+  await expect(culprit).toContainText(
+    "Up to 40 requests, at most about $0.0006.",
+  );
   await expect(culprit.getByLabel("Text to look for")).toBeFocused();
   await expect(
     culprit.getByRole("button", { name: "Run test" }),
@@ -1240,6 +1243,54 @@ test("an item is put to the test, from the wrong line to the counts", async () =
   await expect(page.getByText("Probable cause")).toHaveCount(0);
   await expect.poll(orange).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("a test goes on until the model writes, without what is off", async () => {
+  const search = {
+    content: [
+      {
+        type: "tool_use",
+        id: "look",
+        name: "search",
+        input: { query: "BehaviorSubject" },
+      },
+    ],
+    stop_reason: "tool_use",
+    usage: { input_tokens: 100, output_tokens: 10 },
+  };
+  const sources = await openGuideExample([
+    ...FIRST_BRANCH,
+    ...answers("with", WRONG_SERVICE),
+    ...Array.from({ length: 5 }, () => search),
+    ...answers("without", RIGHT_SERVICE),
+  ]);
+  const culprit = await switchOffCulprit();
+  const before = (await readdir(sources)).sort();
+  await culprit.getByRole("button", { name: "Test this item" }).click();
+  await culprit.getByRole("button", { name: "Run test" }).click();
+  await expect(culprit).toContainText("Probable cause");
+  await expect(culprit).toContainText("Without the item0 of 5 had the mistake");
+  // Fifteen answers were paid for, not ten.
+  await expect(culprit).toContainText("Cost of the answers: $0.0002.");
+  expect(savedTests()).toEqual([{ status: "done", trials: 10 }]);
+
+  const db = new DatabaseSync(join(userData, "steps.db"), { readOnly: true });
+  const sent = db
+    .prepare("SELECT next_request AS request FROM readings")
+    .all()
+    .map(({ request }) => String(request));
+  db.close();
+  expect(sent).toHaveLength(5);
+  for (const request of sent) {
+    expect(request).toContain("No matches.");
+    expect(request).not.toContain("orders-old.service.ts:");
+  }
+  // The files it read from are gone, and those of the user are the same.
+  await expect
+    .poll(() => readdir(join(userData, "test-files")).catch(() => []))
+    .toEqual([]);
+  expect((await readdir(sources)).sort()).toEqual(before);
+  await expect(steps()).toHaveCount(4);
 });
 
 test("a test that makes no sense is refused, and one can be cancelled", async () => {

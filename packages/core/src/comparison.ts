@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   Comparison,
   Group,
@@ -5,10 +6,11 @@ import type {
   Outcome,
   Step,
   Trial,
+  Usage,
   Verdict,
 } from "@mane/shared";
 import * as z from "zod";
-import { previewRequest } from "./context.js";
+import { applyChanges, excludedFrom, previewRequest } from "./context.js";
 import { SPENDING_LIMITS, type SpendingLimits } from "./model/config.js";
 import {
   parseModelResponse,
@@ -19,9 +21,15 @@ import {
 import { reachedLimit, usageOf, wouldPassLimit } from "./model/pricing.js";
 import type { StepLog } from "./step-log.js";
 import { editFileTool } from "./tools/edit-file.js";
+import { executeTool, type Excluded } from "./tools/index.js";
+import { readFileTool } from "./tools/read-file.js";
+import { searchTool } from "./tools/search.js";
 
 /** How many times each request is repeated. */
 export const REPEATS = 5;
+/** How many requests a repetition may take to get to the code. */
+export const REQUESTS_EACH = 4;
+export const MOST_REQUESTS = REPEATS * 2 * REQUESTS_EACH;
 /** How many more mistakes there must be with the item than without it. */
 export const LEAST_DIFFERENCE = 4;
 const AT_ONCE = 3;
@@ -46,12 +54,19 @@ export interface ComparisonOptions {
   itemId: string;
   rule: MistakeRule;
   model: ModelClient;
+  /**
+   * A folder with the files of a snapshot, for what the model asks to read.
+   * Called once at most. Nothing is written there; the caller deletes it.
+   */
+  filesAt: (snapshot: string) => Promise<string>;
   signal?: AbortSignal;
   limits?: SpendingLimits;
   /** Called once it is saved, before anything is sent. */
   onStart?: (comparison: Comparison) => void;
   /** Called after each answer is saved, in the order they arrive. */
   onTrial?: (trial: Trial) => void;
+  /** Called after every answer, those that only read included. */
+  onSpent?: (usage: Usage) => void;
 }
 
 export interface ComparisonResult {
@@ -99,6 +114,55 @@ export function outcomeOf(response: ModelResponse, rule: MistakeRule): Outcome {
   return present === (rule.mistakeIf === "present") ? "mistake" : "no-mistake";
 }
 
+type ToolCall = Extract<ModelResponse["content"][number], { type: "tool_use" }>;
+
+/** Tools that change nothing. No other is ever run by a comparison. */
+const READING_TOOLS = [readFileTool, searchTool].map(
+  ({ definition }) => definition.name,
+);
+
+/** What an answer asks to read; empty if it does anything else too. */
+function readingsOf(response: ModelResponse): ToolCall[] {
+  if (response.stop_reason !== "tool_use") return [];
+  const calls = response.content.filter((block) => block.type === "tool_use");
+  return calls.every(({ name }) => READING_TOOLS.includes(name)) ? calls : [];
+}
+
+/** The same request, word for word, with an answer and what it asked for. */
+async function goOn(
+  request: MessageRequest,
+  response: ModelResponse,
+  calls: ToolCall[],
+  folder: string,
+  excluded: Excluded,
+): Promise<MessageRequest> {
+  const results = [];
+  for (const { id, name, input } of calls) {
+    const result = await executeTool(folder, name, input, excluded);
+    results.push({
+      type: "tool_result" as const,
+      tool_use_id: id,
+      content: result.content,
+      ...(result.isError && { is_error: true }),
+    });
+  }
+  return {
+    ...request,
+    messages: [
+      ...request.messages,
+      {
+        role: "assistant",
+        // As it arrived.
+        content: response.content as Extract<
+          MessageRequest["messages"][number]["content"],
+          unknown[]
+        >,
+      },
+      { role: "user", content: results },
+    ],
+  };
+}
+
 export const noCounts = (): Counts => ({
   mistake: 0,
   "no-mistake": 0,
@@ -134,18 +198,22 @@ export function judge(counts: Record<Group, Counts>): Verdict {
 }
 
 /**
- * About how much a comparison costs if it goes to the end, taking every answer
- * to be as long as the saved one.
+ * About the most a comparison can cost: every request that it may need, each as
+ * long as the saved one. It is usually much less.
  */
 export function estimateComparison(step: Pick<Step, "usage">): number {
   if (!step.usage) throw new Error("The cost of the step is not known");
-  return step.usage.costUsd * REPEATS * 2;
+  return step.usage.costUsd * MOST_REQUESTS;
 }
 
 /**
  * Asks the same thing again, with an item and without it, and counts the
- * mistakes. Nothing is run: the files and the steps stay as they are. The
- * requests are saved before they are sent, the answers as they arrive.
+ * mistakes. The files and the steps stay as they are. The requests are saved
+ * before they are sent, the answers as they arrive.
+ *
+ * If the model reads or searches first, it is given what it asks for, from the
+ * files of that step and without what is off, until it writes. What it writes
+ * is looked at and never run.
  *
  * The answer saved in the step is not counted. It was chosen because it was
  * wrong, so it would make the mistake look more frequent than it is.
@@ -156,7 +224,8 @@ export function estimateComparison(step: Pick<Step, "usage">): number {
 export async function runComparison(
   options: ComparisonOptions,
 ): Promise<ComparisonResult> {
-  const { log, sessionId, stepId, itemId, rule, model, onTrial } = options;
+  const { log, sessionId, stepId, itemId, rule, model } = options;
+  const { onTrial, onSpent } = options;
   const limits = options.limits ?? SPENDING_LIMITS;
   // Everything is checked here: after this, every request costs money.
   options.signal?.throwIfAborted();
@@ -170,7 +239,12 @@ export async function runComparison(
   const item = step.items.find(({ id }) => id === itemId);
   if (!item) throw new Error(`Unknown item: ${itemId}`);
   if (item.state === "off") throw new Error("The item is already off");
-  const without = previewRequest(step, [{ itemId, state: "off" }]);
+  const change = { itemId, state: "off" as const };
+  const without = previewRequest(step, [change]);
+  const excluded = {
+    with: excludedFrom(step.items),
+    without: excludedFrom(applyChanges(step.items, [change])),
+  };
   // It would pay to look for something that was not there.
   if (outcomeOf(parseModelResponse(step.response), rule) !== "mistake") {
     throw new RuleNotMetError("The saved answer has no such mistake");
@@ -195,28 +269,54 @@ export async function runComparison(
     ? AbortSignal.any([options.signal, failed.signal])
     : failed.signal;
 
+  let folder: Promise<string> | null = null;
+  const isDecided = () => bestDifference(counts) < LEAST_DIFFERENCE;
+
+  /** Asks until there is an answer that counts. */
+  const tryOnce = async (group: Group) => {
+    const trialId = randomUUID();
+    // Exactly the request that was saved.
+    let request = comparison.requests[group] as MessageRequest;
+    for (let position = 1; ; position++) {
+      signal.throwIfAborted();
+      // The expected cost is only a guess.
+      const limit = reachedLimit(log, sessionId, limits);
+      if (limit !== null) throw new Error(limit);
+      const response = await model.send(request, signal);
+      const usage = usageOf(session.model, response.usage);
+      const answer = { comparisonId: comparison.id, group, response, usage };
+      const calls = position < REQUESTS_EACH ? readingsOf(response) : [];
+      if (calls.length === 0) {
+        const outcome = outcomeOf(response, rule);
+        const trial = log.addTrial({ ...answer, id: trialId, outcome });
+        counts[group][outcome]++;
+        onSpent?.(usage);
+        onTrial?.(trial);
+        return;
+      }
+      const reading = log.addReading({ ...answer, trialId, position });
+      onSpent?.(usage);
+      // The others have settled it: going on would be paid for nothing.
+      if (isDecided()) return;
+      signal.throwIfAborted();
+      folder ??= options.filesAt(step.filesBefore);
+      const next = await goOn(
+        request,
+        response,
+        calls,
+        await folder,
+        excluded[group],
+      );
+      request = log.addNextRequest(reading.id, next) as MessageRequest;
+    }
+  };
+
   const repeat = async (group: Group) => {
     let started = 0;
     const worker = async () => {
-      while (started < REPEATS && bestDifference(counts) >= LEAST_DIFFERENCE) {
-        signal.throwIfAborted();
-        // The expected cost is only a guess.
-        const limit = reachedLimit(log, sessionId, limits);
-        if (limit !== null) throw new Error(limit);
+      while (started < REPEATS && !isDecided()) {
         started++;
-        // Exactly the request that was saved.
-        const request = comparison.requests[group] as MessageRequest;
-        const response = await model.send(request, signal);
-        const outcome = outcomeOf(response, rule);
-        const trial = log.addTrial({
-          comparisonId: comparison.id,
-          group,
-          response,
-          usage: usageOf(session.model, response.usage),
-          outcome,
-        });
-        counts[group][outcome]++;
-        onTrial?.(trial);
+        await tryOnce(group);
       }
     };
     const workers = Array.from({ length: AT_ONCE }, () =>

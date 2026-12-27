@@ -30,6 +30,7 @@ export {
 } from "./context.js";
 export {
   estimateComparison,
+  MOST_REQUESTS,
   noCounts,
   REPEATS,
   RuleNotMetError,

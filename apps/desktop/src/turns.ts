@@ -6,9 +6,9 @@ import {
   describeContext,
   estimateComparison,
   listBranches,
+  MOST_REQUESTS,
   previewRequest,
   recoverInterruptedSteps,
-  REPEATS,
   restartTurn,
   runTurn,
   SnapshotRepository,
@@ -36,7 +36,7 @@ import {
   writeNotices,
 } from "./reviews.js";
 
-function snapshotsOf(dataDir: string, sessionId: string) {
+export function snapshotsOf(dataDir: string, sessionId: string) {
   return SnapshotRepository.open({
     dataDir: join(dataDir, "sessions", sessionId, "git"),
     workTree: workingCopyDir(dataDir, sessionId),
@@ -111,7 +111,7 @@ export function stepContext(
     settingsTokens: settings.tokens,
     inputTokens: step.usage?.inputTokens ?? null,
     test: wroteCode(step)
-      ? { requests: REPEATS * 2, costUsd: estimateComparison(step) }
+      ? { requests: MOST_REQUESTS, costUsd: estimateComparison(step) }
       : null,
   };
 }

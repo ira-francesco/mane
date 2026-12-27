@@ -8,8 +8,9 @@ import type { ContextItem, Group, Step, Verdict } from "@mane/shared";
 import { createAgentSession, restartTurn } from "./agent/run-turn.js";
 import { SYSTEM_PROMPT } from "./agent/system-prompt.js";
 import {
+  MOST_REQUESTS,
   outcomeOf,
-  REPEATS,
+  REQUESTS_EACH,
   runComparison,
   wroteCode,
   type Counts,
@@ -155,7 +156,7 @@ export function estimateProof(cases: readonly ProofCase[] = PROOF_CASES): {
   try {
     const { params } = createAgentSession(log, "proof");
     // The first answer may take a few steps; then two items, twice each.
-    const perCase = MAX_PROOF_STEPS - 1 + REPEATS * 4;
+    const perCase = MAX_PROOF_STEPS - 1 + MOST_REQUESTS * 2;
     const costUsd = cases.reduce((sum, one) => {
       const request = buildRequest(firstItems(one), {
         ...params,
@@ -193,7 +194,11 @@ async function runCase(
     answers: [],
   };
 
-  const test = async (step: Step, source: string): Promise<ItemResult> => {
+  const test = async (
+    step: Step,
+    source: string,
+    snapshots: SnapshotRepository,
+  ): Promise<ItemResult> => {
     const found = step.items.find(
       (entry) =>
         entry.source === source &&
@@ -208,6 +213,11 @@ async function runCase(
       rule,
       model,
       limits,
+      filesAt: async (snapshot) => {
+        const folder = join(base, id, `files-${randomUUID()}`);
+        await snapshots.extract(snapshot, folder);
+        return folder;
+      },
       onTrial: ({ group, outcome, response }) => {
         result.answers.push({
           title: `${group} ${source}: ${outcome}`,
@@ -283,11 +293,11 @@ async function runCase(
       print("  The first answer does not have the mistake");
       return { ...result, outcome: "no-mistake" };
     }
-    result.culprit = await test(step, one.culprit);
+    result.culprit = await test(step, one.culprit, snapshots);
     if (result.culprit.verdict !== "probable-cause") {
       return { ...result, outcome: "not-found" };
     }
-    result.harmless = await test(step, one.harmless);
+    result.harmless = await test(step, one.harmless, snapshots);
     return {
       ...result,
       outcome:
@@ -371,7 +381,9 @@ export function proofReport({
       ? "Soglia raggiunta."
       : "Soglia non raggiunta.";
   const lines = [
-    "# Risultati del confronto dell'app",
+    "# Risultati del confronto dell'app, seconda prova",
+    "",
+    `Ogni ripetizione prosegue fino al codice, con al massimo ${String(REQUESTS_EACH)} richieste. Nella prima prova (\`risultati-confronto.md\`, 2 casi su 5) la richiesta era una sola. La correzione nasce da questi stessi casi: un buon esito vale meno che su casi mai visti.`,
     "",
     `Modello: ${MODEL}. Richieste: ${String(requests)}. Spesa: ${costUsd.toFixed(4)} $. Un solo tentativo per caso.`,
     "",

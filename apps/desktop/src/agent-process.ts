@@ -33,7 +33,7 @@ import {
   writeUserText,
 } from "./reviews.js";
 import { loadScriptedModel } from "./scripted-model.js";
-import { startSessionTest } from "./tests.js";
+import { removeTestFiles, startSessionTest, testFiles } from "./tests.js";
 import {
   branchSummaries,
   compareSessionBranch,
@@ -193,6 +193,8 @@ async function answer(
           rule,
           model: agent.model,
           signal: running.signal,
+          files: testFiles(data, sessionId, inTurn),
+          logError,
           onChange: (changed) => {
             // Before the window hears of the end: it may ask something else.
             if (changed.status !== "pending") agent.test = null;
@@ -276,6 +278,14 @@ function failureOf(request: Request, error: unknown) {
 // One request at a time: two decisions on a file must not cross.
 let queue = Promise.resolve();
 
+/** Runs some work after what was asked before it. */
+function inTurn(work: () => Promise<void>): Promise<void> {
+  const done = queue.then(work);
+  // A failure is for who asked: the queue goes on.
+  queue = done.catch(() => undefined);
+  return done;
+}
+
 async function reply(request: Request, data: string): Promise<void> {
   try {
     const message = await answer(request, data);
@@ -345,6 +355,9 @@ process.parentPort.on("message", ({ data }: { data: unknown }) => {
 });
 
 log.failInterruptedComparisons();
+await removeTestFiles(dataDir).catch((error: unknown) => {
+  logError(`Old test files were not removed: ${String(error)}`);
+});
 await recoverSessions(
   dataDir,
   log,

@@ -185,7 +185,7 @@ export const STRINGS = {
   mistakeText: "Text to look for",
   mistakePlaceholder: "A piece of the wrong code",
   upTo: "Up to",
-  requestsAbout: "requests, about",
+  requestsAbout: "requests, at most about",
   testNote: "Your files do not change.",
   testAlone: "The other changes you prepared are not part of the test.",
   runTest: "Run test",

@@ -37,8 +37,10 @@ const item = (id: string, kind: ContextItem["kind"]): ContextItem => ({
 let log: StepLog;
 let sessionId: string;
 let stepId: string;
+let removed: number;
 
 beforeEach(() => {
+  removed = 0;
   log = StepLog.open(":memory:");
   sessionId = log.createSession({ folder: "/x", model: MODEL, params: {} }).id;
   const items = [item("rules", "instruction"), item("message", "user")];
@@ -72,6 +74,14 @@ function start(model: ModelClient, more: Partial<SessionTestOptions> = {}) {
     rule,
     model,
     signal: new AbortController().signal,
+    files: {
+      filesAt: () => Promise.reject(new Error("The disk is full.")),
+      remove: () => {
+        removed++;
+        return Promise.resolve();
+      },
+    },
+    logError: () => undefined,
     onChange: (test) => seen.push(test),
     ...more,
   });
@@ -87,8 +97,11 @@ describe("startSessionTest", () => {
     const { test, ended } = await started;
     expect(test).toMatchObject({ status: "pending", costUsd: 0, repeats: 5 });
     await ended;
-    expect(seen).toHaveLength(11);
-    expect(seen[0]?.counts.with.mistake).toBe(1);
+    // The cost, then the count.
+    expect(seen).toHaveLength(21);
+    expect(seen[0]?.costUsd).toBeCloseTo(0.000015, 10);
+    expect(seen[1]?.counts.with.mistake).toBe(1);
+    expect(removed).toBe(1);
     expect(seen.at(-1)).toMatchObject({
       id: test.id,
       status: "done",
@@ -109,6 +122,31 @@ describe("startSessionTest", () => {
       verdict: null,
       message: "The fake model has no answer left",
     });
+  });
+
+  it("counts what it costs to read, and removes the files", async () => {
+    const reads = {
+      ...WRONG,
+      content: [
+        {
+          type: "tool_use",
+          id: "r",
+          name: "read_file",
+          input: { path: "a.ts" },
+        },
+      ],
+    };
+    const { seen, started } = start(new FakeModelClient(times(3, reads)));
+    await (
+      await started
+    ).ended;
+    expect(seen.at(-1)).toMatchObject({
+      status: "failed",
+      message: "The disk is full.",
+      counts: { with: { mistake: 0, "no-mistake": 0, unusable: 0 } },
+    });
+    expect(seen.at(-1)?.costUsd).toBeCloseTo(0.000045, 10);
+    expect(removed).toBe(1);
   });
 
   it("can be cancelled", async () => {

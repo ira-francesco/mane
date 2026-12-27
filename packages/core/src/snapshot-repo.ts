@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -150,6 +151,26 @@ export class SnapshotRepository {
     await this.git("read-tree", "--reset", "-u", hash);
   }
 
+  /**
+   * Writes the files of a saved state in `folder`, a new one. The working copy
+   * is not touched, nor what Git knows about it.
+   */
+  async extract(hash: string, folder: string): Promise<void> {
+    this.checkHash(hash);
+    await mkdir(folder, { recursive: true });
+    const target = await realpath(resolve(folder));
+    const index = join(this.dataDir, `extract-${randomUUID()}`);
+    try {
+      await this.run(["read-tree", "--reset", "-u", hash], {
+        ...this.env,
+        GIT_WORK_TREE: target,
+        GIT_INDEX_FILE: index,
+      });
+    } finally {
+      await rm(index, { force: true });
+    }
+  }
+
   /** The files that differ between two saved states. */
   async changes(
     from: string,
@@ -201,13 +222,17 @@ export class SnapshotRepository {
     await this.git("add", "--all", "--force");
   }
 
-  private async git(...args: string[]): Promise<string> {
+  private git(...args: string[]): Promise<string> {
+    return this.run(args, this.env);
+  }
+
+  private async run(args: string[], env: NodeJS.ProcessEnv): Promise<string> {
     try {
       // Never run from the working copy: Windows looks for `git` in the current
       // folder first, and the project could contain its own `git.exe`.
       const { stdout } = await run(this.gitPath, args, {
         cwd: this.dataDir,
-        env: this.env,
+        env,
         windowsHide: true,
         maxBuffer: 16 * 1024 * 1024,
       });

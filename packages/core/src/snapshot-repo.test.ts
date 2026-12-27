@@ -166,6 +166,25 @@ describe("SnapshotRepository", { timeout: 30_000 }, () => {
     expect(Object.keys(await readAll(workTree))).toEqual(["a/b.txt"]);
   });
 
+  it("writes an old state somewhere else, byte for byte", async () => {
+    await writeFiles(workTree, initialFiles);
+    const repository = await open();
+    const saved = await repository.save();
+    const before = await readAll(workTree);
+    await writeFiles(workTree, { "lf.txt": "changed", "new.txt": "new" });
+    const now = await readAll(workTree);
+
+    const folder = join(base, "extracted");
+    await repository.extract(saved, folder);
+
+    expect(await readAll(folder)).toEqual(before);
+    expect(await readAll(workTree)).toEqual(now);
+    // Git still knows what is in the working copy.
+    await repository.restore(saved);
+    expect(await readAll(workTree)).toEqual(before);
+    expect((await readdir(dataDir)).join()).not.toContain("extract");
+  });
+
   it("keeps old states through garbage collection", async () => {
     await writeFiles(workTree, { "a.txt": "first" });
     const repository = await open();
