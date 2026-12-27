@@ -1023,7 +1023,8 @@ test("what the user writes is saved in the copy, and told apart", async () => {
   await page.keyboard.press("Enter");
   await expect(mine).toHaveCount(1);
   await expect(block(2)).toHaveCount(1);
-  expect(await copy()).toBe("const a = 'one';\r\nmine();\r\nlast();\r\n");
+  // The bar may come from the saving before Enter: wait for the last one.
+  await expect.poll(copy).toBe("const a = 'one';\r\nmine();\r\nlast();\r\n");
   expect(await original()).toBe(before);
   await page.keyboard.press("ArrowUp");
   await expect(main).toContainText("Line 2: written by you");
