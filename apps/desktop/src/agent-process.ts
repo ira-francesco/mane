@@ -111,7 +111,10 @@ async function readFile(
   const file = await readProjectFile(workingCopyDir(data, sessionId), path);
   if (file.kind === "binary") return file;
   const step = log.headStep(sessionId)?.id ?? null;
-  return { ...file, origins: lineOrigins(log, step, path, file.content) };
+  return {
+    ...file,
+    origins: lineOrigins(log, sessionId, step, path, file.content),
+  };
 }
 
 async function answer(

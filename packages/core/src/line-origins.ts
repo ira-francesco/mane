@@ -1,8 +1,9 @@
-// Which step wrote each line of a file. Nothing is saved for this: the edits in
-// the step log hold the whole text before and after, and are gone through again.
-import type { Edit, LineOrigin } from "@mane/shared";
+// Which step wrote each line of a file. Nothing is saved for this: the changes
+// in the step log hold the whole text before and after, and are gone through
+// again.
+import type { LineOrigin } from "@mane/shared";
 import { diffArrays } from "diff";
-import type { StepLog } from "./step-log.js";
+import type { FileRevision, StepLog } from "./step-log.js";
 
 /** The file at one moment. There is one origin for each line. */
 interface Version {
@@ -224,12 +225,42 @@ function editedByStep(
   return { lines, origins };
 }
 
+/** The lines the user changed keep the step that wrote them, if it is known. */
+function correctedByUser(last: Version, lines: string[], blocks: Block[]) {
+  const corrected = new Map(
+    blocks.flatMap((block) => [...correctedLines(last.lines, lines, block)]),
+  );
+  return (line: number, moved?: number): LineOrigin => {
+    const old = moved ?? corrected.get(line);
+    return {
+      ...(old === undefined ? UNTOUCHED : originAt(last, old)),
+      editedByUser: true,
+    };
+  };
+}
+
+/**
+ * The user wrote in the editor. A new line is theirs, also if a step once wrote
+ * the same.
+ */
+function writtenByUser(last: Version, lines: string[]): Version {
+  const { same, blocks } = compare(last.lines, lines);
+  const moved = movedLines(last.lines, lines, blocks);
+  const corrected = correctedByUser(last, lines, blocks);
+  return {
+    lines,
+    origins: same.map((old, line) =>
+      old === null ? corrected(line, moved.get(line)) : originAt(last, old),
+    ),
+  };
+}
+
 /**
  * The text changed with no step: the user rejected a block or took the file
  * from the disk. A line that comes back gets the origin it had, because the
  * step that was undone did not write it.
  */
-function editedByUser(earlier: Version[], lines: string[]): Version {
+function changedElsewhere(earlier: Version[], lines: string[]): Version {
   const last = earlier.at(-1);
   if (!last) return { lines, origins: lines.map(() => UNTOUCHED) };
 
@@ -244,28 +275,19 @@ function editedByUser(earlier: Version[], lines: string[]): Version {
       if (old !== null) origins[line] ??= originAt(version, old);
     });
   }
-  const corrected = new Map(
-    blocks.flatMap((block) => [...correctedLines(last.lines, lines, block)]),
-  );
+  const corrected = correctedByUser(last, lines, blocks);
   return {
     lines,
-    origins: origins.map((origin, line) => {
-      if (origin) return origin;
-      const old = corrected.get(line);
-      return {
-        ...(old === undefined ? UNTOUCHED : originAt(last, old)),
-        editedByUser: true,
-      };
-    }),
+    origins: origins.map((origin, line) => origin ?? corrected(line)),
   };
 }
 
 /**
- * Goes through the edits of one file, oldest first, up to its current text.
+ * Goes through the changes of one file, oldest first, up to its current text.
  * `null` is a file that is not there.
  */
 export function replayOrigins(
-  edits: readonly Pick<Edit, "stepId" | "before" | "after">[],
+  revisions: readonly FileRevision[],
   current: string | null,
 ): LineOrigin[] {
   const versions: Version[] = [];
@@ -278,17 +300,21 @@ export function replayOrigins(
     ) {
       return last;
     }
-    const version = editedByUser(versions, lines);
+    const version = changedElsewhere(versions, lines);
     versions.push(version);
     return version;
   };
-  // A step counts as a whole: it may paste some lines first and cut them later.
-  edits.forEach((edit, index) => {
-    if (edits[index - 1]?.stepId !== edit.stepId) moveTo(edit.before);
-    if (edits[index + 1]?.stepId === edit.stepId) return;
+  revisions.forEach(({ stepId, before, after }, index) => {
+    if (stepId === null) {
+      versions.push(writtenByUser(moveTo(before), linesOf(after)));
+      return;
+    }
+    // A step counts as a whole: it may paste some lines first and cut them later.
+    if (revisions[index - 1]?.stepId !== stepId) moveTo(before);
+    if (revisions[index + 1]?.stepId === stepId) return;
     const found = versions.at(-1);
     if (!found) throw new Error("An edit without the text before it");
-    versions.push(editedByStep(found, linesOf(edit.after), edit.stepId));
+    versions.push(editedByStep(found, linesOf(after), stepId));
   });
   return moveTo(current).origins;
 }
@@ -299,10 +325,10 @@ export function replayOrigins(
  */
 export function lineOrigins(
   log: StepLog,
+  sessionId: string,
   stepId: string | null,
   path: string,
   current: string,
 ): LineOrigin[] {
-  const edits = stepId === null ? [] : log.listFileEdits(stepId, path);
-  return replayOrigins(edits, current);
+  return replayOrigins(log.listFileRevisions(sessionId, stepId, path), current);
 }

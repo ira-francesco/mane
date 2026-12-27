@@ -78,12 +78,20 @@ async function step(
   return id;
 }
 
+/** The user writes in the editor. */
+async function write(text: string, path = "a.ts"): Promise<void> {
+  const file = join(folders.copy, path);
+  const before = await readFile(file, "utf8");
+  await writeFile(file, text);
+  log.addUserEdit(sessionId, path, before, text);
+}
+
 /** Each line with who wrote it, `>` who moved it, `*` if the user changed it. */
 async function origins(path = "a.ts", leaf = last): Promise<string[]> {
   const text = await readFile(join(folders.copy, path), "utf8");
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop();
-  const found = lineOrigins(log, leaf, path, text);
+  const found = lineOrigins(log, sessionId, leaf, path, text);
   expect(found).toHaveLength(lines.length);
   return found.map(({ stepId, movedAtStep, editedByUser }, index) => {
     const nameOf = (id: string | null) =>
@@ -311,5 +319,89 @@ describe("lineOrigins", () => {
     expect(await origins("a.ts", right)).toEqual(["one: root", "right: right"]);
     await writeFile(join(folders.copy, "a.ts"), "one\nleft\n");
     expect(await origins("a.ts", left)).toEqual(["one: root", "left: left"]);
+  });
+
+  describe("with lines written by the user", () => {
+    it("knows them in a file the agent never changed", async () => {
+      await project({ "a.ts": "1\n2\n" });
+      await write("1\nmine\n2\n");
+      expect(await origins()).toEqual(["1: -", "mine: -*", "2: -"]);
+    });
+
+    it("knows them when the agent changes the file later", async () => {
+      await project({ "a.ts": "1\n2\n" });
+      await write("1\nmine\n2\n");
+      await step("one", [["2", "two"]]);
+      expect(await origins()).toEqual(["1: -", "mine: -*", "two: one"]);
+      await step("two", [["mine", "yours"]]);
+      expect(await origins()).toEqual(["1: -", "yours: two", "two: one"]);
+    });
+
+    it("does not take them for lines of a step that was undone", async () => {
+      await project({ "a.ts": "a\n" });
+      await step("one", [["a\n", "a\nfoo\n}\n"]]);
+      const [block] = await blocks();
+      await rejectBlock(folders, "a.ts", block?.id ?? "");
+      await write("a\nmine\n}\n");
+      expect(await origins()).toEqual(["a: -", "mine: -*", "}: -*"]);
+    });
+
+    it("keeps the step of the lines they correct or move", async () => {
+      const long = "const total = prices.length;";
+      await project({ "a.ts": "1\n2\n3\n4\n" });
+      await step("one", [["1\n2", `${long}\ntwo`]]);
+      await write(`Two!\n3\n4\n${long}\n`);
+      expect(await origins()).toEqual([
+        "Two!: one*",
+        "3: -",
+        "4: -",
+        `${long}: one*`,
+      ]);
+    });
+
+    it("forgets what the user takes back while typing", async () => {
+      await project({ "a.ts": "1\n2\n" });
+      await step("one", [["2", "two"]]);
+      await write("1\ntwo?\n");
+      await write("1\nsomething else\n");
+      await write("1\ntwo\n");
+      expect(await origins()).toEqual(["1: -", "two: one"]);
+      expect(log.listFileRevisions(sessionId, last, "a.ts")).toHaveLength(2);
+    });
+
+    it("gives back their origin when a later change is rejected", async () => {
+      await project({ "a.ts": "1\n2\n" });
+      await write("1\nmine\n");
+      const [mine] = await blocks();
+      await acceptBlock(folders, "a.ts", mine?.id ?? "");
+      await step("one", [["mine", "yours"]]);
+      const [block] = await blocks();
+      await rejectBlock(folders, "a.ts", block?.id ?? "");
+      expect(await origins()).toEqual(["1: -", "mine: -*"]);
+    });
+
+    it("follows only the branch where they were written", async () => {
+      await project({ "a.ts": "1\n2\n" });
+      await write("1\n2\nroot\n");
+      const root = await step("root", [["1", "one"]]);
+      await write("one\n2\nroot\nshared\n");
+      const left = await step("left", [["2", "left"]]);
+      await write("one\nleft\nroot\nshared\nonly left\n");
+      expect(await origins("a.ts", left)).toEqual([
+        "one: root",
+        "left: left",
+        "root: -*",
+        "shared: -*",
+        "only left: -*",
+      ]);
+      await writeFile(join(folders.copy, "a.ts"), "one\n2\nroot\nshared\n");
+      const right = await step("right", [["2", "right"]], { parentId: root });
+      expect(await origins("a.ts", right)).toEqual([
+        "one: root",
+        "right: right",
+        "root: -*",
+        "shared: -*",
+      ]);
+    });
   });
 });

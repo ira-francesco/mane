@@ -113,8 +113,22 @@ const LEFT_BRANCHES = `
   ) STRICT;
 `;
 
+/**
+ * What the user wrote in the working copy. Not part of a step: it belongs to
+ * the head of that moment, and the first step after it has these files.
+ */
+const USER_EDITS = `
+  CREATE TABLE user_edits (
+    session_id TEXT NOT NULL REFERENCES sessions (id),
+    step_id TEXT REFERENCES steps (id),
+    path TEXT NOT NULL,
+    before TEXT NOT NULL,
+    after TEXT NOT NULL
+  ) STRICT;
+`;
+
 /** Each one brings a database to the next version. Never change an old one. */
-const MIGRATIONS = [SCHEMA, BRANCHES, LEFT_BRANCHES];
+const MIGRATIONS = [SCHEMA, BRANCHES, LEFT_BRANCHES, USER_EDITS];
 
 export interface NewSession {
   folder: string;
@@ -140,6 +154,20 @@ export interface StepResult {
   filesAfter: string | null;
   edits: Pick<Edit, "path" | "before" | "after">[];
 }
+
+/** One change to the text of a file, by a step or by the user. */
+export interface FileRevision {
+  /** `null` if the user wrote it. */
+  stepId: string | null;
+  before: string | null;
+  after: string;
+}
+
+const fileRevisionSchema = z.strictObject({
+  stepId: z.string().nullable(),
+  before: z.string().nullable(),
+  after: z.string(),
+});
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -435,21 +463,79 @@ export class StepLog {
       .map(toEdit);
   }
 
-  /** The edits of one file on the branch that ends with a step, oldest first. */
-  listFileEdits(stepId: string, path: string): Edit[] {
+  /**
+   * Keeps what the user wrote in a file, at the current head. The text is saved
+   * again and again while typing: that stays one edit.
+   */
+  addUserEdit(
+    sessionId: string,
+    path: string,
+    before: string,
+    after: string,
+  ): void {
+    this.transaction(() => {
+      const last = this.db
+        .prepare(
+          `SELECT user_edits.rowid AS id, after FROM user_edits
+           JOIN sessions ON sessions.id = session_id
+           WHERE session_id = ? AND path = ? AND step_id IS head
+           ORDER BY user_edits.rowid DESC LIMIT 1`,
+        )
+        .get(sessionId, path);
+      // Something else changed the file in between: it is another edit.
+      if (last?.after === before) {
+        this.db
+          .prepare("UPDATE user_edits SET after = ? WHERE rowid = ?")
+          .run(after, Number(last.id));
+        return;
+      }
+      this.db
+        .prepare(
+          "INSERT INTO user_edits SELECT id, head, ?, ?, ? FROM sessions WHERE id = ?",
+        )
+        .run(path, before, after, sessionId);
+    });
+  }
+
+  /**
+   * Every change to one file on the branch that ends with a step, oldest first.
+   * Without a step, what the user wrote before the first one.
+   */
+  listFileRevisions(
+    sessionId: string,
+    stepId: string | null,
+    path: string,
+  ): FileRevision[] {
+    // The user writes after the step that is the head, and before the next.
     return this.db
       .prepare(
         `WITH RECURSIVE branch (id, parent_id, depth) AS (
-           SELECT id, parent_id, 0 FROM steps WHERE id = ?
+           SELECT id, parent_id, 0 FROM steps WHERE id = ?1
            UNION ALL
            SELECT steps.id, steps.parent_id, depth + 1
            FROM steps JOIN branch ON steps.id = branch.parent_id
+         ),
+         revisions AS (
+           SELECT step_id AS author, before, after, depth, 0 AS by_user, edits.rowid AS place
+           FROM edits JOIN branch ON step_id = branch.id WHERE path = ?2
+           UNION ALL
+           SELECT NULL, before, after, depth, 1, user_edits.rowid
+           FROM user_edits JOIN branch ON step_id = branch.id WHERE path = ?2
+           UNION ALL
+           SELECT NULL, before, after, (SELECT COUNT(*) FROM branch), 1, rowid
+           FROM user_edits WHERE step_id IS NULL AND session_id = ?3 AND path = ?2
          )
-         SELECT edits.* FROM edits JOIN branch ON edits.step_id = branch.id
-         WHERE edits.path = ? ORDER BY branch.depth DESC, edits.rowid`,
+         SELECT author, before, after FROM revisions
+         ORDER BY depth DESC, by_user, place`,
       )
-      .all(stepId, path)
-      .map(toEdit);
+      .all(stepId, path, sessionId)
+      .map((row) =>
+        fileRevisionSchema.parse({
+          stepId: row.author,
+          before: row.before,
+          after: row.after,
+        }),
+      );
   }
 
   private requireStep(id: string): Step {
