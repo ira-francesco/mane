@@ -21,8 +21,6 @@ export default defineConfig(
             "eslint.config.mjs",
             "vitest.config.ts",
             "playwright.config.ts",
-            "scripts/dev.mjs",
-            "scripts/record-session.mjs",
             "apps/desktop/e2e/*.ts",
           ],
         },
@@ -43,7 +41,7 @@ export default defineConfig(
   // Plain Node script: these globals exist at run time.
   {
     files: ["scripts/**/*.mjs"],
-    ...tseslint.configs.disableTypeChecked,
+    extends: [tseslint.configs.disableTypeChecked],
     languageOptions: {
       globals: {
         console: "readonly",

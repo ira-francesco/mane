@@ -2,6 +2,7 @@
   "name": "mane",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24.15.0"
@@ -19,6 +20,7 @@
     "smoke": "tsc -b && node --env-file-if-exists=.env packages/core/dist/smoke-main.js",
     "record": "tsc -b && node --env-file-if-exists=.env packages/core/dist/record-main.js",
     "record:session": "npm run build && node scripts/record-session.mjs",
+    "record:gif": "npm run build && node scripts/record-gif.mjs",
     "check": "npm run format:check && npm run typecheck && npm run lint && npm test",
     "build": "tsc -b && npm run build -w @mane/ui",
     "dev": "node scripts/dev.mjs",

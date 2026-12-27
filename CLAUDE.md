@@ -39,6 +39,7 @@ Ogni comando nasce nel compito che lo rende possibile.
 - `npm run smoke`: una prova con l'API vera. **A pagamento**
 - `npm run record`: esegue l'esempio guida con l'API vera e salva le risposte. **A pagamento**
 - `npm run record:session`: ripete le risposte salvate nell'app e rigenera la sessione registrata. Gratis
+- `npm run record:gif`: rigenera la GIF del README dalla sessione registrata. Gratis, richiede `ffmpeg`
 - `npm run dev`: apre l'app in sviluppo, con ricarica automatica
 - `npm run build`: compila tutto, interfaccia compresa
 - `npm start`: compila e apre l'app come sarà distribuita, senza server di sviluppo
