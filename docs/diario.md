@@ -109,3 +109,4 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Il confronto mostra solo i file,** per scelta di Francesco: bastano per decidere quale ramo tenere. Scartato affiancare anche passi e contesto: molto più lavoro.
 - **I rami si ricavano dall'albero dei passi.** Scartata una tabella dei rami, da tenere allineata. Si salva solo ciò che dall'albero non si ricava: i file e gli avvisi di un ramo lasciato.
 - **Confronto con l'editor delle differenze di Monaco,** già tra le dipendenze. Scartato quello usato per approvare: lì i blocchi devono essere i nostri, qui non si decide nulla.
+- **L'arancione del marchio resta solo nel logo fino alla fase 4,** per scelta di Francesco: indica l'elemento che ha causato la modifica, e prima della prova la causa non si conosce. Scartato usarlo subito per i fili, che restano gialli: suggerirebbe una causa non dimostrata.

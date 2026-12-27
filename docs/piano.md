@@ -81,6 +81,9 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 - [ ] **3.5 Esempio guida completo con Playwright**, dalla riga al nuovo ramo.
 - [ ] **3.5b Sessione registrata:** "Try a recorded session" al primo avvio, con `RecordedBridge`, un progetto inventato e una sessione vera del modello, compreso il secondo ramo. La stessa registrazione servirà alla demo online. Il pulsante compare solo da qui in poi.
   Verifica: senza chiave e senza rete si va dalla riga al confronto dei rami; nessuna chiamata al modello.
+- [ ] **3.5c Marchio nell'app:** icona della finestra, simbolo e nome al primo avvio in chiaro e in scuro, `favicon.svg` nella pagina. I file sono in `brand/`, le regole in `brand/LEGGIMI.md`. Le icone dei pacchetti si collegano nel 3.6, il logo nel README nel 3.7.
+  L'arancione `#FF6A1A` resta solo nel logo: nell'interfaccia arriva con la fase 4, per l'elemento che la prova indica come causa. I fili restano gialli (`--saffron`).
+  Verifica: con `npm start` icona e simbolo si vedono in chiaro e in scuro; Francesco approva gli screenshot.
 - [ ] **3.6 Pacchetti** per Windows, macOS e Linux con GitHub Actions.
   Verifica: l'app installata su un computer pulito si apre e completa una modifica.
 - [ ] **3.7 Preparazione alla pubblicazione:** README in inglese con problema, video breve, installazione, avviso sull'app non firmata, avvio dal sorgente, limiti e ispirazioni; licenza; controllo che nella cronologia Git non ci siano segreti.
@@ -92,7 +95,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 Da dettagliare quando ci arriviamo.
 
-- [ ] **Fase 4. Confronto:** la fase 0 è riuscita (4 casi su 5)
+- [ ] **Fase 4. Confronto:** la fase 0 è riuscita (4 casi su 5). L'elemento che la prova indica come causa si segna con l'arancione del marchio
 - [ ] **Demo online:** la stessa interfaccia con `RecordedBridge`, 2 o 3 sessioni registrate, codice inventato e nessuna chiamata al modello
 - [ ] **Case study** per il portfolio, a partire da `docs/diario.md`
 

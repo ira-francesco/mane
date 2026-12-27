@@ -44,6 +44,7 @@ packages/shared     tipi, schemi zod e interfaccia AppBridge
 packages/core       agente, strumenti, registro. Nessuna rete tranne ModelClient
 scripts/            avvio in sviluppo
 prova/              script di prova del contesto, indipendente dal resto
+brand/              logo e icone, con le regole d'uso in LEGGIMI.md
 docs/
 ```
 
