@@ -63,6 +63,16 @@ export class ElectronBridge implements AppBridge {
     return fileContentSchema.parse(await this.#api.readFile(path));
   }
 
+  async writeFile(
+    path: string,
+    before: string,
+    text: string,
+  ): Promise<FileContentResult> {
+    return fileContentSchema.parse(
+      await this.#api.writeFile(path, before, text),
+    );
+  }
+
   async readStep(stepId: string): Promise<StepContextResult> {
     return stepContextResultSchema.parse(await this.#api.readStep(stepId));
   }

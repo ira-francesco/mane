@@ -130,6 +130,8 @@ export const commandErrorSchema = z.enum([
   "accepted-later",
   "accepted-elsewhere",
   "branch-failed",
+  "file-changed",
+  "write-failed",
 ]);
 export type CommandError = z.infer<typeof commandErrorSchema>;
 
@@ -259,6 +261,9 @@ export const blockIdsSchema = z.array(blockIdSchema).min(1).max(100_000);
 /** A path inside the opened folder. Whether it is allowed is checked later. */
 export const relativePathSchema = z.string().min(1).max(4096);
 
+/** The text of a file, as the user writes it. */
+export const fileTextSchema = z.string().max(5_000_000);
+
 /** Names of the messages between the window and the main process. */
 export const IPC = {
   getState: "app:get-state",
@@ -267,6 +272,7 @@ export const IPC = {
   openFolder: "app:open-folder",
   listFiles: "app:list-files",
   readFile: "app:read-file",
+  writeFile: "app:write-file",
   readStep: "app:read-step",
   previewStep: "app:preview-step",
   sendMessage: "app:send-message",
@@ -286,6 +292,11 @@ export const IPC = {
 export const noArgumentsSchema = z.tuple([]);
 export const setApiKeyArgumentsSchema = z.tuple([apiKeySchema]);
 export const readFileArgumentsSchema = z.tuple([relativePathSchema]);
+export const writeFileArgumentsSchema = z.tuple([
+  relativePathSchema,
+  fileTextSchema,
+  fileTextSchema,
+]);
 export const readStepArgumentsSchema = z.tuple([stepIdSchema]);
 export const previewStepArgumentsSchema = z.tuple([
   stepIdSchema,
@@ -324,6 +335,7 @@ export interface PreloadApi {
   openFolder(discardChanges: boolean): Promise<unknown>;
   listFiles(): Promise<unknown>;
   readFile(path: string): Promise<unknown>;
+  writeFile(path: string, before: string, text: string): Promise<unknown>;
   readStep(stepId: string): Promise<unknown>;
   previewStep(stepId: string, changes: ItemChange[]): Promise<unknown>;
   sendMessage(message: string): Promise<unknown>;
@@ -362,6 +374,17 @@ export interface AppBridge {
   /** The files of the working copy of the opened folder. */
   listFiles(): Promise<FileList>;
   readFile(path: string): Promise<FileContentResult>;
+  /**
+   * Writes what the user typed in the working copy, never in their own file.
+   * `before` is the content it was typed on, as it was read: refused with
+   * `file-changed` if it is no longer that. `text` may have only `\n`: the file
+   * keeps its line endings. Gives the file as it is now.
+   */
+  writeFile(
+    path: string,
+    before: string,
+    text: string,
+  ): Promise<FileContentResult>;
   /** What the model was given in a step of the opened folder. */
   readStep(stepId: string): Promise<StepContextResult>;
   /** Changes nothing and sends nothing to the model. */

@@ -4,14 +4,18 @@ import { join } from "node:path";
 import {
   acceptBlock,
   acceptFile,
+  lineOrigins,
   listChanges,
+  readProjectFile,
   rejectBlock,
   useOriginal,
+  writeProjectFile,
   type Decision,
   type FileChange,
   type ReviewFolders,
   type StepLog,
 } from "@mane/core";
+import type { LineOrigin } from "@mane/shared";
 import * as z from "zod";
 import { baseDir, workingCopyDir } from "./projects.js";
 
@@ -38,7 +42,9 @@ export async function readNotices(
 }
 
 async function addNotice(dataDir: string, sessionId: string, notice: string) {
-  const notices = [...(await readNotices(dataDir, sessionId)), notice];
+  const known = await readNotices(dataDir, sessionId);
+  if (known.includes(notice)) return;
+  const notices = [...known, notice];
   await writeFile(noticeFile(dataDir, sessionId), JSON.stringify(notices));
 }
 
@@ -62,9 +68,52 @@ export async function clearNotices(
 export function noticeText(notices: readonly string[]): string | undefined {
   if (notices.length === 0) return undefined;
   return [
-    "Note from the app: the user did not keep some of your changes. The files no longer contain them.",
+    "Note from the app: the files changed after your last step, because of the user.",
     ...notices,
   ].join("\n\n");
+}
+
+/** Without the text: it could be a file that is switched off. */
+const editedNotice = (path: string) =>
+  `The user changed ${path}. Read it again before editing it.`;
+
+function revisionsOf(log: StepLog, sessionId: string, path: string) {
+  const head = log.headStep(sessionId)?.id ?? null;
+  return log.listFileRevisions(sessionId, head, path);
+}
+
+const hasUserEdits = (log: StepLog, sessionId: string, path: string) =>
+  revisionsOf(log, sessionId, path).some(({ stepId }) => stepId === null);
+
+async function originsOf(
+  { copy }: ReviewFolders,
+  log: StepLog,
+  sessionId: string,
+  path: string,
+): Promise<LineOrigin[]> {
+  const file = await readProjectFile(copy, path);
+  if (file.kind === "binary") return [];
+  const head = log.headStep(sessionId)?.id ?? null;
+  return lineOrigins(log, sessionId, head, path, file.content);
+}
+
+/** Keeps what the user typed: in the copy, in the log and for the agent. */
+export async function writeUserText(
+  dataDir: string,
+  log: StepLog,
+  sessionId: string,
+  path: string,
+  before: string,
+  text: string,
+): Promise<void> {
+  const copy = workingCopyDir(dataDir, sessionId);
+  const edit = await writeProjectFile(copy, path, before, text);
+  if (edit.before === edit.after) return;
+  log.addUserEdit(sessionId, edit.path, edit.before, edit.after);
+  // Before the first step there is nothing the agent could remember.
+  if (log.headStep(sessionId)) {
+    await addNotice(dataDir, sessionId, editedNotice(edit.path));
+  }
 }
 
 function foldersOf(
@@ -103,7 +152,18 @@ export async function decideBlock(
     log.addAcceptance(sessionId, path);
     return;
   }
-  const lines = await rejectBlock(folders, path, blockId);
+  const before = await originsOf(folders, log, sessionId, path);
+  const { lines, startLine } = await rejectBlock(folders, path, blockId);
+  const written = before.slice(startLine - 1, startLine - 1 + lines.length);
+  const ofUser =
+    lines.length > 0
+      ? written.some((origin) => origin.editedByUser)
+      : hasUserEdits(log, sessionId, path);
+  if (ofUser) {
+    // Not the changes of the agent, or not only: it is not told they were.
+    await addNotice(dataDir, sessionId, editedNotice(path));
+    return;
+  }
   const shown = lines.slice(0, MAX_NOTICE_LINES).join("\n");
   const more = lines.length > MAX_NOTICE_LINES ? "\n…" : "";
   await addNotice(

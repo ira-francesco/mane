@@ -174,6 +174,28 @@ export class AppController {
       : { kind: "error", error: errorOf(reply, "file-failed") };
   }
 
+  /** Only when the agent is not changing the files, like a decision. */
+  async writeFile(
+    path: string,
+    before: string,
+    text: string,
+  ): Promise<FileContentResult> {
+    if (!this.#project) return { kind: "error", error: "no-project" };
+    if (this.#busy) return { kind: "error", error: "turn-running" };
+    this.#forgetChanges();
+    const reply = await this.#agent.request({
+      type: "write-file",
+      sessionId: this.#project.id,
+      path,
+      before,
+      text,
+    });
+    this.#forgetChanges();
+    return reply.type === "file-read"
+      ? reply.file
+      : { kind: "error", error: errorOf(reply, "write-failed") };
+  }
+
   async readStep(stepId: string): Promise<StepContextResult> {
     if (!this.#project) return { kind: "error", error: "no-project" };
     const reply = await this.#agent.request({

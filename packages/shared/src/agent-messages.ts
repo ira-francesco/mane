@@ -9,6 +9,7 @@ import {
   decisionSchema,
   itemChangesSchema,
   fileChangeSchema,
+  fileTextSchema,
   messageSchema,
   projectSchema,
   readableFileSchema,
@@ -41,6 +42,14 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
     requestId: z.string(),
     sessionId: z.uuid(),
     path: relativePathSchema,
+  }),
+  z.strictObject({
+    type: z.literal("write-file"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    path: relativePathSchema,
+    before: fileTextSchema,
+    text: fileTextSchema,
   }),
   z.strictObject({
     type: z.literal("read-step"),
@@ -191,6 +200,8 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
       "accepted-later",
       "accepted-elsewhere",
       "branch-failed",
+      "file-changed",
+      "write-failed",
     ]),
   }),
 ]);

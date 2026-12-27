@@ -7,6 +7,7 @@ import {
   AnthropicModelClient,
   BlockNotFoundError,
   ConflictError,
+  FileChangedError,
   findGit,
   lineOrigins,
   listFiles,
@@ -27,6 +28,7 @@ import {
   decideBlock,
   sessionChanges,
   useDiskFile,
+  writeUserText,
 } from "./reviews.js";
 import { loadScriptedModel } from "./scripted-model.js";
 import {
@@ -135,6 +137,15 @@ async function answer(
       const file = await readFile(data, request.sessionId, request.path);
       return { type: "file-read", requestId, file };
     }
+    case "write-file": {
+      const { sessionId, path, before, text } = request;
+      if (agent.turn) {
+        return { type: "request-failed", requestId, error: "turn-running" };
+      }
+      await writeUserText(data, log, sessionId, path, before, text);
+      const file = await readFile(data, sessionId, path);
+      return { type: "file-read", requestId, file };
+    }
     case "read-step": {
       const context = stepContext(log, request.sessionId, request.stepId);
       return { type: "step-read", requestId, context };
@@ -200,6 +211,7 @@ const FAILURES = {
   "open-folder": "folder-failed",
   "list-files": "files-failed",
   "read-file": "file-failed",
+  "write-file": "write-failed",
   "read-step": "step-failed",
   "preview-step": "step-failed",
   "restart-from": "step-failed",
@@ -213,6 +225,7 @@ const FAILURES = {
 
 function failureOf(request: Request, error: unknown) {
   if (error instanceof OverlappingFoldersError) return "folder-overlaps";
+  if (error instanceof FileChangedError) return "file-changed";
   if (error instanceof ConflictError) return "conflict";
   if (error instanceof BlockNotFoundError) return "block-changed";
   return FAILURES[request.type];
@@ -237,6 +250,13 @@ async function reply(request: Request, data: string): Promise<void> {
       error: failureOf(request, error),
     });
   }
+}
+
+function startLater(sessionId: string, message: string, data: string): void {
+  queue = queue.then(() => {
+    // Not waited for: a turn must not hold back what is asked meanwhile.
+    void startTurn(sessionId, message, data);
+  });
 }
 
 /** Not in the queue: a slow network must not hold back the files. */
@@ -266,7 +286,8 @@ process.parentPort.on("message", ({ data }: { data: unknown }) => {
       void checkKey(message.data);
       break;
     case "send-message":
-      void startTurn(message.data.sessionId, message.data.message, dataDir);
+      // After what is being written: the step must start from those files.
+      startLater(message.data.sessionId, message.data.message, dataDir);
       break;
     case "cancel-turn":
       agent.turn?.abort();

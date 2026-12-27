@@ -17,6 +17,7 @@ import {
   sendMessageArgumentsSchema,
   setApiKeyArgumentsSchema,
   useDiskFileArgumentsSchema,
+  writeFileArgumentsSchema,
 } from "@mane/shared";
 import {
   app,
@@ -243,6 +244,9 @@ async function start(): Promise<void> {
   handle(IPC.listFiles, noArgumentsSchema, () => controller.listFiles());
   handle(IPC.readFile, readFileArgumentsSchema, (path) =>
     controller.readFile(path),
+  );
+  handle(IPC.writeFile, writeFileArgumentsSchema, (path, before, text) =>
+    controller.writeFile(path, before, text),
   );
   handle(IPC.readStep, readStepArgumentsSchema, (stepId) =>
     controller.readStep(stepId),

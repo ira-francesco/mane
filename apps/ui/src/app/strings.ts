@@ -82,6 +82,9 @@ export const STRINGS = {
     "accepted-elsewhere":
       "You accepted changes that this branch does not have. Your files stay as they are, but those changes will be there to decide again: accepting takes them out of your files, rejecting keeps them.",
     "branch-failed": "The branch could not be read.",
+    "file-changed":
+      "The file changed while you were writing: what you typed is not saved.",
+    "write-failed": "What you typed could not be saved.",
   } satisfies Record<CommandError, string>,
   branches: "Branches",
   branch: "Branch",

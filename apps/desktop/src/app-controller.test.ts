@@ -329,6 +329,38 @@ describe("closing", () => {
   });
 });
 
+describe("writing in a file", () => {
+  const written = {
+    type: "file-read",
+    file: { kind: "text", content: "mine", origins: [] },
+  };
+
+  it("makes the known list of changes old", async () => {
+    const { controller, answer } = await withOpenProject();
+    const listing = controller.listChanges();
+    await answer({ type: "changes-listed", changes: [] });
+    await listing;
+    expect(controller.canClose()).toBe(true);
+    const writing = controller.writeFile("a.ts", "", "mine");
+    // At once: the window could be closed while it is being saved.
+    expect(controller.canClose()).toBe(false);
+    await answer(written);
+    expect(await writing).toEqual(written.file);
+    expect(controller.canClose()).toBe(false);
+  });
+
+  it("is refused during a turn", async () => {
+    const { controller, children } = await withOpenProject();
+    controller.sendMessage("Change it");
+    const sent = children[0]?.sent.length;
+    expect(await controller.writeFile("a.ts", "", "mine")).toEqual({
+      kind: "error",
+      error: "turn-running",
+    });
+    expect(children[0]?.sent).toHaveLength(sent ?? 0);
+  });
+});
+
 describe("a turn", () => {
   const step = {
     id: "step-1",
