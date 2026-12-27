@@ -356,6 +356,53 @@ test("a missing Git is explained", async () => {
   ).toBeDisabled();
 });
 
+test("the files have an icon for their type, in one colour", async () => {
+  const project = join(base, "icons");
+  await mkdir(join(project, "src"), { recursive: true });
+  const names =
+    "a.ts a.js a.tsx a.json a.html a.css a.scss a.less a.md a.py a.png a.svg a.toml a.yml a.xml .gitignore package.json Dockerfile a.sh a.sql LICENSE a.java a.rs a.csv";
+  for (const name of [...names.split(" "), "plain.bin"]) {
+    await writeFile(join(project, name), "x\n");
+  }
+  await writeFile(join(project, "src", "b.ts"), "x\n");
+
+  await launch();
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  const files = page.getByRole("region", { name: "Files" });
+  await expect(files.locator("svg.type")).toHaveCount(names.split(" ").length);
+  await expect(
+    files.getByRole("button", { name: "plain.bin" }).locator("svg.type"),
+  ).toHaveCount(0);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const colors = await files.locator("svg.type").evaluateAll((icons) => {
+      const { getComputedStyle } = globalThis as unknown as {
+        getComputedStyle: (element: unknown) => { fill: string };
+      };
+      return [...new Set(icons.map((icon) => getComputedStyle(icon).fill))];
+    });
+    expect(colors).toHaveLength(1);
+    // The panel is short: a few pictures to see them all.
+    for (const [index, name] of [
+      "src",
+      "a.py",
+      "a.ts",
+      "plain.bin",
+    ].entries()) {
+      await files
+        .getByRole("button", { name, exact: true })
+        .scrollIntoViewIfNeeded();
+      await files.screenshot({
+        path: test
+          .info()
+          .outputPath(`icons-${colorScheme}-${String(index + 1)}.png`),
+      });
+    }
+  }
+});
+
 test("an opened folder shows its files and their content", async () => {
   const project = join(base, "my-project");
   await mkdir(join(project, "src"), { recursive: true });

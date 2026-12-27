@@ -40,6 +40,10 @@ I nomi sono gli stessi nei due temi, cambiano i valori. Il tema segue il sistema
 - L'ombra dice che qualcosa sta sopra il resto. I pannelli fissi hanno solo il bordo. `shadow-md` per menu e notifiche, `shadow-lg` per i dialoghi, sempre su `raised`.
 - `shadow-focus` si mostra con `:focus-visible`. Dove verrebbe tagliato (righe, schede, editor) lo sostituisce un contorno interno dello stesso colore.
 
+## Icone dei file
+
+Nell'albero la forma dice il tipo di file, il colore no: sono tutte `text-muted`. I colori originali di Seti UI comprendono l'arancione, riservato alla causa, e distrarrebbero dalle righe aggiunte e tolte. Le forme (licenza MIT, inclusa) sono in `apps/ui/src/file-icons`; un tipo senza icona mostra il foglio.
+
 ## Carattere
 
 Schibsted Grotesk (licenza OFL, inclusa in `apps/ui/src/fonts`) nei pesi 400, 500 e 700. Il codice usa il monospaziato del sistema. Per il marchio vale `brand/LEGGIMI.md`.

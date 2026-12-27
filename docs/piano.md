@@ -87,6 +87,8 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: con `npm start` icona e simbolo si vedono in chiaro e in scuro; Francesco approva gli screenshot.
 - [x] **3.5d Design system,** prima del 3.5b: colori, spazi, angoli, ombre e carattere di `docs/design.md` in tutta l'app, editor compreso. Le funzioni non cambiano.
   Verifica: un test controlla i contrasti e che i componenti non abbiano colori propri; Francesco approva gli screenshot in chiaro, in scuro e con la finestra piccola.
+- [x] **3.5e Icone dei file:** nell'albero ogni tipo di file comune ha la sua icona, presa da Seti UI, in un solo colore neutro. Gli altri tengono il foglio; schede e cartelle non cambiano.
+  Verifica: un test controlla quale icona tocca a ogni nome e che il colore sia uno solo; Francesco approva gli screenshot in chiaro e in scuro.
 - [ ] **3.6 Pacchetti** per Windows, macOS e Linux con GitHub Actions. Le icone sono in `brand/`; su Linux va passata anche alla finestra, che ora la riceve solo quando l'app parte dal sorgente.
   Verifica: l'app installata su un computer pulito si apre e completa una modifica.
 - [ ] **3.7 Preparazione alla pubblicazione:** README in inglese con problema, video breve, installazione, avviso sull'app non firmata, avvio dal sorgente, limiti e ispirazioni; licenza; controllo che nella cronologia Git non ci siano segreti.

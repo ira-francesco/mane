@@ -9,6 +9,7 @@ import {
   untracked,
 } from "@angular/core";
 import type { FileChange } from "@mane/shared";
+import { fileShape } from "./file-icons";
 import { countLines, fileRows, foldersOf, type FileRow } from "./file-rows";
 import { STRINGS } from "./strings";
 import { visibleText } from "./visible-text";
@@ -34,13 +35,19 @@ import { visibleText } from "./visible-text";
                 <path d="M3 3l4 4-4 4" />
               }
             </svg>
-            <svg viewBox="0 0 14 14" aria-hidden="true">
-              @if (row.folder) {
-                <path d="M1.5 11.5v-9h4l1.5 2h5.5v7z" />
-              } @else {
-                <path d="M3 1.5h5l3 3v8H3zM8 1.5v3h3" />
-              }
-            </svg>
+            @if (!row.folder && shape(row.name); as outline) {
+              <svg class="type" viewBox="5 5 22 22" aria-hidden="true">
+                <path [attr.d]="outline" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 14 14" aria-hidden="true">
+                @if (row.folder) {
+                  <path d="M1.5 11.5v-9h4l1.5 2h5.5v7z" />
+                } @else {
+                  <path d="M3 1.5h5l3 3v8H3zM8 1.5v3h3" />
+                }
+              </svg>
+            }
             <span class="name cut">{{ visible(row.name) }}</span>
             @if (counts().get(row.path); as count) {
               <span class="counts" [attr.aria-label]="describe(count)">
@@ -92,6 +99,12 @@ import { visibleText } from "./visible-text";
       stroke: var(--text-muted);
       stroke-width: 1.4;
     }
+    .type {
+      fill: var(--text-muted);
+      stroke: none;
+      /* The widest shapes go a little over the edge. */
+      overflow: visible;
+    }
     .arrow {
       width: 10px;
       margin-right: calc(-1 * var(--space-1));
@@ -124,6 +137,7 @@ export class FileTree {
   readonly openFile = output<string>();
   protected readonly strings = STRINGS;
   protected readonly visible = visibleText;
+  protected readonly shape = fileShape;
   protected readonly open = signal<ReadonlySet<string>>(new Set());
   protected readonly rows = computed(() => fileRows(this.files(), this.open()));
   protected readonly counts = computed(
