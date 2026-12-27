@@ -98,11 +98,29 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 **Fermati qui.** Pubblicazione.
 
+## Fase 4. Confronto
+
+La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e senza un elemento e si contano gli errori. Per ora solo la **prova rapida**; quella completa si decide dopo il 4.5.
+
+- [x] **4.1 Calcolo in `core`:** ripetizioni con e senza l'elemento, conteggi, verdetto, arresto anticipato.
+  Verifica: test con il modello finto su ogni esito, risposte inutilizzabili e annullamento compresi.
+- [ ] **4.2 Registro e costi:** ogni prova salvata con la richiesta esatta, contata nei limiti di spesa, separata da passi e rami.
+  Verifica: la richiesta salvata è identica a quella inviata; dopo una prova rami e file sono quelli di prima.
+- [ ] **4.3 Interfaccia:** "Test this item" su un elemento spento, regola che parte dalla riga scelta, costo stimato con conferma, avanzamento, annulla, risultato con i conteggi.
+  Verifica: il percorso completo passa in Playwright, senza rete.
+- [ ] **4.4 Arancione** su elemento e filo, solo con esito "causa probabile".
+  Verifica: un test controlla che con gli altri esiti non compaia; Francesco approva gli screenshot in chiaro e in scuro.
+- [ ] **4.5 Prova vera** sui 5 casi della fase 0. **A pagamento:** la lancia Francesco o serve il suo ok.
+  Verifica: il colpevole emerge in almeno 4 casi su 5. Poi si decide sulla prova completa.
+- [ ] **4.6 Sessione registrata** con la prova dentro (**a pagamento**), README e versione 0.2.0.
+  Verifica: si segue senza chiave e senza rete, e la release è pronta in bozza.
+
+**Fermati qui.** Fine della fase 4.
+
 ## Dopo la pubblicazione
 
 Da dettagliare quando ci arriviamo.
 
-- [ ] **Fase 4. Confronto:** la fase 0 è riuscita (4 casi su 5). L'elemento che la prova indica come causa si segna con l'arancione del marchio
 - [ ] **Demo online:** la stessa interfaccia con `RecordedBridge`, 2 o 3 sessioni registrate, codice inventato e nessuna chiamata al modello
 - [ ] **Case study** per il portfolio, a partire da `docs/diario.md`
 

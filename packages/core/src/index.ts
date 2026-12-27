@@ -29,6 +29,17 @@ export {
   type RequestParts,
 } from "./context.js";
 export {
+  runComparison,
+  type ComparisonOptions,
+  type ComparisonResult,
+  type Counts,
+  type Group,
+  type MistakeRule,
+  type Outcome,
+  type Trial,
+  type Verdict,
+} from "./comparison.js";
+export {
   compareBranch,
   listBranches,
   switchBranch,

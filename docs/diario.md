@@ -136,3 +136,7 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Licenza MIT** (3.7), scelta da Francesco. Scartata Apache 2.0: la clausola sui brevetti qui serve poco.
 - **La GIF del README la crea uno script** (3.7), dalla sessione registrata. Scartato un video girato a mano: sarebbe da rifare a ogni cambio dell'interfaccia. Il puntatore è disegnato, perché le immagini della pagina non lo contengono.
 - **La release nasce in bozza.** Scartata la pubblicazione automatica: prima serve una modifica vera nell'app installata, che il flusso non può provare.
+- **Fase 4: prima la prova rapida** (piano approvato da Francesco). Scartato costruire subito anche quella completa: fino a 20 passi per ripetizione, in dieci copie di lavoro. Si decide dopo i numeri veri (4.5).
+- **L'errore lo riconosce una regola di testo** (4.1), cercata solo nel codice scritto e senza badare agli spazi. Scartato un secondo modello come giudice: costa e può sbagliare anche lui.
+- **La risposta originale non conta tra le ripetizioni** (4.1): è stata scelta perché sbagliata, e gonfierebbe il risultato. Costo: una richiesta in più.
+- **Una risposta senza codice gioca contro la conclusione** (4.1): con l'elemento non conta come errore, senza l'elemento sì. Scartato ignorarla: 5 su 5 contro 0 su 0 sembrerebbe una causa.

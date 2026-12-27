@@ -282,10 +282,13 @@ Il testo originale resta in `content`, quello nuovo va in `editedText` e non pu�
 
 ## Confronto (fase 4)
 
-- **Prova rapida:** ripete solo la richiesta del passo. **Prova completa:** riparte dal passo in cui l'elemento è entrato e lascia proseguire l'agente, ogni volta in una copia di lavoro propria.
-- Fino a 5 ripetizioni con l'elemento e 5 senza. Il gruppo di controllo si riusa: provare `m` elementi costa al massimo `5 + 5m` ripetizioni.
+- **Prova rapida** (`runComparison`): ripete solo la richiesta del passo. Non esegue strumenti e non tocca file né passi. Ciò che il modello ha scritto dopo aver letto l'elemento resta nella richiesta: il risultato lo ricorda.
+- **Prova completa,** da decidere dopo il 4.5: riparte dal passo in cui l'elemento è entrato e lascia proseguire l'agente, ogni volta in una copia di lavoro propria.
+- Fino a 5 ripetizioni con l'elemento e 5 senza, tre richieste alla volta, un elemento per volta. Prima quelle con l'elemento. La risposta salvata nel passo non conta: è stata scelta perché sbagliata.
+- Si guarda solo il codice scritto con `edit_file`, senza badare agli spazi. Una risposta senza codice, o troncata, è inutilizzabile e gioca sempre contro la conclusione.
+- Una richiesta fallita ferma la prova: con meno risposte da un lato il confronto non sarebbe equo.
 - L'esito è una regola scelta dall'utente: il codice contiene, o non contiene, un testo.
-- Con uno scarto inferiore a 4 su 5 il risultato è "non conclusivo". Ci si ferma quando 4 non è più raggiungibile.
+- Con uno scarto inferiore a 4 su 5 il risultato è "non conclusivo"; se con l'elemento l'errore non torna quasi mai, è "non si è ripetuto". Ci si ferma quando 4 non è più raggiungibile.
 - Mostra sempre i conteggi. Scrivi "causa probabile", mai "causa".
 - Prima di partire mostra il costo stimato e chiedi conferma.
 
