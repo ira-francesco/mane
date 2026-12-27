@@ -81,10 +81,10 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 - [ ] **3.5 Esempio guida completo con Playwright**, dalla riga al nuovo ramo.
 - [ ] **3.5b Sessione registrata:** "Try a recorded session" al primo avvio, con `RecordedBridge`, un progetto inventato e una sessione vera del modello, compreso il secondo ramo. La stessa registrazione servirà alla demo online. Il pulsante compare solo da qui in poi.
   Verifica: senza chiave e senza rete si va dalla riga al confronto dei rami; nessuna chiamata al modello.
-- [ ] **3.5c Marchio nell'app:** icona della finestra, simbolo e nome al primo avvio in chiaro e in scuro, `favicon.svg` nella pagina. I file sono in `brand/`, le regole in `brand/LEGGIMI.md`. Le icone dei pacchetti si collegano nel 3.6, il logo nel README nel 3.7.
+- [ ] **3.5c Marchio nell'app:** icona della finestra, simbolo e nome al primo avvio in chiaro e in scuro, simbolo piccolo nell'intestazione, `favicon.svg` nella pagina. I file sono in `brand/`, le regole in `brand/LEGGIMI.md`. Le icone dei pacchetti si collegano nel 3.6, il logo nel README nel 3.7.
   L'arancione `#FF6A1A` resta solo nel logo: nell'interfaccia arriva con la fase 4, per l'elemento che la prova indica come causa. I fili restano gialli (`--saffron`).
   Verifica: con `npm start` icona e simbolo si vedono in chiaro e in scuro; Francesco approva gli screenshot.
-- [ ] **3.6 Pacchetti** per Windows, macOS e Linux con GitHub Actions.
+- [ ] **3.6 Pacchetti** per Windows, macOS e Linux con GitHub Actions. Le icone sono in `brand/`; su Linux va passata anche alla finestra, che ora la riceve solo quando l'app parte dal sorgente.
   Verifica: l'app installata su un computer pulito si apre e completa una modifica.
 - [ ] **3.7 Preparazione alla pubblicazione:** README in inglese con problema, video breve, installazione, avviso sull'app non firmata, avvio dal sorgente, limiti e ispirazioni; licenza; controllo che nella cronologia Git non ci siano segreti.
   Verifica: una persona che non conosce il progetto riesce ad avviarlo seguendo solo il README.

@@ -27,6 +27,7 @@ import {
   type StepPreviewResult,
 } from "@mane/shared";
 import { APP_BRIDGE } from "./app-bridge";
+import { BRAND } from "./brand";
 import { BranchCompare } from "./branch-compare";
 import { BranchList } from "./branch-list";
 import { ChangeNotices } from "./change-notices";
@@ -86,6 +87,8 @@ const SAVE_EVERY_MS = 500;
   template: `
     <aside class="left" id="side" [class.shown]="sideShown()">
       <header>
+        <!-- Simplified for small sizes, and on its own ground: one for both themes. -->
+        <img [src]="brand.smallMark" alt="" width="20" height="20" />
         <h1>{{ appName }}</h1>
         <button
           class="btn bare cut"
@@ -491,6 +494,10 @@ const SAVE_EVERY_MS = 500;
       height: 36px;
       padding: 0 6px 0 14px;
     }
+    header img {
+      flex: none;
+      margin-right: 3px;
+    }
     h1 {
       margin-right: 4px;
       font-size: 17px;
@@ -699,6 +706,7 @@ export class Workspace {
   /** Another folder. */
   readonly openFolder = output();
   protected readonly appName = APP_NAME;
+  protected readonly brand = BRAND;
   protected readonly steps = computed(() => this.state().steps);
   protected readonly turn = computed(() => this.state().turn);
   /** Without a key it can be tried: the answer says what is missing. */

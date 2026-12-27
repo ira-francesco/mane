@@ -14,6 +14,7 @@ import {
   expect,
   test,
   type ElectronApplication,
+  type Locator,
   type Page,
 } from "@playwright/test";
 
@@ -221,6 +222,53 @@ test("a folder is opened without a key, asked at the first message", async () =>
   );
   await page.getByRole("button", { name: "Send" }).click();
   await expect(steps()).toHaveCount(1);
+});
+
+test("the brand is shown in light and dark", async () => {
+  const project = join(base, "my-project");
+  await mkdir(project);
+  await launch();
+  /** The address of an image, once it is really drawn. */
+  const drawn = (image: Locator) =>
+    image.evaluate((element) => {
+      const { currentSrc, naturalWidth } = element as unknown as {
+        currentSrc: string;
+        naturalWidth: number;
+      };
+      return naturalWidth > 0 ? currentSrc : "";
+    });
+  const logo = page
+    .getByRole("heading", { name: "Mane", exact: true })
+    .getByRole("img");
+  for (const [colorScheme, file] of [
+    ["light", /\/logo-(?!dark)[^/]*\.svg$/],
+    ["dark", /\/logo-dark[^/]*\.svg$/],
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect.poll(() => drawn(logo)).toMatch(file);
+    await page.screenshot({
+      path: test.info().outputPath(`start-${colorScheme}.png`),
+    });
+  }
+  const icon = await page.evaluate(async () => {
+    const { document } = globalThis as unknown as {
+      document: { querySelector(selector: string): { href: string } };
+    };
+    const { href } = document.querySelector("link[rel=icon]");
+    return (await fetch(href)).headers.get("Content-Type");
+  });
+  expect(icon).toBe("image/svg+xml");
+
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  const mark = page.locator("app-workspace header img");
+  await expect.poll(() => drawn(mark)).toMatch(/\/favicon[^/]*\.svg$/);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.screenshot({
+      path: test.info().outputPath(`open-${colorScheme}.png`),
+    });
+  }
 });
 
 test("a missing Git is explained", async () => {

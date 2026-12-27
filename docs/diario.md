@@ -116,3 +116,5 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **All'agente si dice quale file è cambiato, non come.** Scartato mandare le differenze: un file spento rientrerebbe da lì. Costo: una lettura in più.
 - **I file con caratteri nascosti restano in sola lettura.** Nell'editor sono scritti per esteso (`⟨U+200B⟩`). Scartato riconvertirli al salvataggio: non si distinguerebbero da chi scrive davvero quel testo.
 - **Il clic sulla riga apre ancora il passo, anche scrivendo,** per scelta di Francesco; da tastiera Ctrl+Invio. Tab scrive il rientro e Ctrl+M lo libera, come in VS Code: da tastiera si deve poter uscire dall'editor.
+- **Logo e favicon si importano dal codice,** direttamente da `brand/` (3.5c). Angular non copia file fuori da `apps/ui`. Scartata una seconda copia lì dentro: prima o poi sarebbe diversa dalla prima.
+- **Nell'intestazione il simbolo ha il suo fondo scuro** (`favicon.svg`): sotto i 24 px serve la versione semplificata, che non ha una variante per il tema scuro. Scartato disegnarne una noi.

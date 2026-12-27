@@ -5,6 +5,7 @@ import {
   output,
 } from "@angular/core";
 import { APP_NAME, type AppState } from "@mane/shared";
+import { BRAND } from "./brand";
 import { KeySettings } from "./key-settings";
 import { STRINGS } from "./strings";
 import { strandPath, strandWidths } from "./strand-shapes";
@@ -20,7 +21,15 @@ const HEIGHT = 240;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
-      <h1>{{ appName }}</h1>
+      <h1>
+        <picture>
+          <source
+            [srcset]="brand.logoDark"
+            media="(prefers-color-scheme: dark)"
+          />
+          <img [src]="brand.logo" [alt]="appName" width="148" height="40" />
+        </picture>
+      </h1>
       <h2>{{ strings.tagline }}</h2>
       <p class="muted">{{ strings.intro }}</p>
       <section>
@@ -76,11 +85,11 @@ const HEIGHT = 240;
       font-size: 14.5px;
       line-height: 20px;
     }
-    h1 {
-      font-size: 18px;
+    h1 img {
+      display: block;
     }
     h2 {
-      margin-top: 12px;
+      margin-top: 24px;
       font-size: 32px;
       line-height: 36px;
       font-weight: 600;
@@ -161,6 +170,7 @@ export class FirstStart {
   readonly canOpen = input.required<boolean>();
   readonly openFolder = output();
   protected readonly appName = APP_NAME;
+  protected readonly brand = BRAND;
   protected readonly strings = STRINGS;
   protected readonly strands = exampleStrands();
 }

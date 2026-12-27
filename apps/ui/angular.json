@@ -16,7 +16,7 @@
             "tsConfig": "tsconfig.app.json",
             "outputPath": "dist/ui",
             "styles": ["src/styles.css"],
-            "loader": { ".ttf": "file" }
+            "loader": { ".ttf": "file", ".svg": "file" }
           },
           "configurations": {
             "production": {
