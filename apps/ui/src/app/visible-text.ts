@@ -20,3 +20,13 @@ export function visibleText(text: string): string {
 export function hasHiddenText(lines: readonly string[]): boolean {
   return lines.some((line) => visibleText(line) !== line);
 }
+
+/** Where the hidden characters of a text with `\n` are. */
+export function hiddenRanges(text: string): { start: number; end: number }[] {
+  return [...text.matchAll(HIDDEN)]
+    .filter(([character]) => character !== "\n")
+    .map(({ index, 0: character }) => ({
+      start: index,
+      end: index + character.length,
+    }));
+}

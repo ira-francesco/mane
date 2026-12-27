@@ -28,7 +28,7 @@ App desktop con una finestra, che deve sembrare prima di tutto un editor. Al pri
 | Pannello | Contenuto |
 | --- | --- |
 | Sinistra: file e conversazione | In alto l'albero dei file, con le righe aggiunte e tolte accanto ai nomi; in basso messaggi e passi, ramo attivo, altri rami, campo per scrivere all'agente |
-| Centro: codice | Il file intero, con le modifiche dell'agente evidenziate dentro; "Accetta tutto" per il file, Accetta e Rifiuta per ogni blocco |
+| Centro: codice | Il file intero, con le modifiche dell'agente evidenziate dentro; "Accetta tutto" per il file, Accetta e Rifiuta per ogni blocco. Ci si può scrivere, tranne mentre l'agente lavora: le righe dell'utente hanno un segno diverso |
 | Destra: contesto | Si apre solo da una riga scritta dall'agente o da un passo. Elementi inviati al modello in quel passo, con interruttore e dimensione in token; pulsante "Riparti da qui" |
 
 I fili tra la riga e il contesto dicono quanto è lungo ogni testo e quali sono nuovi in quel passo, mai quanto ha influito: non lo sappiamo. La chat non è la protagonista: l'utente parte dal codice sbagliato, non dalla conversazione.

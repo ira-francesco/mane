@@ -189,6 +189,11 @@ Un errore dello strumento torna al modello come `tool_result` con `is_error: tru
 - All'apertura, i file si copiano nella cartella dati dell'app (`app.getPath('userData')`), **fuori** dal progetto dell'utente.
 - Si escludono: `.git`, `node_modules`, ciò che è in `.gitignore`, link simbolici, file oltre 1 MB, segreti (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`).
 - L'agente lavora solo sulla copia, quindi può proseguire prima che l'utente approvi.
+- **Anche l'utente scrive nella copia,** mai nell'originale (`writeProjectFile`), solo in file che ci sono già e non durante un turno. Ciò che scrive diventa un blocco come gli altri: arriva all'originale con Accetta, e con Rifiuta si toglie.
+- L'editor conosce solo `\n`. Le righe non toccate conservano il loro fine riga, quelle nuove prendono il più comune del file; il BOM resta. Se il file non è più quello su cui si è scritto, non si scrive nulla e si avvisa.
+- Un file con caratteri nascosti è in sola lettura: nell'editor sono scritti per esteso, e si salverebbero così. Da ciò che si incolla si tolgono.
+- **Salvataggio automatico** (`DraftSaver`): il primo carattere subito, così l'app sa che c'è qualcosa da decidere prima di chiudere; gli altri ogni mezzo secondo, e sempre prima di un'azione (messaggio, decisione, ripartenza, cambio di ramo, altro file). Se non riesce, l'azione non parte.
+- All'agente si dice quali file l'utente ha modificato, **senza il testo**: potrebbe essere un file spento. Vale anche se si rifiuta un blocco con righe dell'utente.
 - Per ogni file c'è una **versione concordata** (`base/`), all'inizio uguale alla copia. Ciò che differisce tra questa e la copia è da decidere, diviso in blocchi. L'identificatore di un blocco dipende dal contenuto: uno vecchio viene rifiutato.
 - Le decisioni si prendono a turno concluso. **Accetta** scrive il blocco nel file originale e nella versione concordata. **Rifiuta** lo toglie dalla copia e lo segnala all'agente nel messaggio successivo, come elemento `user` separato (`rejected-changes`); l'avviso resta finché un passo che lo contiene non riesce.
 - **Conflitto:** "Usa il file su disco" scarta, dopo conferma, le modifiche dell'agente a quel file. Se il file in mezzo è di quelli esclusi dalla copia, il suo contenuto **non** entra: si toglie solo il file dell'agente.
@@ -212,11 +217,12 @@ Per ogni file si tiene un `LineOrigin` per riga. Dopo ogni modifica si confronta
 - righe invariate: ereditano l'origine
 - righe aggiunte o cambiate dall'agente: prendono il passo corrente
 - righe corrette dall'utente: tengono il passo della riga che sostituiscono, con `editedByUser: true`; quelle che aggiunge non hanno passo
+- righe spostate dall'utente: tengono chi le ha scritte, con `editedByUser: true`
 - righe ripristinate da un rifiuto o dal file su disco: riprendono l'origine che avevano prima
 
-L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro, lungo il ramo del passo indicato. Se il testo trovato dall'agente è diverso da quello che aveva lasciato, in mezzo è intervenuto l'utente. Il confronto ignora i fine riga.
+L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro, lungo il ramo del passo indicato. Quelle dell'agente stanno in `edits`; quelle scritte dall'utente nell'editor in `user_edits`, con il passo attivo in quel momento (i salvataggi di seguito restano una modifica sola). Se il testo è cambiato senza nessuna delle due, è stato un rifiuto o il file preso dal disco. Il confronto ignora i fine riga.
 
-**Nella finestra.** `readFile` restituisce il testo e le origini calcolate su quel testo: chiederle a parte potrebbe dare origini di una versione diversa. Si sceglie una riga con il clic o con Invio, nei blocchi da approvare e nel file intero; le righe tolte non si scelgono, perché nella copia non ci sono più. Compare una frase sull'origine e il passo si evidenzia nell'elenco. Se l'agente non ha scritto la riga ma l'ha spostata, si apre il passo che l'ha spostata.
+**Nella finestra.** `readFile` restituisce il testo e le origini calcolate su quel testo: chiederle a parte potrebbe dare origini di una versione diversa. Si sceglie una riga con il clic o con Ctrl+Invio (Invio va a capo), nei blocchi da approvare e nel file intero; le righe tolte non si scelgono, perché nella copia non ci sono più. Compare una frase sull'origine e il passo si evidenzia nell'elenco. Se l'agente non ha scritto la riga ma l'ha spostata, si apre il passo che l'ha spostata.
 
 **Righe spostate.** Si confronta il file all'inizio e alla fine del passo. Un gruppo di righe tolto e aggiunto identico altrove tiene chi l'ha scritto e segna `movedAtStep`, se ha almeno 20 lettere o cifre e la corrispondenza è una sola. Tra file diversi, in passi diversi o con un rientro diverso, vale il passo che ha incollato.
 

@@ -167,7 +167,7 @@ export const STRINGS = {
   restartNote:
     "Asks the model again from this step, on a new branch. The files of the agent go back to how they were.",
   restartAnyway: "Restart anyway",
-  chooseFile: "Choose a file to read it.",
+  chooseFile: "Choose a file to read or edit it.",
   binaryFile: "This is a binary file and cannot be shown.",
   messageLabel: "Message to the agent",
   messagePlaceholder: "Ask the agent for a change",
@@ -194,6 +194,18 @@ export const STRINGS = {
     byUser: "written by you",
     thenByUser: "then changed by you",
   },
+  linesByYou: "Written by you",
+  linesByAgent: "Written by the agent",
+  readOnly: "This cannot be edited.",
+  readOnlyNow: "Wait: the files are being changed.",
+  readOnlyHidden:
+    "Read only: this file has invisible characters, which could be lost.",
+  hiddenRemoved: "Invisible characters were taken out of what you added.",
+  toggleTab: "Use Tab to write or to move",
+  tabWrites: "Tab indents (Ctrl+M)",
+  tabLeaves: "Tab moves on (Ctrl+M)",
+  tryAgain: "Try again",
+  discardTyped: "Discard what I typed",
   accept: "Accept",
   acceptAll: "Accept all",
   hiddenCharacters:
@@ -206,7 +218,8 @@ export const STRINGS = {
     "You already have a file here that the agent cannot see (ignored by Git or too large). Nothing can be written over it.",
   dropAgentFile: "Drop the agent's file",
   confirmDropAgentFile: "Drop the file of the agent? Yours stays private.",
-  confirmUseDiskFile: "Drop the changes of the agent to this file?",
+  confirmUseDiskFile:
+    "Drop the changes to this file, both yours and those of the agent?",
   confirmDrop: "Drop them",
   openAnyway: "Open anyway",
   closeWarning:

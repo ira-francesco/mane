@@ -115,6 +115,7 @@ test("the window can only call the named functions", async () => {
     "setApiKey",
     "switchBranch",
     "useDiskFile",
+    "writeFile",
   ]);
 });
 
@@ -292,10 +293,6 @@ test("an opened folder shows its files and their content", async () => {
     )
     .toBe("loaded");
   await page.keyboard.press("Escape");
-  // The editor is read only.
-  await editor.locator(".view-line").first().click();
-  await page.keyboard.type("x");
-  await expect(editor.locator(".view-line").first()).not.toContainText("x;");
   await files.getByRole("button", { name: "logo.bin" }).click();
   await expect(page.getByRole("main")).toContainText("binary file");
 
@@ -789,7 +786,7 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   await codeLine.filter({ hasText: "BehaviorSubject<string" }).click();
   await expect(main).toContainText(written);
   await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+Enter");
   await expect(main).toContainText("Line 3: written at step 2");
   // The other file: one line was already there, one is of the third step.
   await inTree("index.ts").click();
@@ -801,7 +798,7 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   // A line of the user has no context: its place goes back to the code.
   await expect(context).toBeHidden();
   await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+Enter");
   await expect(main).toContainText("Line 2: written at step 3");
   await expect(current).toContainText("Edited src/app/index.ts");
   // A step can also be chosen in the list, without a line.
@@ -941,6 +938,139 @@ test("starting again from a step makes a new branch from its files", async () =>
   await expect(editorLine()).toContainText("three");
   expect(await original()).toContain("two");
   await page.screenshot({ path: test.info().outputPath("branches.png") });
+});
+
+test("what the user writes is saved in the copy, and told apart", async () => {
+  const project = join(base, "my-project");
+  await mkdir(project);
+  const before = "const a = 'one';\r\nlast();\r\n";
+  await writeFile(join(project, "a.ts"), before);
+  await writeFile(join(project, "b.ts"), "b\u200B();\n");
+  const script = join(base, "script.json");
+  await writeFile(
+    script,
+    JSON.stringify({ delayMs: 0, responses: [...SCRIPT, SCRIPT[2]] }),
+  );
+  await launch({ MANE_FAKE_MODEL: script });
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  await page.getByRole("button", { name: "a.ts" }).click();
+  const original = () => readFile(join(project, "a.ts"), "utf8");
+  const copy = async () => readFile(await copiedFile(), "utf8");
+  const main = page.getByRole("main");
+  const lines = page.locator(".monaco-editor .view-line");
+  const mine = page.locator(".own-bar");
+  const context = page.getByRole("complementary", { name: "Context" });
+
+  // Before the agent did anything. Enter writes, and Tab too.
+  await lines.nth(1).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.type("mine();");
+  await page.keyboard.press("Enter");
+  await expect(mine).toHaveCount(1);
+  await expect(block(2)).toHaveCount(1);
+  expect(await copy()).toBe("const a = 'one';\r\nmine();\r\nlast();\r\n");
+  expect(await original()).toBe(before);
+  await page.keyboard.press("ArrowUp");
+  await expect(main).toContainText("Line 2: written by you");
+  // The caret and the undo steps are still there after saving.
+  // The text and the new line are more than one step.
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Control+z");
+  await expect(mine).toHaveCount(0);
+  await expect.poll(copy).toBe(before);
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Control+y");
+  await expect(mine).toHaveCount(1);
+
+  // The keyboard can leave the editor when asked.
+  await expect(main).toContainText("Tab indents");
+  await page.keyboard.press("Control+m");
+  await expect(main).toContainText("Tab moves on");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".monaco-editor.focused")).toHaveCount(0);
+  await lines.first().click();
+  await page.keyboard.press("Control+m");
+  await expect(main).toContainText("Tab indents");
+
+  // The agent changes another line: each one keeps its author.
+  await ask("Change the value");
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
+  await expect(lines.first()).toContainText("two");
+  await expect(page.locator(".added-bar")).toHaveCount(1);
+  await expect(mine).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath("authors.png") });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: test.info().outputPath("authors-dark.png") });
+  await page.emulateMedia({ colorScheme: "light" });
+  await lines.first().click();
+  await expect(main).toContainText("Line 1: written at step 2");
+  await expect(context).toBeVisible();
+
+  // Sent at once: what was just typed goes with it, and the agent is told.
+  await lines.nth(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" // secret");
+  await ask("Go on");
+  await expect(steps()).toHaveCount(4);
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
+  const sent = JSON.stringify(savedRequest(4));
+  expect(sent).toContain("The user changed a.ts");
+  expect(sent).not.toContain("secret");
+  expect(await copy()).toContain("last(); // secret\r\n");
+  expect(await original()).toBe(before);
+
+  // What cannot be seen is not written, nor a file that has some.
+  await lines.nth(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText("\u200B!");
+  await expect(main.getByText("Invisible characters were taken")).toBeVisible();
+  await expect.poll(copy).toContain("// secret!\r\n");
+  await inTree("b.ts").click();
+  await expect(main).toContainText("Read only");
+  await lines.first().click();
+  await page.keyboard.type("x");
+  await expect(lines.first()).toHaveText("b⟨U+200B⟩();");
+
+  // Only accepting reaches the file of the user.
+  await inTree("a.ts").click();
+  await page.getByRole("button", { name: "Accept all" }).click();
+  await expect(page.locator("app-file-tree .counts")).toHaveCount(0);
+  expect(await original()).toBe(
+    "const a = 'two';\r\nmine();\r\nlast(); // secret!\r\n",
+  );
+
+  // Closing right after a character: there is something to decide.
+  await lines.first().click();
+  await page.keyboard.type("x");
+  await pressClose();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("what cannot be saved is kept, or discarded when asked", async () => {
+  await openWithModel(0);
+  await expect(editorLine()).toContainText("one");
+  // Another program changes the copy: nothing is written over it.
+  await writeFile(await copiedFile(), "other();\n");
+  await editorLine().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.type("mine ");
+  const problem = page.getByText("what you typed is not saved");
+  await expect(problem).toBeVisible();
+  // Neither a message nor another file leaves it behind.
+  await ask("Change the value");
+  await expect(problem).toBeVisible();
+  await expect(steps()).toHaveCount(0);
+  await expect(editorLine()).toContainText("mine");
+  expect(await readFile(await copiedFile(), "utf8")).toBe("other();\n");
+  await page.getByRole("button", { name: "Discard what I typed" }).click();
+  await expect(editorLine()).toContainText("other");
+  await expect(problem).toHaveCount(0);
 });
 
 /** What the close button of the window does. */

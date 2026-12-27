@@ -85,3 +85,27 @@ export function lineEndings(content: string): "LF" | "CRLF" | "LF, CRLF" {
   if (windows === 0) return "LF";
   return windows === all.length ? "CRLF" : "LF, CRLF";
 }
+
+/** The lines written or changed by the user, from 1. */
+export function ownLines(origins: readonly LineOrigin[]): Set<number> {
+  return new Set(
+    origins.flatMap((origin, index) =>
+      origin.editedByUser ? [index + 1] : [],
+    ),
+  );
+}
+
+/** Groups `count` lines from `first` on: those of the user, and the others. */
+export function splitByAuthor(
+  first: number,
+  count: number,
+  own: ReadonlySet<number>,
+): { first: number; last: number; own: boolean }[] {
+  const runs: { first: number; last: number; own: boolean }[] = [];
+  for (let line = first; line < first + count; line++) {
+    const run = runs.at(-1);
+    if (run?.own === own.has(line)) run.last = line;
+    else runs.push({ first: line, last: line, own: own.has(line) });
+  }
+  return runs;
+}

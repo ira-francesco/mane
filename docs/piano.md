@@ -76,7 +76,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: un file spento non torna con `read_file` né con `search`.
 - [x] **3.4 Vista dei rami** e confronto affiancato.
   Verifica: si passa da un ramo all'altro e si vedono le differenze.
-- [ ] **3.4b Scrivere nel file:** l'utente modifica la copia di lavoro nell'editor, non durante un turno. Le sue modifiche si distinguono da quelle dell'agente e arrivano all'originale solo con Accetta.
+- [x] **3.4b Scrivere nel file:** l'utente modifica la copia di lavoro nell'editor, non durante un turno. Le sue modifiche si distinguono da quelle dell'agente e arrivano all'originale solo con Accetta.
   Verifica: invarianti 3 e 4 ancora valide, e l'origine delle righe scritte dall'utente è giusta.
 - [ ] **3.5 Esempio guida completo con Playwright**, dalla riga al nuovo ramo.
 - [ ] **3.5b Sessione registrata:** "Try a recorded session" al primo avvio, con `RecordedBridge`, un progetto inventato e una sessione vera del modello, compreso il secondo ramo. La stessa registrazione servirà alla demo online. Il pulsante compare solo da qui in poi.
@@ -102,6 +102,8 @@ Da dettagliare quando ci arriviamo.
 ## Idee rimandate
 
 - **Secondo esempio per la demo:** l'agente dichiara "loaded only once", ma due chiamate a `list()` prima della risposta fanno partire `load()` due volte, e una lista vuota si ricarica sempre. Da provare con il modello vero: serve sapere se il controllo `length === 0` arriva davvero da `orders-old.service.ts`.
+- **Creare, rinominare e cancellare file** dall'editor: per ora si scrive solo in quelli che ci sono.
+- **Annulla che resta** passando da un file all'altro: oggi si perde cambiando scheda.
 - **Colori della sintassi nei blocchi da approvare.**
 - **Riprendere una sessione** riaprendo la stessa cartella (da decidere: modifiche non approvate e file cambiati nel frattempo).
 - **Pulizia delle vecchie copie di lavoro:** ogni apertura ne crea una e nessuna viene cancellata.

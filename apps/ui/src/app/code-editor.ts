@@ -12,11 +12,11 @@ import {
   viewChild,
 } from "@angular/core";
 import type { Decision } from "@mane/shared";
-import type { PlacedBlock } from "./line-text";
+import { splitByAuthor, type PlacedBlock } from "./line-text";
 import { followTheme, monaco } from "./monaco";
 import { visibleLines } from "./request-text";
 import { STRINGS } from "./strings";
-import { visibleText } from "./visible-text";
+import { hiddenRanges, visibleText } from "./visible-text";
 
 const LINE_HEIGHT = 20;
 /** Room above the first line for the buttons of a block that starts there. */
@@ -37,8 +37,9 @@ interface ShownBlock extends PlacedBlock {
 }
 
 /**
- * A whole file, read only, with the changes of the agent inside it. The blocks
- * are ours: Monaco only draws them, so what is decided is what is shown.
+ * A whole file with the changes to decide inside it. The blocks are ours: Monaco
+ * only draws them, so what is decided is what is shown. What the user types is
+ * given out: who uses this saves it.
  */
 @Component({
   selector: "app-code-editor",
@@ -50,7 +51,8 @@ interface ShownBlock extends PlacedBlock {
   template: `
     <div #editor class="editor"></div>
     <div class="layer">
-      @for (shown of shownBlocks(); track shown.block.id) {
+      <!-- While typing the blocks are those of the text before. -->
+      @for (shown of typing() ? [] : shownBlocks(); track shown.block.id) {
         <div
           class="decide"
           role="group"
@@ -143,6 +145,13 @@ export class CodeEditor implements OnInit, OnDestroy {
   /** What is still to decide in this file. */
   readonly blocks = input<readonly PlacedBlock[]>([]);
   readonly disabled = input(false);
+  readonly editable = input(false);
+  /** Said to who types when it is not. */
+  readonly whyNot = input("");
+  /** What is typed is not in `content` and `blocks` yet. */
+  readonly typing = input(false);
+  /** The lines the user wrote or changed, from 1. */
+  readonly ownLines = input<ReadonlySet<number>>(new Set());
   readonly canAccept = input(true);
   /** The line whose step is shown, from 1. */
   readonly chosenLine = input<number | null>(null);
@@ -150,6 +159,12 @@ export class CodeEditor implements OnInit, OnDestroy {
   /** The number of the line the user chose, from 1. */
   readonly chooseLine = output<number>();
   readonly caretMoved = output<Caret>();
+  /** The whole text, with `\n`, after each change of the user. */
+  readonly typed = output<string>();
+  /** Some hidden characters were taken out of what the user pasted. */
+  readonly cleaned = output();
+  /** Whether Tab goes to the next control instead of writing. */
+  readonly tabLeaves = output<boolean>();
   /** The name of the language, for the status bar. */
   readonly language = output<string>();
   /** Where the chosen line is on the screen; `null` without one. */
@@ -177,12 +192,26 @@ export class CodeEditor implements OnInit, OnDestroy {
   #decorations!: monaco.editor.IEditorDecorationsCollection;
   #zones: string[] = [];
   #shownPath: string | null = null;
+  /** Chosen by the user, for when the file can be written. */
+  readonly #tabMoves = signal(false);
   readonly #ready = signal(false);
 
   constructor() {
     effect(() => {
       if (!this.#ready()) return;
       this.#editor.updateOptions({ wordWrap: this.wrap() ? "on" : "off" });
+    });
+    effect(() => {
+      if (!this.#ready()) return;
+      const editable = this.editable();
+      // The keyboard must always be able to leave a file that is only read.
+      const tabFocusMode = !editable || this.#tabMoves();
+      this.#editor.updateOptions({
+        readOnly: !editable,
+        readOnlyMessage: { value: this.whyNot() || STRINGS.readOnly },
+        tabFocusMode,
+      });
+      this.tabLeaves.emit(tabFocusMode);
     });
     // In this order: the lines first, then what is drawn on them.
     effect(() => {
@@ -192,7 +221,7 @@ export class CodeEditor implements OnInit, OnDestroy {
     effect(() => {
       if (!this.#ready()) return;
       this.content();
-      this.#draw(this.blocks(), this.chosenLine());
+      this.#draw(this.blocks(), this.chosenLine(), this.ownLines());
       this.#place();
     });
   }
@@ -203,8 +232,12 @@ export class CodeEditor implements OnInit, OnDestroy {
     this.#editor = monaco.editor.create(this.host().nativeElement, {
       model: null,
       readOnly: true,
-      // The keyboard must be able to leave the editor.
       tabFocusMode: true,
+      // Without the language services it would only suggest words at random.
+      quickSuggestions: false,
+      suggestOnTriggerCharacters: false,
+      wordBasedSuggestions: "off",
+      dropIntoEditor: { enabled: false },
       automaticLayout: true,
       fontFamily: styles.getPropertyValue("--mono"),
       fontSize: 13,
@@ -242,12 +275,27 @@ export class CodeEditor implements OnInit, OnDestroy {
     editor.addAction({
       id: "mane.show-origin",
       label: STRINGS.showOrigin,
-      keybindings: [monaco.KeyCode.Enter],
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
       contextMenuGroupId: "navigation",
       run: () => {
         const position = editor.getPosition();
         if (position) this.chooseLine.emit(position.lineNumber);
       },
+    });
+    // The Ctrl key on every system: Cmd+M and Win+M minimize the window.
+    const ctrl = navigator.userAgent.includes("Mac")
+      ? monaco.KeyMod.WinCtrl
+      : monaco.KeyMod.CtrlCmd;
+    editor.addAction({
+      id: "mane.toggle-tab",
+      label: STRINGS.toggleTab,
+      keybindings: [ctrl | monaco.KeyCode.KeyM],
+      run: () => {
+        this.#tabMoves.update((moves) => !moves);
+      },
+    });
+    editor.onDidChangeModelContent(() => {
+      this.#receiveTyped();
     });
     editor.onDidChangeCursorPosition(({ position }) => {
       this.#moveCaret(position);
@@ -274,9 +322,17 @@ export class CodeEditor implements OnInit, OnDestroy {
     this.#editor.dispose();
   }
 
-  protected describe({ block }: PlacedBlock): string {
-    if (block.removed.length === 0) return "";
-    return `${STRINGS.removes}: ${block.removed.map(visibleText).join("\n")}`;
+  protected describe({ block, line }: PlacedBlock): string {
+    const authors = new Set(
+      splitByAuthor(line, block.added.length, this.ownLines()).map((run) =>
+        run.own ? STRINGS.linesByYou : STRINGS.linesByAgent,
+      ),
+    );
+    const removed = block.removed.map(visibleText).join("\n");
+    return [
+      ...authors,
+      ...(removed ? [`${STRINGS.removes}: ${removed}`] : []),
+    ].join(". ");
   }
 
   /** The keyboard reached the buttons of a block that may be out of sight. */
@@ -315,19 +371,53 @@ export class CodeEditor implements OnInit, OnDestroy {
     this.caretMoved.emit({ line: lineNumber, column });
   }
 
+  /** The model was changed by the user: the app replaces it as a whole. */
+  #receiveTyped(): void {
+    const model = this.#editor.getModel();
+    if (!model) return;
+    const text = model.getValue();
+    const hidden = hiddenRanges(text);
+    if (hidden.length === 0) {
+      this.typed.emit(text);
+      return;
+    }
+    // They would be written without being seen. Taken out after this event,
+    // which cannot change the model; then this runs again.
+    queueMicrotask(() => {
+      if (model.isDisposed() || model.getValue() !== text) return;
+      this.#editor.executeEdits(
+        "mane.hidden",
+        hidden.map(({ start, end }) => ({
+          range: monaco.Range.fromPositions(
+            model.getPositionAt(start),
+            model.getPositionAt(end),
+          ),
+          text: "",
+        })),
+      );
+      this.cleaned.emit();
+    });
+  }
+
   #show(path: string, content: string): void {
     const editor = this.#editor;
+    // What is approved must look like what gets written.
+    const text = visibleLines(content.replace(/^\uFEFF/, ""));
+    // What the user typed, now saved: the caret and the undo steps stay.
+    if (path === this.#shownPath && editor.getModel()?.getValue() === text) {
+      return;
+    }
     // The same file read again stays where it was.
     const view = path === this.#shownPath ? editor.saveViewState() : null;
     this.#shownPath = path;
     editor.getModel()?.dispose();
-    // What is approved must look like what gets written.
-    const text = visibleLines(content.replace(/^\uFEFF/, ""));
     const model = monaco.editor.createModel(
       text,
       undefined,
       monaco.Uri.file(path),
     );
+    // On Windows a single line would make it `\r\n`.
+    model.setEOL(monaco.editor.EndOfLineSequence.LF);
     // Its yellow would look like the thread, and its green is too light.
     model.updateOptions({
       bracketColorizationOptions: {
@@ -343,20 +433,28 @@ export class CodeEditor implements OnInit, OnDestroy {
     this.language.emit(known?.aliases?.[0] ?? id);
   }
 
-  #draw(blocks: readonly PlacedBlock[], chosen: number | null): void {
+  #draw(
+    blocks: readonly PlacedBlock[],
+    chosen: number | null,
+    own: ReadonlySet<number>,
+  ): void {
     const editor = this.#editor;
     const last = editor.getModel()?.getLineCount() ?? 1;
-    const decorations: monaco.editor.IModelDeltaDecoration[] = blocks
-      .filter(({ block }) => block.added.length > 0)
-      .map(({ block, line }) => ({
-        range: new monaco.Range(line, 1, line + block.added.length - 1, 1),
-        options: {
-          isWholeLine: true,
-          className: "added-line",
-          marginClassName: "added-line",
-          linesDecorationsClassName: "added-bar",
-        },
-      }));
+    const decorations: monaco.editor.IModelDeltaDecoration[] = blocks.flatMap(
+      ({ block, line }) =>
+        splitByAuthor(line, block.added.length, own).map((run) => ({
+          range: new monaco.Range(run.first, 1, run.last, 1),
+          options: {
+            isWholeLine: true,
+            className: "added-line",
+            marginClassName: "added-line",
+            linesDecorationsClassName: run.own ? "own-bar" : "added-bar",
+            linesDecorationsTooltip: run.own
+              ? STRINGS.linesByYou
+              : STRINGS.linesByAgent,
+          },
+        })),
+    );
     if (chosen !== null && chosen <= last) {
       decorations.push({
         range: new monaco.Range(chosen, 1, chosen, 1),

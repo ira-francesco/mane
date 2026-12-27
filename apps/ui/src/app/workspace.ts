@@ -14,6 +14,7 @@ import {
 import {
   APP_NAME,
   type AppState,
+  type ChangeList,
   type CommandError,
   type CommandResult,
   type ComparisonResult,
@@ -31,6 +32,7 @@ import { BranchList } from "./branch-list";
 import { ChangeNotices } from "./change-notices";
 import { CodeEditor, type Caret } from "./code-editor";
 import { ContextPanel } from "./context-panel";
+import { DraftSaver } from "./draft-saver";
 import { FileTree } from "./file-tree";
 import { formatCost } from "./format-cost";
 import { KeySettings } from "./key-settings";
@@ -38,6 +40,7 @@ import {
   describeOrigin,
   lineEndings,
   linesOf,
+  ownLines,
   placeBlocks,
   stepOf,
 } from "./line-text";
@@ -46,12 +49,15 @@ import { ResizeHandle } from "./resize-handle";
 import { StepList } from "./step-list";
 import { Strands } from "./strands";
 import { STRINGS } from "./strings";
-import { visibleText } from "./visible-text";
+import { hasHiddenText, visibleText } from "./visible-text";
 
 interface OpenedFile {
   path: string;
   result: FileContentResult;
 }
+
+/** The least time between two savings of what the user types. */
+const SAVE_EVERY_MS = 500;
 
 /**
  * An opened folder: files and conversation, the code, and what the model was
@@ -89,7 +95,7 @@ interface OpenedFile {
             visible(project().name) + ', ' + strings.openAnother
           "
           [disabled]="!canOpen()"
-          (click)="openFolder.emit()"
+          (click)="leaveFolder()"
         >
           {{ opening() ? strings.opening : visible(project().name) }}
         </button>
@@ -232,7 +238,7 @@ interface OpenedFile {
               <button
                 type="button"
                 [attr.aria-label]="strings.close + ' ' + visible(path)"
-                (click)="closeTab(path)"
+                (click)="leaveTab(path)"
               >
                 ×
               </button>
@@ -309,6 +315,30 @@ interface OpenedFile {
             />
           }
         } @else if (selected() !== null) {
+          @if (saveError(); as code) {
+            <div class="notice" role="alert">
+              <p>{{ strings.errors[code] }}</p>
+              <button
+                class="btn main"
+                type="button"
+                [disabled]="locked()"
+                (click)="saveAgain()"
+              >
+                {{ strings.tryAgain }}
+              </button>
+              <button
+                class="btn"
+                type="button"
+                [disabled]="locked()"
+                (click)="discardTyped()"
+              >
+                {{ strings.discardTyped }}
+              </button>
+            </div>
+          }
+          @if (cleaned()) {
+            <p class="notice" role="alert">{{ strings.hiddenRemoved }}</p>
+          }
           @if (reviewError(); as code) {
             <p class="notice" role="alert">{{ strings.errors[code] }}</p>
           }
@@ -331,7 +361,16 @@ interface OpenedFile {
                   [disabled]="busy()"
                   [canAccept]="!change()?.conflict"
                   [chosenLine]="chosenLine()"
-                  (chooseLine)="chosenLine.set($event)"
+                  [editable]="editable()"
+                  [whyNot]="
+                    hidden() ? strings.readOnlyHidden : strings.readOnlyNow
+                  "
+                  [typing]="typing()"
+                  [ownLines]="own()"
+                  (typed)="receiveTyped($event)"
+                  (cleaned)="cleaned.set(true)"
+                  (tabLeaves)="tabLeaves.set($event)"
+                  (chooseLine)="chooseLine($event)"
                   (caretMoved)="caret.set($event)"
                   (language)="language.set($event)"
                   (chosenAt)="chosenAt.set($event)"
@@ -357,6 +396,15 @@ interface OpenedFile {
           comparison() ? "" : caretText()
         }}</span>
         @if (!comparison() && fileInfo(); as info) {
+          @if (!rawRequest()) {
+            <span class="wide">{{
+              hidden()
+                ? strings.readOnlyHidden
+                : tabLeaves()
+                  ? strings.tabLeaves
+                  : strings.tabWrites
+            }}</span>
+          }
           <span
             >{{ strings.lineShort }} {{ caret().line }},
             {{ strings.columnShort }} {{ caret().column }}</span
@@ -391,7 +439,7 @@ interface OpenedFile {
             [context]="result.context"
             [steps]="steps()"
             [rawOpen]="rawOpen()"
-            (toggleRaw)="rawOpen.set(!rawOpen())"
+            (toggleRaw)="toggleRaw()"
             (closed)="closeContext()"
             [changes]="itemChanges()"
             (changeItem)="changeItem($event.itemId, $event.change)"
@@ -717,7 +765,8 @@ export class Workspace {
   readonly #origin = computed(() => this.#originOf(this.chosenLine()));
   /** Who wrote the line of the caret. */
   protected readonly caretText = computed(() => {
-    if (this.rawOpen()) return "";
+    // While typing the origins are those of the text before.
+    if (this.rawOpen() || this.typing()) return "";
     const { line } = this.caret();
     const origin = this.#originOf(line);
     if (!origin) return "";
@@ -787,10 +836,49 @@ export class Workspace {
     const status = this.steps().find((step) => step.id === id)?.status;
     return id === null ? null : `${id} ${status ?? ""}`;
   });
+  /** What is typed is not in `opened` and `changes` yet. */
+  protected readonly typing = signal(false);
+  protected readonly saveError = signal<CommandError | null>(null);
+  protected readonly cleaned = signal(false);
+  protected readonly tabLeaves = signal(false);
+  /** An action that needs everything saved is going on. */
+  readonly #acting = signal(false);
+  /** How many times the files are being read again. */
+  readonly #refreshing = signal(0);
+  /** Characters that are only spelled out on the screen: not to be saved so. */
+  protected readonly hidden = computed(() => {
+    const result = this.opened()?.result;
+    return result?.kind === "text" && hasHiddenText(linesOf(result.content));
+  });
+  protected readonly own = computed(() => {
+    const result = this.opened()?.result;
+    return ownLines(result?.kind === "text" ? result.origins : []);
+  });
   protected readonly deciding = signal(false);
   protected readonly busy = computed(
     () => this.deciding() || this.turn()?.status === "running",
   );
+  /** The files may change under what is typed, or must be steady. */
+  protected readonly locked = computed(
+    () =>
+      this.busy() ||
+      this.switching() ||
+      this.restarting() ||
+      this.opening() ||
+      this.#acting() ||
+      this.#refreshing() > 0,
+  );
+  protected readonly editable = computed(
+    () => !this.locked() && !this.hidden(),
+  );
+  readonly #saver = new DraftSaver({
+    write: (path, before, text) => this.#bridge.writeFile(path, before, text),
+    onSettled: (path, result) => this.#showSaved(path, result),
+    onFailed: (error) => {
+      this.saveError.set(error);
+    },
+    waitMs: SAVE_EVERY_MS,
+  });
   protected readonly settings =
     viewChild.required<ElementRef<HTMLElement>>("settings");
   protected readonly reviewError = signal<CommandError | null>(null);
@@ -832,6 +920,93 @@ export class Workspace {
     });
   }
 
+  protected receiveTyped(text: string): void {
+    this.typing.set(true);
+    this.saveError.set(null);
+    this.cleaned.set(false);
+    this.#saver.type(text);
+  }
+
+  /** Text, origins and blocks change together, or the marks would blink. */
+  async #showSaved(path: string, result: FileContentResult): Promise<void> {
+    const id = this.projectId();
+    const shown = this.opened();
+    let list: ChangeList | null = null;
+    try {
+      list = await this.#bridge.listChanges();
+    } catch (error) {
+      console.error(error);
+      this.reviewError.set("review-failed");
+    }
+    // Something else was opened, or typed, in the meantime.
+    if (id !== this.projectId() || shown !== this.opened()) return;
+    if (this.#saver.hasMore) return;
+    if (list) {
+      this.changes.set(list.changes);
+      this.reviewError.set(list.error);
+    }
+    this.#leaveLine();
+    this.opened.set({ path, result });
+    this.typing.set(false);
+  }
+
+  /** Does something once what was typed is saved. If it cannot be, nothing. */
+  async #afterSaving(action: () => unknown): Promise<void> {
+    if (!this.typing()) {
+      await action();
+      return;
+    }
+    if (this.#acting()) return;
+    this.#acting.set(true);
+    try {
+      if (await this.#saver.flush()) await action();
+    } finally {
+      this.#acting.set(false);
+    }
+  }
+
+  protected saveAgain(): void {
+    this.saveError.set(null);
+    void this.#afterSaving(() => undefined);
+  }
+
+  protected discardTyped(): void {
+    const path = this.selected();
+    this.saveError.set(null);
+    this.typing.set(false);
+    // Not the text of before: the editor must go back to what is in the file.
+    this.opened.set(null);
+    if (path !== null) void this.#read(path, this.projectId());
+  }
+
+  protected chooseLine(line: number): void {
+    void this.#afterSaving(() => {
+      this.chosenLine.set(line);
+    });
+  }
+
+  protected toggleRaw(): void {
+    void this.#afterSaving(() => {
+      this.rawOpen.set(!this.rawOpen());
+    });
+  }
+
+  protected leaveFolder(): void {
+    void this.#afterSaving(() => {
+      this.openFolder.emit();
+    });
+  }
+
+  protected leaveTab(path: string): void {
+    if (path !== this.selected()) {
+      this.closeTab(path);
+      return;
+    }
+    void this.#afterSaving(() => {
+      this.closeTab(path);
+    });
+  }
+
   #originOf(line: number | null) {
     const result = this.opened()?.result;
     if (line === null || result?.kind !== "text") return null;
@@ -853,7 +1028,7 @@ export class Workspace {
     if (path !== this.selected()) return;
     const next = left[Math.min(index, left.length - 1)];
     if (next !== undefined) {
-      this.openFile(next);
+      this.#open(next);
       return;
     }
     this.#leaveLine();
@@ -899,12 +1074,19 @@ export class Workspace {
   }
 
   protected openFile(path: string): void {
+    void this.#afterSaving(() => {
+      this.#open(path);
+    });
+  }
+
+  #open(path: string): void {
     this.comparison.set(null);
     this.rawOpen.set(false);
     if (path !== this.selected()) {
       this.#leaveLine();
       this.opened.set(null);
       this.reviewError.set(null);
+      this.cleaned.set(false);
     }
     this.sideShown.set(false);
     if (!this.tabs().includes(path)) this.tabs.set([...this.tabs(), path]);
@@ -917,9 +1099,13 @@ export class Workspace {
     textarea: HTMLTextAreaElement,
   ): Promise<void> {
     event.preventDefault();
-    const message = textarea.value.trim();
-    if (!message || !this.canSend()) return;
+    if (textarea.value.trim() === "" || !this.canSend()) return;
     this.sendError.set(null);
+    await this.#afterSaving(() => this.#send(textarea));
+  }
+
+  async #send(textarea: HTMLTextAreaElement): Promise<void> {
+    const message = textarea.value.trim();
     try {
       const { error } = await this.#bridge.sendMessage(message);
       this.sendError.set(error);
@@ -931,7 +1117,11 @@ export class Workspace {
     }
   }
 
-  protected async restart(confirmed: boolean): Promise<void> {
+  protected restart(confirmed: boolean): void {
+    void this.#afterSaving(() => this.#restart(confirmed));
+  }
+
+  async #restart(confirmed: boolean): Promise<void> {
     const id = this.selectedStep();
     if (id === null) return;
     this.restarting.set(true);
@@ -950,7 +1140,11 @@ export class Workspace {
     this.restarting.set(false);
   }
 
-  protected async switchBranch(id: string, confirmed: boolean): Promise<void> {
+  protected switchBranch(id: string, confirmed: boolean): void {
+    void this.#afterSaving(() => this.#switchBranch(id, confirmed));
+  }
+
+  async #switchBranch(id: string, confirmed: boolean): Promise<void> {
     this.switching.set(true);
     this.switchError.set(null);
     this.comparison.set(null);
@@ -965,7 +1159,11 @@ export class Workspace {
     this.switching.set(false);
   }
 
-  protected async compare(id: string): Promise<void> {
+  protected compare(id: string): void {
+    void this.#afterSaving(() => this.#compare(id));
+  }
+
+  async #compare(id: string): Promise<void> {
     const number = this.branches().findIndex((one) => one.id === id) + 1;
     this.sideShown.set(false);
     let result: ComparisonResult;
@@ -991,14 +1189,18 @@ export class Workspace {
 
   /** Exactly the blocks on the screen: if there are others, none is taken. */
   protected acceptAll(): void {
-    const path = this.selected();
-    const ids = this.placed().map(({ block }) => block.id);
-    if (path === null || ids.length === 0) return;
-    void this.#review(() => this.#bridge.acceptFile(path, ids));
+    void this.#afterSaving(async () => {
+      const path = this.selected();
+      const ids = this.placed().map(({ block }) => block.id);
+      if (path === null || ids.length === 0) return;
+      await this.#review(() => this.#bridge.acceptFile(path, ids));
+    });
   }
 
   protected useDisk(path: string): void {
-    void this.#review(() => this.#bridge.useDiskFile(path));
+    void this.#afterSaving(() =>
+      this.#review(() => this.#bridge.useDiskFile(path)),
+    );
   }
 
   async #review(command: () => Promise<CommandResult>): Promise<void> {
@@ -1031,6 +1233,15 @@ export class Workspace {
 
   /** Reads the list and the open file again, without closing anything. */
   async #refresh(id: string): Promise<void> {
+    this.#refreshing.update((count) => count + 1);
+    try {
+      await this.#readAll(id);
+    } finally {
+      this.#refreshing.update((count) => count - 1);
+    }
+  }
+
+  async #readAll(id: string): Promise<void> {
     try {
       const list = await this.#bridge.listFiles();
       if (id !== this.projectId()) return;
@@ -1064,6 +1275,9 @@ export class Workspace {
     this.rawOpen.set(false);
     this.changes.set([]);
     this.reviewError.set(null);
+    this.saveError.set(null);
+    this.cleaned.set(false);
+    this.typing.set(false);
     try {
       const list = await this.#bridge.listFiles();
       // Another folder may have been opened while waiting.
@@ -1121,6 +1335,8 @@ export class Workspace {
     }
     // A later click or another folder makes this answer old.
     if (id !== this.projectId() || path !== this.selected()) return;
+    // What is typed is newer: it will be saved, or refused.
+    if (this.typing()) return;
     // The same number may now be another line.
     const old = this.opened()?.result;
     if (
@@ -1129,6 +1345,7 @@ export class Workspace {
     ) {
       this.#leaveLine();
     }
+    if (result.kind === "text") this.#saver.open(path, result.content);
     this.opened.set({ path, result });
   }
 }

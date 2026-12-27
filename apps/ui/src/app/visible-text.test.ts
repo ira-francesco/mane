@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasHiddenText, visibleText } from "./visible-text";
+import { hasHiddenText, hiddenRanges, visibleText } from "./visible-text";
 
 describe("visibleText", () => {
   it.each([
@@ -22,5 +22,14 @@ describe("visibleText", () => {
 
   it("tells whether a block has hidden characters", () => {
     expect(hasHiddenText(["fine", "not\u200Bfine"])).toBe(true);
+  });
+});
+
+describe("hiddenRanges", () => {
+  it("finds them, but not the ends of the lines", () => {
+    expect(hiddenRanges("a\n\u200Bb\t\n\u{E0041}")).toEqual([
+      { start: 2, end: 3 },
+      { start: 6, end: 8 },
+    ]);
   });
 });
