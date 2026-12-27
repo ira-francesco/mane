@@ -52,7 +52,11 @@ Si pubblica alla fine della fase 3. La fase 4 si costruisce solo se `prova/prova
 - Account, salvataggio nel cloud, aggiornamenti automatici
 - Autocompletamento e altre funzioni da IDE
 
-**Regola di scelta:** una funzione entra solo se aiuta a capire o correggere l'agente.
+**Regola di scelta** per la prima versione: una funzione entra solo se aiuta a capire o correggere l'agente.
+
+## Dopo la prima versione
+
+Mane dovrà diventare anche un editor completo: terminale, MCP e le funzioni di un editor classico. Non entrano prima della pubblicazione (fine della fase 3). Il terminale e gli strumenti MCP possono avere effetti che il ripristino dei file non annulla: prima di aggiungerli va deciso come mantenere l'invariante 3 e le regole di sicurezza.
 
 ## Strumenti simili
 
@@ -65,3 +69,7 @@ Servono per orientarsi e per dichiarare le ispirazioni nel README.
 | [agent-replay](https://github.com/krishddd/Trajectory_Causal_Attribution) | Prove ripetute | Singoli elementi di contesto |
 | [AgentTM](https://github.com/Jyotishmoy12/AgentTM) | Stato dei file prima e dopo | Stato salvato a ogni passo |
 | [pi](https://www.mariozechner.at/posts/2025-11-30-pi-coding-agent/) | Nucleo piccolo, contesto osservabile | Contesto visibile accanto al codice |
+| [git-ai](https://github.com/git-ai-project/git-ai) e [Cursor Blame](https://www.learncursor.dev/learn/cursor-for-teams/enterprise-compliance-monitoring) | Dalla riga alla sua origine (fanno già questo) | La richiesta esatta del passo, da correggere e rilanciare |
+| Checkpoint di [Claude Code](https://ecomlabs.dev/blog/claude-code-rewind-checkpoints-guide) e [Cursor](https://dev.to/attilaalbert/claude-code-vs-cursor-checkpoints-how-each-one-undoes-an-ai-edit-and-where-you-still-need-git-438f) | Ritorno a un punto precedente (fanno già questo) | Vedere e cambiare cosa aveva davanti il modello |
+
+Né "torna indietro" né "da dove viene questa riga" sono novità da sole: la differenza è il percorso intero, dalla riga al confronto. git-ai, Cursor Blame e i checkpoint sono stati controllati il 2026-12-27 con una ricerca breve.

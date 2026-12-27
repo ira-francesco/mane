@@ -70,7 +70,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: la richiesta risultante è valida per ogni tipo di elemento.
 - [x] **3.1b Interfaccia:** aspetto e layout, prima di aggiungere i comandi del 3.2. Colori, spazi e pulsanti comuni in CSS, tema chiaro e scuro, pannelli ridimensionabili, primo avvio, "Accetta tutto" per file, cartella apribile senza chiave (si chiede al primo messaggio). Senza librerie.
   Verifica: Francesco approva gli screenshot in chiaro, scuro e con la finestra piccola; i contrasti rispettano WCAG AA e tutto si usa da tastiera.
-- [ ] **3.2 "Riparti da qui"** con ramo nuovo.
+- [x] **3.2 "Riparti da qui"** con ramo nuovo.
   Verifica: file identici a `filesBefore`, ramo originale invariato.
 - [ ] **3.3 Esclusione nel ramo e avviso sulle tracce.**
   Verifica: un file spento non torna con `read_file` né con `search`.
@@ -102,3 +102,8 @@ Da dettagliare quando ci arriviamo.
 - **Colori della sintassi nei blocchi da approvare.**
 - **Riprendere una sessione** riaprendo la stessa cartella (da decidere: modifiche non approvate e file cambiati nel frattempo).
 - **Pulizia delle vecchie copie di lavoro:** ogni apertura ne crea una e nessuna viene cancellata.
+- **Editor completo** (deciso il 2026-12-27, dopo la pubblicazione): terminale, MCP e le funzioni di un editor classico. Prima del terminale e di MCP va deciso come trattare gli effetti che il ripristino dei file non annulla.
+- **Da errore a test:** salvare un caso sbagliato e rilanciarlo quando cambiano istruzioni o modello.
+- **Esportare l'origine delle righe** nel formato [Agent Trace](https://github.com/cursor/agent-trace), per leggerla fuori da Mane.
+- **Più fornitori di modelli,** per vedere se lo stesso contesto inganna anche gli altri.
+- **Comandi in un ambiente isolato,** per far eseguire i test all'agente senza perdere il ripristino esatto.

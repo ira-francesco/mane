@@ -93,3 +93,11 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Barlow incluso nell'app,** in quattro file senza pacchetto npm. Scartato il carattere di sistema, diverso su ogni computer.
 - **Lo spessore dei fili è solo la lunghezza del testo.** Scartato un filo più grosso per il file sospetto: sembrerebbe una prova di influenza.
 - **L'editor prende tutti i colori da `styles.css`,** senza ereditare quelli di Monaco e senza parentesi colorate: alcune tinte non erano abbastanza leggibili e il giallo si confondeva con quello del filo. Scartato un tema pronto.
+
+## 2026-12-27
+
+- **Dopo la pubblicazione Mane diventa un editor completo** (terminale, MCP, funzioni classiche), per scelta di Francesco. La prima versione resta com'è. Scartato restare per sempre uno strumento solo per capire l'agente. Costo: terminale e MCP hanno effetti che il ripristino dei file non annulla, e il terminale è anche un rischio con file di progetto non fidati.
+- **Il registro ricorda il passo attivo della sessione** (3.2). Scartato continuare dall'ultimo passo riuscito: con due rami, conversazione e file potevano non corrispondere.
+- **Un ramo nuovo esiste solo se il suo primo passo riesce;** altrimenti tornano i file e il ramo di prima. Scartato restare su un ramo vuoto: si perderebbe di vista il lavoro senza avere nulla in cambio.
+- **I file di prima si salvano nel passo, prima di toccarli.** Scartato tenerli in memoria: con un arresto improvviso i file resterebbero quelli vecchi sotto la conversazione nuova.
+- **Le modifiche già accettate non tornano indietro nei file dell'utente:** si avvisa e ricompaiono da decidere. Scartato ripristinare anche gli originali: cambierebbero senza un Accetta.
