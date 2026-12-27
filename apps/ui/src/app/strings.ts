@@ -168,6 +168,8 @@ export const STRINGS = {
     "Asks the model again from this step, on a new branch. The files of the agent go back to how they were.",
   restartAnyway: "Restart anyway",
   chooseFile: "Choose a file to read or edit it.",
+  missingNow:
+    "This file is not there now. It will be shown if the agent makes it again.",
   binaryFile: "This is a binary file and cannot be shown.",
   messageLabel: "Message to the agent",
   messagePlaceholder: "Ask the agent for a change",

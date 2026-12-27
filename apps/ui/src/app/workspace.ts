@@ -354,6 +354,9 @@ const SAVE_EVERY_MS = 500;
               />
             }
           }
+          @if (missing()) {
+            <p class="empty muted">{{ strings.missingNow }}</p>
+          }
           @if (opened(); as file) {
             @switch (file.result.kind) {
               @case ("text") {
@@ -754,6 +757,11 @@ export class Workspace {
   );
   protected readonly selected = signal<string | null>(null);
   protected readonly opened = signal<OpenedFile | null>(null);
+  /** The chosen file is not in the copy, at this point of a turn. */
+  protected readonly missing = computed(() => {
+    const path = this.selected();
+    return path !== null && !this.files().includes(path);
+  });
   protected readonly changes = signal<FileChange[]>([]);
   /** The change of the selected file, if it has one. */
   protected readonly change = computed(() =>
@@ -1250,13 +1258,16 @@ export class Workspace {
   }
 
   async #readAll(id: string): Promise<void> {
+    // Before asking: a list made during a turn may be old when it arrives.
+    const running = this.turn()?.status === "running";
     try {
       const list = await this.#bridge.listFiles();
       if (id !== this.projectId()) return;
       this.files.set(list.files);
       this.listError.set(list.error);
-      // Going back to an earlier step takes away the files created later.
-      if (list.error === null) {
+      // Going back to an earlier step takes away the files created later. The
+      // new branch may make them again: only at its end they are really gone.
+      if (list.error === null && !running) {
         for (const path of this.tabs()) {
           if (!list.files.includes(path)) this.closeTab(path);
         }
@@ -1267,7 +1278,11 @@ export class Workspace {
     }
     await this.#readChanges(id);
     const path = this.selected();
-    if (path !== null) await this.#read(path, id);
+    if (path === null) return;
+    if (this.missing()) {
+      this.#leaveLine();
+      this.opened.set(null);
+    } else await this.#read(path, id);
   }
 
   async #load(id: string): Promise<void> {
