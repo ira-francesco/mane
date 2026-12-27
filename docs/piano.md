@@ -91,7 +91,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: un test controlla quale icona tocca a ogni nome e che il colore sia uno solo; Francesco approva gli screenshot in chiaro e in scuro.
 - [x] **3.6 Pacchetti** per Windows, macOS e Linux con GitHub Actions. Le icone sono in `brand/`; su Linux va passata anche alla finestra, che ora la riceve solo quando l'app parte dal sorgente.
   Verifica: l'app installata su un computer pulito si apre e completa una modifica.
-  Esito (2026-12-27): GitHub Actions la installa e la apre su macchine pulite con Windows, macOS e Linux; la modifica con il modello vero l'ha provata a mano Francesco nell'app installata.
+  Esito (2026-12-27): GitHub Actions la installa e la apre su macchine pulite con Windows, macOS e Linux; la modifica con il modello vero l'ha provata a mano Francesco nell'app installata su Windows. Su macOS e Linux quel passaggio non è stato provato.
 - [ ] **3.7 Preparazione alla pubblicazione:** README in inglese con problema, video breve, installazione, avviso sull'app non firmata, avvio dal sorgente, limiti e ispirazioni; licenza; controllo che nella cronologia Git non ci siano segreti.
   Verifica: una persona che non conosce il progetto riesce ad avviarlo seguendo solo il README.
 
