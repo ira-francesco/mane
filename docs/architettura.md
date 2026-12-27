@@ -42,7 +42,7 @@ apps/desktop        Electron: processo principale, preload, processo agente
 apps/ui             interfaccia Angular
 packages/shared     tipi, schemi zod e interfaccia AppBridge
 packages/core       agente, strumenti, registro. Nessuna rete tranne ModelClient
-scripts/            avvio in sviluppo, cattura della sessione registrata
+scripts/            avvio in sviluppo, cattura della sessione registrata e GIF del README
 recordings/         risposte vere del modello per l'esempio guida
 prova/              script di prova del contesto, indipendente dal resto
 brand/              logo e icone, con le regole d'uso in LEGGIMI.md
@@ -325,7 +325,7 @@ File e contenuti:
 ## Distribuzione
 
 - `electron-builder` crea i pacchetti (`apps/desktop/electron-builder.yml`): `.exe` per Windows x64, `.dmg` per Apple Silicon, `.deb` per Linux x64.
-- GitHub Actions li costruisce, li installa e prova l'app installata. Parte a mano o con un tag `v*`: tre sistemi sono troppi per ogni push.
+- GitHub Actions li costruisce, li installa e prova l'app installata. Parte a mano o con un tag `v*`: tre sistemi sono troppi per ogni push. Con il tag prepara anche la release, in bozza: la pubblica una persona.
 - L'app impacchettata si prova solo attraverso la finestra: i fuse spenti impediscono a Playwright di entrare nel processo principale. Il modello finto lì non c'è, quindi si segue la sessione registrata.
 - Le licenze di font, icone e librerie dell'interfaccia sono in `resources/licenses`.
 - L'identificativo `io.github.ira-francesco.mane` non si cambia dopo la pubblicazione.
