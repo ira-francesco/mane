@@ -9,6 +9,7 @@
     "email": "62933268+ira-francesco@users.noreply.github.com"
   },
   "private": true,
+  "license": "MIT",
   "type": "module",
   "main": "dist/main.js",
   "dependencies": {

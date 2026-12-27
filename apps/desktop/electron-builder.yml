@@ -26,6 +26,8 @@ files:
     filter: 512x512.png
 
 extraResources:
+  - from: ../../LICENSE
+    to: licenses/mane.txt
   - from: ../ui/dist/ui/3rdpartylicenses.txt
     to: licenses/interface.txt
   - from: ../ui/src/file-icons/LICENSE.txt
