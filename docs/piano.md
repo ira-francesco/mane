@@ -117,6 +117,19 @@ La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e se
 
 **Fermati qui.** Fine della fase 4.
 
+## Fase 5. Altri modelli
+
+L'agente resta il nostro, cambia il modello che risponde: richiesta esatta, rami e prova della causa devono continuare a valere. I compiti si dettagliano all'inizio della fase, dopo aver controllato la documentazione dei servizi.
+
+- [ ] **5.1 Servizi compatibili con il formato Anthropic,** a partire da un modello locale (Ollama, da verificare): indirizzo, modello e prezzi configurabili, ogni chiave legata al suo indirizzo, breve elenco di modelli provati.
+  Verifica: con un modello locale l'esempio guida arriva a una modifica, senza chiave e senza spesa; un test controlla che una chiave non parta mai verso un altro indirizzo.
+- [ ] **5.2 Un fornitore con un altro formato,** probabilmente OpenAI. Si salva la richiesta già tradotta, cioè quella inviata. Se il modello ragiona senza mostrarlo, Mane lo dice.
+  Verifica: la richiesta salvata è identica a quella inviata anche con questo fornitore; pannello del contesto e confronto funzionano.
+- [ ] **5.3 Stessa prova su modelli diversi:** ripetere un confronto della fase 4 con un altro modello e mostrare i conteggi vicini.
+  Verifica: il percorso passa in Playwright, senza rete.
+
+**Fermati qui.** Fine della fase 5.
+
 ## Dopo la pubblicazione
 
 Da dettagliare quando ci arriviamo.
@@ -137,7 +150,6 @@ Da dettagliare quando ci arriviamo.
 - **Editor completo** (deciso il 2026-12-27, dopo la pubblicazione): terminale, MCP e le funzioni di un editor classico. Prima del terminale e di MCP va deciso come trattare gli effetti che il ripristino dei file non annulla.
 - **Da errore a test:** salvare un caso sbagliato e rilanciarlo quando cambiano istruzioni o modello.
 - **Esportare l'origine delle righe** nel formato [Agent Trace](https://github.com/cursor/agent-trace), per leggerla fuori da Mane.
-- **Più fornitori di modelli,** per vedere se lo stesso contesto inganna anche gli altri.
 - **Importare sessioni di Claude Code,** in sola lettura, per chi lavora con l'abbonamento. Da verificare quanto contesto contengono quei file: dove manca la richiesta esatta, Mane lo dice e disattiva le funzioni che ne hanno bisogno.
 - **Modalità con Claude Code e abbonamento,** nella stessa app e solo se l'importazione mostra che i dati bastano. Claude Code si avvia così com'è, l'accesso lo fa l'utente al suo interno e Mane non tocca le credenziali. Niente richiesta esatta, elementi da spegnere né prova della causa: funzioni disattivate, con il motivo. Prima servono la conferma di Anthropic sulle [regole](https://code.claude.com/docs/en/legal-and-compliance) e invarianti riscritti per modalità.
 - **Comandi in un ambiente isolato,** per far eseguire i test all'agente senza perdere il ripristino esatto.
