@@ -35,6 +35,7 @@ describe("describeOrigin", () => {
     [origin(null), "never changed by the agent", null],
     [origin(null, "b"), "never changed by the agent, moved at step 2", "b"],
     [origin(null, null, true), "written by you", null],
+    [origin("gone"), "", "gone"],
   ])("%j: %s", (line, text, step) => {
     expect(describeOrigin(line, steps)).toBe(text);
     expect(stepOf(line)).toBe(step);

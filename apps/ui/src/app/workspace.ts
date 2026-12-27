@@ -850,7 +850,7 @@ export class Workspace {
     const origin = this.#originOf(line);
     if (!origin) return "";
     const text = describeOrigin(origin, this.steps());
-    return `${STRINGS.line} ${String(line)}: ${text}`;
+    return text && `${STRINGS.line} ${String(line)}: ${text}`;
   });
   protected readonly fileInfo = computed(() => {
     if (this.rawRequest()) return { endings: "" };

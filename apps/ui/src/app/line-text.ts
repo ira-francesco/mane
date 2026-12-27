@@ -21,7 +21,10 @@ export function stepOf(origin: LineOrigin): string | null {
   return origin.stepId ?? origin.movedAtStep;
 }
 
-/** Says where a line comes from. Steps are named by their place in the list. */
+/**
+ * Says where a line comes from. Steps are named by their place in the list.
+ * Empty if one is not there: the branch has changed and the file has not yet.
+ */
 export function describeOrigin(
   origin: LineOrigin,
   steps: readonly Pick<StepSummary, "id">[],
@@ -29,6 +32,9 @@ export function describeOrigin(
   const nameOf = (id: string) =>
     `${STRINGS.origin.step} ${String(steps.findIndex((step) => step.id === id) + 1)}`;
   const { stepId, movedAtStep, editedByUser } = origin;
+  const isHere = (id: string | null) =>
+    id === null || steps.some((step) => step.id === id);
+  if (!isHere(stepId) || !isHere(movedAtStep)) return "";
   const parts: string[] = [];
   if (stepId !== null) {
     parts.push(`${STRINGS.origin.written} ${nameOf(stepId)}`);
