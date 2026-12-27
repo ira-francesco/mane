@@ -23,7 +23,9 @@
     "build": "tsc -b && npm run build -w @mane/ui",
     "dev": "node scripts/dev.mjs",
     "start": "npm run build && electron apps/desktop",
-    "test:e2e": "npm run build && playwright test"
+    "package": "npm run build && electron-builder --projectDir apps/desktop --publish never",
+    "test:e2e": "npm run build && playwright test --project=app",
+    "test:package": "playwright test --project=package"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

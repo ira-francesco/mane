@@ -1,7 +1,13 @@
 {
   "name": "@mane/desktop",
   "productName": "Mane",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "An editor to debug AI agents: from a line of code to the context that produced it.",
+  "homepage": "https://github.com/ira-francesco/mane",
+  "author": {
+    "name": "Francesco Ira",
+    "email": "62933268+ira-francesco@users.noreply.github.com"
+  },
   "private": true,
   "type": "module",
   "main": "dist/main.js",
@@ -11,6 +17,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "electron": "45.8.2"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   }
 }

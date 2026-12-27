@@ -1,0 +1,58 @@
+# `npm run package`: one installer for the system in use, written to release/.
+appId: io.github.ira-francesco.mane
+productName: Mane
+artifactName: Mane-${version}-${os}-${arch}.${ext}
+# Names the folder of the app on Windows and the package on Linux, where
+# "@mane/desktop" would not do.
+extraMetadata:
+  name: mane
+directories:
+  output: ../../release
+# No native module to rebuild.
+npmRebuild: false
+
+files:
+  - dist/**/*
+  # Neither tests nor sources, ours or of the packages of this repository.
+  - "!**/*.test.{js,ts}"
+  - "!**/*.{map,d.ts,d.cts,d.mts,tsbuildinfo}"
+  - "!node_modules/@mane/*/{src,tsconfig.json}"
+  - "!node_modules/{zod,@anthropic-ai/sdk}/src"
+  - "!node_modules/@mane/core/dist/{smoke,record}*"
+  - from: ../ui/dist/ui/browser
+    to: ui
+  - from: ../../brand/png
+    to: .
+    filter: 512x512.png
+
+extraResources:
+  - from: ../ui/dist/ui/3rdpartylicenses.txt
+    to: licenses/interface.txt
+  - from: ../ui/src/file-icons/LICENSE.txt
+    to: licenses/seti-ui.txt
+  - from: ../ui/src/fonts/OFL.txt
+    to: licenses/schibsted-grotesk.txt
+
+win:
+  icon: ../../brand/icon.ico
+  target: { target: nsis, arch: x64 }
+nsis:
+  oneClick: true
+  perMachine: false
+
+mac:
+  icon: ../../brand/icon.icns
+  category: public.app-category.developer-tools
+  target: { target: dmg, arch: arm64 }
+  # Not signed by a known developer: without this local signature Apple Silicon
+  # does not start the app at all.
+  identity: "-"
+  hardenedRuntime: false
+
+linux:
+  executableName: mane
+  icon: ../../brand/png
+  category: Development
+  # The .deb installs the AppArmor profile that the Chromium sandbox needs on
+  # recent versions of Ubuntu; an AppImage cannot.
+  target: { target: deb, arch: x64 }

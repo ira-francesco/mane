@@ -24,7 +24,7 @@ L'agente ha un processo suo perché ricerche e database non blocchino la finestr
 ## Stack
 
 - Node 24 LTS (24.15 o successivo; Angular 22 lo richiede), npm workspaces
-- Electron 45, `electron-builder`, `@electron/fuses`
+- Electron 45, `electron-builder` (che include `@electron/fuses`)
 - Angular 22 (senza `zone.js`), con `rxjs` e `tslib` che Angular richiede, `monaco-editor`
 - `node:sqlite`, incluso in Node: nessun modulo nativo da ricompilare per Electron
 - `@anthropic-ai/sdk`, `diff`, `ignore`, `zod`
@@ -324,8 +324,12 @@ File e contenuti:
 
 ## Distribuzione
 
-- `electron-builder` crea i pacchetti; GitHub Actions li costruisce per Windows, macOS e Linux.
-- La prima versione **non è firmata**: Windows e macOS mostrano avvisi o bloccano l'avvio. Il README lo dice e spiega anche l'avvio dal codice sorgente.
+- `electron-builder` crea i pacchetti (`apps/desktop/electron-builder.yml`): `.exe` per Windows x64, `.dmg` per Apple Silicon, `.deb` per Linux x64.
+- GitHub Actions li costruisce, li installa e prova l'app installata. Parte a mano o con un tag `v*`: il repository è privato e i minuti si contano.
+- L'app impacchettata si prova solo attraverso la finestra: i fuse spenti impediscono a Playwright di entrare nel processo principale. Il modello finto lì non c'è, quindi si segue la sessione registrata.
+- Le licenze di font, icone e librerie dell'interfaccia sono in `resources/licenses`.
+- L'identificativo `io.github.ira-francesco.mane` non si cambia dopo la pubblicazione.
+- La prima versione **non è firmata** da uno sviluppatore riconosciuto (su macOS ha solo la firma locale, senza cui Apple Silicon non la avvia): Windows e macOS mostrano avvisi o bloccano l'avvio. Il README lo dice e spiega anche l'avvio dal codice sorgente.
 - Firma e aggiornamenti automatici sono rimandati.
 
 ## Test
