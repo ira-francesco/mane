@@ -75,8 +75,10 @@ export {
   type KeyCheck,
 } from "./model/anthropic-client.js";
 export {
+  FileChangedError,
   listFiles,
   readProjectFile,
+  writeProjectFile,
   type FileContent,
 } from "./project-files.js";
 export {

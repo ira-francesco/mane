@@ -4,23 +4,15 @@
 // when the folder was opened. What differs between it and the working copy is
 // still to be decided. Accepting a block moves it into `base` and into the
 // user's file; rejecting it takes it out of the copy.
-import { createHash, randomUUID } from "node:crypto";
-import {
-  chmod,
-  lstat,
-  mkdir,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { lstat, readFile, realpath, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { diffLines } from "diff";
 import { listFiles } from "./project-files.js";
 import { resolveInside } from "./safe-path.js";
 import { decodeText } from "./tools/tool.js";
 import { leftOutReason } from "./working-copy.js";
+import { isMissing, writeAtomic } from "./write-atomic.js";
 
 /** Lines kept around a block, to show where it is. */
 const CONTEXT_LINES = 2;
@@ -182,10 +174,6 @@ export function decide(
   return { before: build("before"), after: build("after") };
 }
 
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
-
 async function readBytes(file: string): Promise<Buffer | null> {
   try {
     return await readFile(file);
@@ -213,26 +201,6 @@ async function originalPath(root: string, path: string): Promise<string> {
     throw new ConflictError(path);
   }
   return file;
-}
-
-/** Writes a temporary file beside the target, then renames it over it. */
-async function writeAtomic(file: string, content: Buffer): Promise<void> {
-  await mkdir(dirname(file), { recursive: true });
-  const mode = await lstat(file).then(
-    (stats) => stats.mode,
-    (error: unknown) => {
-      if (isMissing(error)) return null;
-      throw error;
-    },
-  );
-  const temporary = join(dirname(file), `.mane-${randomUUID()}.tmp`);
-  try {
-    await writeFile(temporary, content, { flag: "wx" });
-    if (mode !== null) await chmod(temporary, mode);
-    await rename(temporary, file);
-  } finally {
-    await rm(temporary, { force: true });
-  }
 }
 
 /** Every file with something left to decide, in the order of the tree. */
@@ -324,20 +292,32 @@ export async function acceptFile(
   await writeAtomic(baseFile, content);
 }
 
-/** Takes the block out of the working copy. Returns the lines taken out. */
+/**
+ * Takes the block out of the working copy. Returns the lines taken out, and
+ * where they started, from 1.
+ */
 export async function rejectBlock(
   folders: ReviewFolders,
   path: string,
   blockId: string,
-): Promise<string[]> {
+): Promise<{ lines: string[]; startLine: number }> {
   const { copyFile, base, before, after } = await textsOf(folders, path);
-  const block = changeBlocks(before, after).find((one) => one.id === blockId);
+  const blocks = changeBlocks(before, after);
+  const index = blocks.findIndex((one) => one.id === blockId);
+  const block = blocks[index];
   const result = decide(before, after, blockId, "reject");
   if (!block || !result) throw new BlockNotFoundError(path);
   // A new file with nothing left is not created at all.
   if (base === null && result.after === "") await rm(copyFile);
   else await writeAtomic(copyFile, Buffer.from(result.after));
-  return block.added;
+  // A block knows its line in the agreed version: those above it move it.
+  const shift = blocks
+    .slice(0, index)
+    .reduce(
+      (sum, { added, removed }) => sum + added.length - removed.length,
+      0,
+    );
+  return { lines: block.added, startLine: block.startLine + shift };
 }
 
 /**

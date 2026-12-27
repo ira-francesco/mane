@@ -246,9 +246,9 @@ describe("the example of the shop", () => {
 
 describe("rejectBlock", () => {
   it("takes the block out of the copy and leaves the original", async () => {
-    expect(await rejectBlock(folders, "src/a.ts", await firstBlock())).toEqual([
-      "TWO",
-    ]);
+    expect(
+      await rejectBlock(folders, "src/a.ts", await firstBlock()),
+    ).toMatchObject({ lines: ["TWO"] });
 
     expect(await read("copy")).toBe(BEFORE.replace("six", "SIX"));
     expect(await read("original")).toBe(BEFORE);

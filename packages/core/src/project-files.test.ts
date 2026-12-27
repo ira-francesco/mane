@@ -1,7 +1,13 @@
-import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listFiles, readProjectFile } from "./project-files.js";
+import {
+  FileChangedError,
+  keepLineEndings,
+  listFiles,
+  readProjectFile,
+  writeProjectFile,
+} from "./project-files.js";
 import { UnsafePathError } from "./safe-path.js";
 import {
   canLinkFiles,
@@ -80,5 +86,65 @@ describe("readProjectFile", () => {
     await expect(readProjectFile(root, "notes.txt")).rejects.toThrow(
       UnsafePathError,
     );
+  });
+});
+
+describe("keepLineEndings", () => {
+  it.each([
+    ["LF", "a\nb\n", "a\nnew\nb\n", "a\nnew\nb\n"],
+    ["CRLF", "a\r\nb\r\n", "a\nnew\nb\n", "a\r\nnew\r\nb\r\n"],
+    [
+      "both",
+      "a\nb\r\nc\r\nd\ne\r\n",
+      "a\nb\nnew\nd\ne\n",
+      "a\nb\r\nnew\r\nd\ne\r\n",
+    ],
+    ["no last ending", "a\r\nb", "a\nb\nc", "a\r\nb\r\nc"],
+    ["nothing left", "a\r\nb\r\n", "", ""],
+    ["an empty file", "", "a\nb\n", "a\nb\n"],
+  ])("keeps the ones of the file: %s", (_, before, typed, expected) => {
+    expect(keepLineEndings(before, typed)).toBe(expected);
+  });
+
+  it("gives back the same bytes if nothing was typed", () => {
+    for (const text of ["", "\r\n", "a\r\n\nb\n\r\n", "\n\r\nx"]) {
+      const shown = text.replaceAll("\r\n", "\n");
+      expect(keepLineEndings(text, shown)).toBe(text);
+    }
+  });
+});
+
+describe("writeProjectFile", () => {
+  it("writes the text, and keeps the byte order mark", async () => {
+    expect(await writeProjectFile(root, "a/c.ts", "c", "c\nmine")).toEqual({
+      path: "a/c.ts",
+      before: "\uFEFFc",
+      after: "\uFEFFc\nmine",
+    });
+    expect(await readFile(join(root, "a/c.ts"), "utf8")).toBe("\uFEFFc\nmine");
+  });
+
+  it("does not write over a file that changed in the meantime", async () => {
+    await expect(
+      writeProjectFile(root, "b.ts", "older", "mine"),
+    ).rejects.toThrow(FileChangedError);
+    await expect(
+      writeProjectFile(root, "image.bin", "", "mine"),
+    ).rejects.toThrow(FileChangedError);
+    expect(await readFile(join(root, "b.ts"), "utf8")).toBe("b");
+  });
+
+  it("writes only files of the folder that are there", async () => {
+    for (const path of ["../secret.txt", ".env", ".git/config"]) {
+      await expect(writeProjectFile(root, path, "", "x")).rejects.toThrow(
+        UnsafePathError,
+      );
+    }
+    await expect(writeProjectFile(root, "new.ts", "", "x")).rejects.toThrow();
+    await linkDirectory(base, join(root, "linked"));
+    await expect(
+      writeProjectFile(root, "linked/secret.txt", "outside", "x"),
+    ).rejects.toThrow(UnsafePathError);
+    expect(await readFile(join(base, "secret.txt"), "utf8")).toBe("outside");
   });
 });
