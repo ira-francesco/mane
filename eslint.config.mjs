@@ -22,7 +22,7 @@ export default defineConfig(
             "vitest.config.ts",
             "playwright.config.ts",
             "scripts/dev.mjs",
-            "apps/desktop/e2e/app.spec.ts",
+            "apps/desktop/e2e/*.ts",
           ],
         },
         tsconfigRootDir: import.meta.dirname,

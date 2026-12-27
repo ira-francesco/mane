@@ -7,7 +7,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   _electron as electron,
@@ -17,6 +17,20 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import {
+  edit,
+  FIRST_BRANCH,
+  INDEX,
+  INDEX_AFTER,
+  MESSAGE,
+  OLD_SERVICE,
+  RIGHT_SERVICE,
+  says,
+  SECOND_BRANCH,
+  usage,
+  use,
+  WRONG_SERVICE,
+} from "./guide-example.js";
 
 const KEY = "sk-test-FAKE-0123456789";
 
@@ -356,12 +370,6 @@ test("an opened folder shows its files and their content", async () => {
   expect(errors).toEqual([]);
 });
 
-const usage = { input_tokens: 100, output_tokens: 10 };
-const use = (id: string, name: string, input: object) => ({
-  content: [{ type: "tool_use", id, name, input }],
-  stop_reason: "tool_use",
-  usage,
-});
 const SCRIPT = [
   use("call-1", "read_file", { path: "a.ts" }),
   use("call-2", "edit_file", {
@@ -517,8 +525,6 @@ test("a turn stopped by a crash is recovered at the restart", async () => {
 });
 
 const NUMBERS = "1\n2\n3\n4\n5\n6\n7\n8\n";
-const edit = (id: string, path: string, from: string, to: string) =>
-  use(id, "edit_file", { path, old_text: from, new_text: to });
 
 test("changes to two files are decided block by block", async () => {
   const project = join(base, "my-project");
@@ -611,66 +617,38 @@ test("changes to two files are decided block by block", async () => {
   expect(await original("b.txt")).toBe("mine\n");
 });
 
-// The guide example of docs/prodotto.md, as far as phase 1 goes: from the
-// message to the files of the user, without leaving the app.
-test("guide example: a change to two files goes from the prompt to disk", async () => {
+/** Opens the project of the guide example. Gives the folder of its sources. */
+async function openGuideExample(responses: object[]): Promise<string> {
   const project = join(base, "shop");
   const sources = join(project, "src", "app");
   await mkdir(sources, { recursive: true });
-  const oldService = [
-    "import { BehaviorSubject } from 'rxjs';",
-    "",
-    "export class OrdersService {",
-    "  readonly orders$ = new BehaviorSubject<string[]>([]);",
-    "}",
-    "",
-  ].join("\r\n");
-  const index = "export * from './orders-old.service';\r\n";
-  await writeFile(join(sources, "orders-old.service.ts"), oldService);
-  await writeFile(join(sources, "index.ts"), index);
-
-  const service = [
-    "import { BehaviorSubject } from 'rxjs';",
-    "",
-    "export class UsersService {",
-    "  readonly users$ = new BehaviorSubject<string[]>([]);",
-    "}",
-    "",
-  ].join("\n");
-  const exported = `${index}export * from './users.service';\r\n`;
+  await writeFile(join(sources, "orders-old.service.ts"), OLD_SERVICE);
+  await writeFile(join(sources, "index.ts"), INDEX);
   const script = join(base, "script.json");
-  await writeFile(
-    script,
-    JSON.stringify({
-      delayMs: 0,
-      responses: [
-        use("1", "read_file", { path: "src/app/orders-old.service.ts" }),
-        edit("2", "src/app/users.service.ts", "", service),
-        // Written with \n: the tool keeps the CRLF endings of the file.
-        edit(
-          "3",
-          "src/app/index.ts",
-          "export * from './orders-old.service';\n",
-          "export * from './orders-old.service';\nexport * from './users.service';\n",
-        ),
-        {
-          content: [{ type: "text", text: "I created UsersService." }],
-          stop_reason: "end_turn",
-          usage,
-        },
-      ],
-    }),
-  );
-
+  await writeFile(script, JSON.stringify({ delayMs: 0, responses }));
   await launch({ MANE_FAKE_MODEL: script });
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  return sources;
+}
+
+/** Errors of the page from now on, Content Security Policy included. */
+function pageErrors(): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await saveKey();
-  await chooseFolder(project);
-  await page.getByRole("button", { name: "Open folder" }).click();
-  await ask("Create a UsersService that keeps a list of users in memory");
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+// The first part of the guide example, in detail: what is shown of a step, the
+// preview of a request, and from the message to the files of the user.
+test("guide example: a change to two files goes from the prompt to disk", async () => {
+  const sources = await openGuideExample(FIRST_BRANCH);
+  const errors = pageErrors();
+  await ask(MESSAGE);
 
   await expect(page.getByText(/^Finished, /)).toBeVisible();
   await expect(steps()).toHaveCount(4);
@@ -683,7 +661,7 @@ test("guide example: a change to two files goes from the prompt to disk", async 
     "index.ts",
     "orders-old.service.ts",
   ]);
-  expect(await readFile(join(sources, "index.ts"), "utf8")).toBe(index);
+  expect(await readFile(join(sources, "index.ts"), "utf8")).toBe(INDEX);
 
   // The folders of the changed files open by themselves.
   await expect(page.locator("app-file-tree .counts")).toHaveText(["+1", "+5"]);
@@ -865,12 +843,110 @@ test("guide example: a change to two files goes from the prompt to disk", async 
 
   // Byte for byte, and nothing else changed or left behind.
   expect(await readFile(join(sources, "users.service.ts"), "utf8")).toBe(
-    service,
+    WRONG_SERVICE,
   );
-  expect(await readFile(join(sources, "index.ts"), "utf8")).toBe(exported);
+  expect(await readFile(join(sources, "index.ts"), "utf8")).toBe(INDEX_AFTER);
   expect(await readFile(join(sources, "orders-old.service.ts"), "utf8")).toBe(
-    oldService,
+    OLD_SERVICE,
   );
+  expect((await readdir(sources)).sort()).toEqual([
+    "index.ts",
+    "orders-old.service.ts",
+    "users.service.ts",
+  ]);
+  expect(errors).toEqual([]);
+});
+
+// The whole guide example, points 1 to 7: from the wrong line to the branch that
+// is right.
+test("guide example: from the wrong line to the right branch", async () => {
+  const sources = await openGuideExample([...FIRST_BRANCH, ...SECOND_BRANCH]);
+  const errors = pageErrors();
+  const shot = (name: string) =>
+    page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  const original = (name: string) => readFile(join(sources, name), "utf8");
+  const copy = async (name: string) =>
+    readFile(join(dirname(await copiedFile()), "src", "app", name), "utf8");
+  const context = page.getByRole("complementary", { name: "Context" });
+  const branches = page.locator("app-branch-list li");
+  const codeLine = page.locator("app-code-editor .view-line");
+
+  // 1 and 2. The agent reads the old service, and copies how it is made.
+  await ask(MESSAGE);
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
+  await expect(steps()).toHaveCount(4);
+  await inTree("users.service.ts").click();
+  await shot("1-wrong");
+
+  // 3 and 4. From the wrong line to what the model had in front of it.
+  await codeLine.filter({ hasText: "BehaviorSubject<string" }).click();
+  await expect(context).toContainText("Given to the model at step 2");
+  const culprit = context
+    .getByRole("listitem")
+    .filter({ hasText: "orders-old.service.ts" });
+  await expect(culprit).toContainText("new here");
+  await shot("2-context");
+  const firstBranch = [1, 2, 3, 4].map(savedRequest);
+  expect(JSON.stringify(firstBranch[1])).toContain("OrdersService");
+
+  // 5. Again from there, without that file.
+  await culprit.getByRole("switch").click();
+  await shot("3-switched-off");
+  await context.getByRole("button", { name: "Restart from here" }).click();
+
+  // 6. The first step is the same; the four after it are of the new branch.
+  await expect(branches).toHaveCount(2);
+  await expect(steps()).toHaveCount(5);
+  await expect(branches.nth(1)).toContainText("current");
+  await expect(branches.nth(1)).toContainText(
+    "from step 2, without orders-old.service.ts",
+  );
+  await expect(codeLine.filter({ hasText: "signal<string[]>" })).toBeVisible();
+  await shot("4-new-branch");
+  const secondBranch = [5, 6, 7, 8].map(savedRequest);
+  expect(JSON.stringify(secondBranch[0])).toContain("[content removed]");
+  // Asking for the file again does not bring it back.
+  expect(JSON.stringify(secondBranch[1])).toContain(
+    "This file is not available",
+  );
+  for (const request of secondBranch) {
+    expect(JSON.stringify(request)).not.toMatch(
+      /OrdersService|BehaviorSubject/,
+    );
+  }
+  expect([1, 2, 3, 4].map(savedRequest)).toEqual(firstBranch);
+
+  // 7. The two side by side, then back and forth: each has its own files.
+  await branches.nth(0).getByRole("button", { name: "Compare" }).click();
+  const sides = page.locator("app-branch-compare .view-lines");
+  await expect(sides.first()).toContainText("signal");
+  await expect(sides.last()).toContainText("BehaviorSubject");
+  await shot("5-compared");
+  await branches.nth(0).getByRole("button", { name: "Switch" }).click();
+  await expect(branches.nth(0)).toContainText("current");
+  expect(await copy("users.service.ts")).toBe(WRONG_SERVICE);
+  expect(await copy("index.ts")).toBe(INDEX_AFTER);
+  await branches.nth(1).getByRole("button", { name: "Switch" }).click();
+  await expect(branches.nth(1)).toContainText("current");
+  expect(await copy("users.service.ts")).toBe(RIGHT_SERVICE);
+
+  // Until here the folder of the user is as it was.
+  expect((await readdir(sources)).sort()).toEqual([
+    "index.ts",
+    "orders-old.service.ts",
+  ]);
+  expect(await original("index.ts")).toBe(INDEX);
+  for (const name of ["index.ts", "users.service.ts"]) {
+    await inTree(name).click();
+    await page.getByRole("button", { name: "Accept all" }).click();
+    await expect(inTree(name).locator(".counts")).toHaveCount(0);
+  }
+  await shot("6-accepted");
+
+  // Only the right branch reached the disk, byte for byte.
+  expect(await original("users.service.ts")).toBe(RIGHT_SERVICE);
+  expect(await original("index.ts")).toBe(INDEX_AFTER);
+  expect(await original("orders-old.service.ts")).toBe(OLD_SERVICE);
   expect((await readdir(sources)).sort()).toEqual([
     "index.ts",
     "orders-old.service.ts",
@@ -884,11 +960,6 @@ test("starting again from a step makes a new branch from its files", async () =>
   await mkdir(project);
   await writeFile(join(project, "a.ts"), "export const a = 'one';\n");
   const script = join(base, "script.json");
-  const says = (text: string) => ({
-    content: [{ type: "text", text }],
-    stop_reason: "end_turn",
-    usage,
-  });
   await writeFile(
     script,
     JSON.stringify({

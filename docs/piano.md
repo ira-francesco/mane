@@ -78,7 +78,8 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: si passa da un ramo all'altro e si vedono le differenze.
 - [x] **3.4b Scrivere nel file:** l'utente modifica la copia di lavoro nell'editor, non durante un turno. Le sue modifiche si distinguono da quelle dell'agente e arrivano all'originale solo con Accetta.
   Verifica: invarianti 3 e 4 ancora valide, e l'origine delle righe scritte dall'utente è giusta.
-- [ ] **3.5 Esempio guida completo con Playwright**, dalla riga al nuovo ramo.
+- [x] **3.5 Esempio guida completo con Playwright**, dalla riga al nuovo ramo.
+  Verifica: la prova passa tre volte di seguito, senza rete, e su disco arriva solo il file del ramo scelto.
 - [ ] **3.5b Sessione registrata:** "Try a recorded session" al primo avvio, con `RecordedBridge`, un progetto inventato e una sessione vera del modello, compreso il secondo ramo. La stessa registrazione servirà alla demo online. Il pulsante compare solo da qui in poi.
   Verifica: senza chiave e senza rete si va dalla riga al confronto dei rami; nessuna chiamata al modello.
 - [ ] **3.5c Marchio nell'app:** icona della finestra, simbolo e nome al primo avvio in chiaro e in scuro, simbolo piccolo nell'intestazione, `favicon.svg` nella pagina. I file sono in `brand/`, le regole in `brand/LEGGIMI.md`. Le icone dei pacchetti si collegano nel 3.6, il logo nel README nel 3.7.
