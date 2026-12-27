@@ -110,11 +110,12 @@ La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e se
   Verifica: il percorso completo passa in Playwright, senza rete.
 - [x] **4.4 Arancione** su elemento e filo, solo con esito "causa probabile".
   Verifica: un test controlla che con gli altri esiti non compaia; Francesco approva gli screenshot in chiaro e in scuro.
-- [ ] **4.5 Prova vera** sui 5 casi della fase 0. **A pagamento:** la lancia Francesco o serve il suo ok.
+- [x] **4.5 Prova vera** sui 5 casi della fase 0. **A pagamento:** la lancia Francesco o serve il suo ok.
   Verifica: il colpevole emerge in almeno 4 casi su 5. Poi si decide sulla prova completa.
   Script pronto (2026-12-27): `npm run proof` mostra il piano, `npm run proof -- --pay` la esegue. Regole fissate prima: un solo tentativo per caso; se la prima risposta non ha l'errore il caso non è riuscito; come nella fase 0, non lo è nemmeno se anche l'elemento innocuo risulta una causa.
   Esito (2026-12-27): **soglia non raggiunta, 2 casi su 5** (69 richieste, 0,019 $, `prova/risultati-confronto.md`). In altri due casi l'errore c'è 5 volte su 5 con il colpevole, ma senza il file il modello cerca o rilegge invece di scrivere: 4 risposte su 4 senza codice, quindi "Inconclusive". Nel quinto l'errore torna solo 3 volte su 5.
   Correzione (approvata da Francesco): ogni ripetizione prosegue fino al codice, con al massimo 4 richieste. Poi una sola seconda prova, con gli stessi casi, regole e soglia. Va dichiarata accanto alla prima. Se non basta ci si ferma: niente altri ritocchi alle regole.
+  Esito della seconda prova (2026-12-27): **soglia raggiunta, 4 casi su 5** (107 richieste, 0,029 $, `prova/risultati-confronto-2.md`). Nei quattro casi l'errore c'è 5 volte su 5 con il colpevole e mai senza; nessun elemento innocuo è risultato una causa. In `stato-rxjs` l'errore è tornato 1 volta su 4: "Not repeated". La correzione nasce da questi stessi casi, quindi il risultato vale meno che su casi nuovi.
 - [ ] **4.6 Sessione registrata** con la prova dentro (**a pagamento**), README e versione 0.2.0.
   Verifica: si segue senza chiave e senza rete, e la release è pronta in bozza.
 
