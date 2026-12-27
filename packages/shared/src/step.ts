@@ -169,7 +169,26 @@ export const comparisonSchema = z.strictObject({
   verdict: verdictSchema.nullable(),
 });
 
-/** One answer of a comparison. */
+/**
+ * An answer that only asked to read, before the one that counts. What it asked
+ * for is given to the model, and the trial goes on.
+ */
+export const readingSchema = z.strictObject({
+  id: z.string().min(1),
+  comparisonId: z.string().min(1),
+  /** The trial it belongs to, saved later or never if the comparison stops. */
+  trialId: z.string().min(1),
+  createdAt: z.string(),
+  group: groupSchema,
+  /** From 1, in the order of the trial. */
+  position: z.int().positive(),
+  response: z.unknown(),
+  usage: usageSchema,
+  /** Exact JSON body sent after it; `null` if nothing was. */
+  nextRequest: z.unknown(),
+});
+
+/** One repetition of a comparison, with the answer that counts. */
 export const trialSchema = z.strictObject({
   id: z.string().min(1),
   comparisonId: z.string().min(1),
@@ -186,6 +205,7 @@ export type Group = z.output<typeof groupSchema>;
 export type Verdict = z.output<typeof verdictSchema>;
 export type Comparison = z.output<typeof comparisonSchema>;
 export type Trial = z.output<typeof trialSchema>;
+export type Reading = z.output<typeof readingSchema>;
 export type LineOrigin = z.output<typeof lineOriginSchema>;
 export type ItemChange = z.output<typeof itemChangeSchema>;
 export type ContextItem = z.output<typeof contextItemSchema>;

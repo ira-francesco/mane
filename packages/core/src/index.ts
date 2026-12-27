@@ -52,6 +52,7 @@ export { recoverInterruptedSteps } from "./recovery.js";
 export {
   StepLog,
   type NewComparison,
+  type NewReading,
   type NewSession,
   type NewStep,
   type NewTrial,

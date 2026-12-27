@@ -3,12 +3,14 @@ import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import {
   comparisonSchema,
   editSchema,
+  readingSchema,
   sessionSchema,
   stepSchema,
   trialSchema,
   type Comparison,
   type ContextItem,
   type Edit,
+  type Reading,
   type Session,
   type Step,
   type StepStatus,
@@ -185,8 +187,46 @@ const COMPARISONS = `
   BEGIN SELECT RAISE (ABORT, 'Trials cannot be deleted'); END;
 `;
 
+const READINGS = `
+  CREATE TABLE readings (
+    id TEXT PRIMARY KEY,
+    comparison_id TEXT NOT NULL REFERENCES comparisons (id),
+    trial_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    side TEXT NOT NULL CHECK (side IN ('with', 'without')),
+    position INTEGER NOT NULL,
+    response TEXT NOT NULL,
+    usage TEXT NOT NULL,
+    next_request TEXT,
+    UNIQUE (trial_id, position)
+  ) STRICT;
+
+  CREATE TRIGGER readings_are_added_to_open_comparisons BEFORE INSERT ON readings
+  WHEN (SELECT status FROM comparisons WHERE id = NEW.comparison_id) <> 'pending'
+  BEGIN SELECT RAISE (ABORT, 'A closed comparison cannot change'); END;
+
+  CREATE TRIGGER readings_are_final
+  BEFORE UPDATE OF id, comparison_id, trial_id, created_at, side, position, response, usage ON readings
+  BEGIN SELECT RAISE (ABORT, 'Readings cannot change'); END;
+
+  CREATE TRIGGER next_requests_are_final BEFORE UPDATE ON readings
+  WHEN OLD.next_request IS NOT NULL
+    OR (SELECT status FROM comparisons WHERE id = OLD.comparison_id) <> 'pending'
+  BEGIN SELECT RAISE (ABORT, 'What was sent cannot change'); END;
+
+  CREATE TRIGGER readings_are_kept BEFORE DELETE ON readings
+  BEGIN SELECT RAISE (ABORT, 'Readings cannot be deleted'); END;
+`;
+
 /** Each one brings a database to the next version. Never change an old one. */
-const MIGRATIONS = [SCHEMA, BRANCHES, LEFT_BRANCHES, USER_EDITS, COMPARISONS];
+const MIGRATIONS = [
+  SCHEMA,
+  BRANCHES,
+  LEFT_BRANCHES,
+  USER_EDITS,
+  COMPARISONS,
+  READINGS,
+];
 
 export interface NewSession {
   folder: string;
@@ -218,7 +258,11 @@ export type NewComparison = Pick<
   "sessionId" | "stepId" | "itemId" | "rule" | "requests"
 >;
 
-export type NewTrial = Omit<Trial, "id" | "createdAt">;
+/** The id is needed only by a trial that has readings. */
+export type NewTrial = Omit<Trial, "id" | "createdAt"> &
+  Partial<Pick<Trial, "id">>;
+
+export type NewReading = Omit<Reading, "id" | "createdAt" | "nextRequest">;
 
 /** One change to the text of a file, by a step or by the user. */
 export interface FileRevision {
@@ -297,6 +341,20 @@ function toTrial(row: Row): Trial {
     response: parseJson(row.response),
     usage: parseJson(row.usage),
     outcome: row.outcome,
+  });
+}
+
+function toReading(row: Row): Reading {
+  return readingSchema.parse({
+    id: row.id,
+    comparisonId: row.comparison_id,
+    trialId: row.trial_id,
+    createdAt: row.created_at,
+    group: row.side,
+    position: row.position,
+    response: parseJson(row.response),
+    usage: parseJson(row.usage),
+    nextRequest: parseJson(row.next_request),
   });
 }
 
@@ -564,7 +622,7 @@ export class StepLog {
   addTrial(input: NewTrial): Trial {
     const trial = trialSchema.parse({
       ...input,
-      id: randomUUID(),
+      id: input.id ?? randomUUID(),
       createdAt: new Date().toISOString(),
     });
     this.db
@@ -583,6 +641,40 @@ export class StepLog {
         trial.outcome,
       );
     return trial;
+  }
+
+  /** Like `addTrial`, for an answer that only asked to read. */
+  addReading(input: NewReading): Reading {
+    const id = randomUUID();
+    this.db
+      .prepare(
+        `INSERT INTO readings
+           (id, comparison_id, trial_id, created_at, side, position, response, usage)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        input.comparisonId,
+        input.trialId,
+        new Date().toISOString(),
+        input.group,
+        input.position,
+        JSON.stringify(input.response),
+        JSON.stringify(input.usage),
+      );
+    return this.requireReading(id);
+  }
+
+  /**
+   * Saves what is about to be sent after a reading. Send the request it gives
+   * back, not the input: it is what was actually saved.
+   */
+  addNextRequest(readingId: string, request: unknown): unknown {
+    const { changes } = this.db
+      .prepare("UPDATE readings SET next_request = ? WHERE id = ?")
+      .run(JSON.stringify(request), readingId);
+    if (changes === 0) throw new Error(`Unknown reading: ${readingId}`);
+    return this.requireReading(readingId).nextRequest;
   }
 
   /** Closes a pending comparison. Only one that got to the end has a verdict. */
@@ -624,6 +716,14 @@ export class StepLog {
       .map(toTrial);
   }
 
+  /** The readings of a comparison, in the order they arrived. */
+  listReadings(comparisonId: string): Reading[] {
+    return this.db
+      .prepare("SELECT * FROM readings WHERE comparison_id = ? ORDER BY rowid")
+      .all(comparisonId)
+      .map(toReading);
+  }
+
   /**
    * Dollars spent by one session, or by every session since a moment: steps
    * and comparisons together.
@@ -640,6 +740,9 @@ export class StepLog {
            UNION ALL
            SELECT session_id, trials.created_at, usage
            FROM trials JOIN comparisons ON comparisons.id = comparison_id
+           UNION ALL
+           SELECT session_id, readings.created_at, usage
+           FROM readings JOIN comparisons ON comparisons.id = comparison_id
          ) WHERE ${condition}`,
       )
       .get(value);
@@ -733,6 +836,12 @@ export class StepLog {
     const step = this.getStep(id);
     if (!step) throw new Error(`Unknown step: ${id}`);
     return step;
+  }
+
+  private requireReading(id: string): Reading {
+    const row = this.db.prepare("SELECT * FROM readings WHERE id = ?").get(id);
+    if (!row) throw new Error(`Unknown reading: ${id}`);
+    return toReading(row);
   }
 
   private requireComparison(id: string): Comparison {

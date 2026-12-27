@@ -256,6 +256,7 @@ describe("StepLog", () => {
     const step = log.completeStep(log.createStep(newStep()).id, done);
     log.close();
     sql(`
+      DROP TABLE readings;
       DROP TABLE trials;
       DROP TABLE comparisons;
       DROP TABLE user_edits;
@@ -279,6 +280,7 @@ describe("StepLog", () => {
     const revisions = log.listFileRevisions(sessionId, step.id, "a.ts");
     log.close();
     sql(`
+      DROP TABLE readings;
       DROP TABLE trials;
       DROP TABLE comparisons;
       PRAGMA user_version = 4;
@@ -309,8 +311,53 @@ describe("StepLog", () => {
         outcome: "mistake",
       } as const;
       log.addTrial(trial);
-      return { id, trial };
+      const reading = {
+        comparisonId: id,
+        trialId: "trial-2",
+        group: "without",
+        position: 1,
+        response: { b: 1, a: 2 },
+        usage: { inputTokens: 1, outputTokens: 1, costUsd: 2 },
+      } as const;
+      return { id, trial, reading };
     };
+
+    it("are kept when readings are added to the database", () => {
+      const { id } = start();
+      const before = [log.listComparisons(sessionId), log.listTrials(id)];
+      log.close();
+      sql("DROP TABLE readings; PRAGMA user_version = 5;");
+      log = StepLog.open(file);
+      expect([log.listComparisons(sessionId), log.listTrials(id)]).toEqual(
+        before,
+      );
+      expect(log.listReadings(id)).toEqual([]);
+    });
+
+    it("have the readings of a trial, with what was sent after each", () => {
+      const { id, reading } = start();
+      const spent = log.totalCost({ sessionId });
+      const first = log.addReading(reading);
+      expect(first).toMatchObject({ ...reading, nextRequest: null });
+      expect(log.totalCost({ sessionId })).toBeCloseTo(spent + 2, 10);
+      expect(log.totalCost({ since: new Date(0) })).toBeCloseTo(spent + 2, 10);
+      // The same text, whatever the order of the keys.
+      const next = { z: 1, a: [{ y: 1, b: 2 }] };
+      expect(JSON.stringify(log.addNextRequest(first.id, next))).toBe(
+        JSON.stringify(next),
+      );
+      expect(log.listReadings(id)).toEqual([{ ...first, nextRequest: next }]);
+      expect(() => log.addNextRequest(first.id, {})).toThrow("cannot change");
+      expect(() => log.addNextRequest("missing", {})).toThrow("Unknown");
+      expect(() => log.addReading(reading)).toThrow("UNIQUE");
+
+      const second = log.addReading({ ...reading, position: 2 });
+      log.completeComparison(id, { status: "cancelled" });
+      expect(() => log.addNextRequest(second.id, {})).toThrow("cannot change");
+      expect(() => log.addReading({ ...reading, position: 3 })).toThrow(
+        "closed comparison",
+      );
+    });
 
     it("cannot change once closed", () => {
       const { id, trial } = start();
@@ -332,17 +379,25 @@ describe("StepLog", () => {
       "DELETE FROM trials",
       "UPDATE trials SET outcome = 'no-mistake'",
       "INSERT OR REPLACE INTO trials SELECT * FROM trials",
+      "DELETE FROM readings",
+      "UPDATE readings SET response = '{}'",
+      "UPDATE readings SET next_request = '{}'",
+      "INSERT OR REPLACE INTO readings SELECT * FROM readings",
       "DELETE FROM trials; DELETE FROM comparisons",
       "INSERT OR REPLACE INTO comparisons SELECT * FROM comparisons",
     ])("are protected by the database, even while open: %s", (statement) => {
-      const { id } = start();
-      const before = [log.listComparisons(sessionId), log.listTrials(id)];
+      const { id, reading } = start();
+      log.addNextRequest(log.addReading(reading).id, { sent: true });
+      const all = () => [
+        log.listComparisons(sessionId),
+        log.listTrials(id),
+        log.listReadings(id),
+      ];
+      const before = all();
       expect(() => {
         sql(statement);
       }).toThrow();
-      expect([log.listComparisons(sessionId), log.listTrials(id)]).toEqual(
-        before,
-      );
+      expect(all()).toEqual(before);
     });
   });
 
