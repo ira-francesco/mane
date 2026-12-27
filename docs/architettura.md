@@ -42,7 +42,8 @@ apps/desktop        Electron: processo principale, preload, processo agente
 apps/ui             interfaccia Angular
 packages/shared     tipi, schemi zod e interfaccia AppBridge
 packages/core       agente, strumenti, registro. Nessuna rete tranne ModelClient
-scripts/            avvio in sviluppo
+scripts/            avvio in sviluppo, cattura della sessione registrata
+recordings/         risposte vere del modello per l'esempio guida
 prova/              script di prova del contesto, indipendente dal resto
 brand/              logo e icone, con le regole d'uso in LEGGIMI.md
 docs/
@@ -53,7 +54,14 @@ docs/
 L'interfaccia non sa di essere dentro Electron: usa un contratto con comandi (apri cartella, invia messaggio, annulla, accetta, rifiuta, riparti) e un flusso di eventi.
 
 - `ElectronBridge`: la versione vera, che passa dal preload.
-- `RecordedBridge`: riproduce una sessione salvata. Serve ai test dell'interfaccia e alla demo online, dove la stessa interfaccia gira in un sito statico.
+- `RecordedBridge`: riproduce una sessione salvata. Serve a "Try a recorded session" e alla demo online, dove la stessa interfaccia gira in un sito statico.
+
+La sessione registrata nasce in due passaggi:
+
+1. `npm run record` esegue l'esempio guida con il modello vero, **a pagamento**, e salva le risposte in una cartella temporanea. Quelle del tentativo scelto si copiano in `recordings/invoices.json`.
+2. `npm run record:session` le ripete gratis nell'app vera, con il modello finto, e salva ciò che la finestra riceve in `apps/ui/src/recorded/session.json`. Va rilanciato quando cambiano i dati mandati alla finestra.
+
+Il file contiene risposte già pronte, controllate con uno schema: non c'è un agente che gira. Quindi si può ripartire in un solo modo, quello registrato, e l'interfaccia lo dice.
 
 ## Concetti
 
@@ -325,8 +333,8 @@ File e contenuti:
 - `core`: test unitari con `FakeModelClient` e cartelle temporanee vere.
 - Un test per ciascun invariante di `CLAUDE.md`.
 - `desktop`: messaggi con schema non valido o mittente sbagliato vengono rifiutati.
-- `ui`: componenti con `RecordedBridge`.
-- Playwright avvia l'app Electron ed esegue l'esempio guida di `docs/prodotto.md`, con il modello finto.
+- `ui`: funzioni e `RecordedBridge`, con la sessione registrata.
+- Playwright avvia l'app Electron ed esegue l'esempio guida di `docs/prodotto.md`, con il modello finto. Segue anche la sessione registrata, senza chiave e con la rete bloccata.
 
 ## Decisioni e alternative scartate
 

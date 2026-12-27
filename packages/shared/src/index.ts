@@ -23,3 +23,4 @@ export {
 } from "./step.js";
 export * from "./bridge.js";
 export * from "./agent-messages.js";
+export * from "./recording.js";

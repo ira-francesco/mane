@@ -1019,6 +1019,87 @@ test("guide example: from the wrong line to the right branch", async () => {
   expect(errors).toEqual([]);
 });
 
+test("a recorded session is followed without a key and without the network", async () => {
+  // The fake model has no answers: asking it anything would fail.
+  await launch();
+  await app.evaluate(({ session }) => {
+    const urls: string[] = [];
+    (globalThis as { urls?: string[] }).urls = urls;
+    session.defaultSession.webRequest.onBeforeRequest((details, answer) => {
+      const outside = !/^(app|data|blob|devtools):/.test(details.url);
+      if (outside) urls.push(details.url);
+      answer({ cancel: outside });
+    });
+  });
+  const errors = pageErrors();
+  const shot = (name: string) =>
+    page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  const context = page.getByRole("complementary", { name: "Context" });
+  const branches = page.locator("app-branch-list li");
+  const codeLine = page.locator("app-code-editor .view-line");
+  const restart = context.getByRole("button", { name: "Restart from here" });
+  await expect(page.getByLabel("Anthropic API key")).toBeVisible();
+  await page.getByRole("button", { name: "Try a recorded session" }).click();
+
+  // The mistake, and what the model had in front of it.
+  await expect(page.getByText("Nothing is written on your disk")).toBeVisible();
+  await expect(steps()).toHaveCount(4);
+  await expect(page.getByLabel("Message to the agent")).toHaveCount(0);
+  await inTree("invoices.service.ts").click();
+  await codeLine.filter({ hasText: "return null" }).click();
+  await expect(context).toContainText("Given to the model at step 3");
+  await expect(restart).toBeDisabled();
+  await shot("1-mistake");
+  await page.keyboard.type("x");
+  await expect(page.getByText("This is a recording").first()).toBeVisible();
+
+  // Only the old service can be switched off.
+  const culprit = context
+    .getByRole("listitem")
+    .filter({ hasText: "orders-old.service.ts" });
+  await expect(context.locator('[role="switch"]:enabled')).toHaveCount(1);
+  await culprit.getByRole("switch").click();
+  await expect(restart).toBeEnabled();
+  await shot("2-switched-off");
+  await context.getByRole("button", { name: "Raw request" }).click();
+  await expect(codeLine.first()).toBeVisible();
+  await page.getByRole("button", { name: "Close request" }).click();
+  await restart.click();
+
+  // The other branch grows, and does not hide the errors.
+  await expect(branches).toHaveCount(2, { timeout: 15_000 });
+  await expect(branches.nth(1)).toContainText(
+    "from step 3, without orders-old.service.ts",
+  );
+  await expect(codeLine.filter({ hasText: "throw new Error" })).toBeVisible();
+  await expect(codeLine.filter({ hasText: "return null" })).toHaveCount(0);
+  await shot("3-new-branch");
+  await branches.nth(0).getByRole("button", { name: "Compare" }).click();
+  const sides = page.locator("app-branch-compare .view-lines");
+  await expect(sides.first()).toContainText("throw");
+  await expect(sides.last()).toContainText("return");
+  await shot("4-compared");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await shot("4-compared-dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await inTree("invoices.service.ts").click();
+  await page.getByRole("button", { name: "Accept all" }).click();
+  await expect(page.locator("app-file-tree .counts")).toHaveCount(0);
+
+  // Leaving goes back to the start; nothing was asked nor saved.
+  await page.getByRole("button", { name: "Leave" }).click();
+  await expect(page.getByLabel("Anthropic API key")).toBeVisible();
+  expect(
+    await app.evaluate(() => (globalThis as { urls?: string[] }).urls),
+  ).toEqual([]);
+  expect(errors).toEqual([]);
+  const log = new DatabaseSync(join(userData, "steps.db"), { readOnly: true });
+  expect(log.prepare("SELECT count(*) AS n FROM steps").get()).toEqual({
+    n: 0,
+  });
+  log.close();
+});
+
 test("starting again from a step makes a new branch from its files", async () => {
   const project = join(base, "my-project");
   await mkdir(project);

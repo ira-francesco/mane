@@ -37,6 +37,8 @@ Ogni comando nasce nel compito che lo rende possibile. Quelli segnati "da creare
 - `npm run lint`: solo ESLint
 - `npm run format`: formatta i file con Prettier
 - `npm run smoke`: una prova con l'API vera. **A pagamento**
+- `npm run record`: esegue l'esempio guida con l'API vera e salva le risposte. **A pagamento**
+- `npm run record:session`: ripete le risposte salvate nell'app e rigenera la sessione registrata. Gratis
 - `npm run dev`: apre l'app in sviluppo, con ricarica automatica
 - `npm run build`: compila tutto, interfaccia compresa
 - `npm start`: compila e apre l'app come sarà distribuita, senza server di sviluppo
@@ -72,5 +74,5 @@ Ognuno ha un test. Se una modifica ne rompe uno, è sbagliata la modifica.
 - Il ragionamento va tenuto spento: nei modelli recenti i blocchi di ragionamento sono legati ai messaggi precedenti, e modificare la cronologia può dare errore 400.
 - Il tuo addestramento può essere più vecchio di questi modelli, di Angular 22 e di Electron 45. Prima di scrivere codice che li usa, controlla la documentazione: `platform.claude.com/docs`, `angular.dev` ed `electronjs.org/docs`.
 - I test automatici usano sempre il modello finto, mai la rete.
-- **Non lanciare `npm run smoke` né `prova/prova-contesto.ts` senza il mio ok:** costano denaro.
+- **Non lanciare `npm run smoke`, `npm run record` né `prova/prova-contesto.ts` senza il mio ok:** costano denaro.
 - Non leggere e non stampare il contenuto di `.env`.

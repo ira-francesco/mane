@@ -9,12 +9,13 @@ import {
 import type { AppState, CommandError, CommandResult } from "@mane/shared";
 import { APP_BRIDGE } from "./app-bridge";
 import { FirstStart } from "./first-start";
+import { RecordedSession } from "./recorded-session";
 import { STRINGS } from "./strings";
 import { Workspace } from "./workspace";
 
 @Component({
   selector: "app-root",
-  imports: [FirstStart, Workspace],
+  imports: [FirstStart, RecordedSession, Workspace],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="notices">
@@ -61,7 +62,13 @@ import { Workspace } from "./workspace";
         <p class="notice" role="alert">{{ strings.bridgeError }}</p>
       }
     </div>
-    @if (state(); as current) {
+    @if (recorded()) {
+      @defer (when recorded()) {
+        <app-recorded-session (closed)="recorded.set(false)" />
+      } @error {
+        <p class="notice" role="alert">{{ strings.bridgeError }}</p>
+      }
+    } @else if (state(); as current) {
       @if (current.project; as project) {
         <app-workspace
           [project]="project"
@@ -76,6 +83,7 @@ import { Workspace } from "./workspace";
           [opening]="opening()"
           [canOpen]="canOpen()"
           (openFolder)="openFolder(false)"
+          (openRecorded)="recorded.set(true)"
         />
       }
     }
@@ -97,6 +105,8 @@ export class App {
   protected readonly error = signal<CommandError | null>(null);
   protected readonly failed = signal(false);
   protected readonly opening = signal(false);
+  /** True while the recorded session is shown. */
+  protected readonly recorded = signal(false);
   protected readonly canOpen = computed(() => {
     const state = this.state();
     return (

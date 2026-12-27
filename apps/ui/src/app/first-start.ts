@@ -62,10 +62,13 @@ const CULPRIT = 2;
           <p class="warning" role="alert">{{ strings.errors[code] }}</p>
         }
       }
+      <button class="btn recorded" type="button" (click)="openRecorded.emit()">
+        {{ strings.tryRecorded }}
+      </button>
       <p class="muted">{{ strings.openNote }}</p>
     </main>
     <div class="example" aria-hidden="true">
-      <code>new BehaviorSubject()</code>
+      <code>return null;</code>
       <svg [attr.viewBox]="viewBox" preserveAspectRatio="none">
         @for (path of strands; track $index) {
           <path [class.cause]="$index === culprit" [attr.d]="path" />
@@ -128,6 +131,10 @@ const CULPRIT = 2;
       max-width: 48ch;
     }
     main p {
+      margin-top: var(--space-3);
+    }
+    .recorded {
+      display: block;
       margin-top: var(--space-3);
     }
     .warning {
@@ -213,6 +220,7 @@ export class FirstStart {
   readonly opening = input.required<boolean>();
   readonly canOpen = input.required<boolean>();
   readonly openFolder = output();
+  readonly openRecorded = output();
   protected readonly appName = APP_NAME;
   protected readonly brand = BRAND;
   protected readonly strings = STRINGS;

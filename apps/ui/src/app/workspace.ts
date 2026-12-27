@@ -57,6 +57,14 @@ interface OpenedFile {
   result: FileContentResult;
 }
 
+/** What can be done again in a recorded session. */
+export interface RecordedRestart {
+  stepId: string;
+  changes: ItemChange[];
+  /** The other branch is there: it cannot be made twice. */
+  done: boolean;
+}
+
 /** The least time between two savings of what the user types. */
 const SAVE_EVERY_MS = 500;
 
@@ -90,22 +98,26 @@ const SAVE_EVERY_MS = 500;
         <!-- Simplified for small sizes, and on its own ground: one for both themes. -->
         <img [src]="brand.smallMark" alt="" width="20" height="20" />
         <h1>{{ appName }}</h1>
-        <button
-          class="btn bare cut"
-          type="button"
-          [title]="strings.openAnother"
-          [attr.aria-label]="
-            visible(project().name) + ', ' + strings.openAnother
-          "
-          [disabled]="!canOpen()"
-          (click)="leaveFolder()"
-        >
-          {{ opening() ? strings.opening : visible(project().name) }}
-        </button>
-        <span class="grow"></span>
-        <button class="btn bare" type="button" popovertarget="settings">
-          {{ strings.appSettings }}
-        </button>
+        @if (recorded()) {
+          <span class="cut recorded-name">{{ visible(project().name) }}</span>
+        } @else {
+          <button
+            class="btn bare cut"
+            type="button"
+            [title]="strings.openAnother"
+            [attr.aria-label]="
+              visible(project().name) + ', ' + strings.openAnother
+            "
+            [disabled]="!canOpen()"
+            (click)="leaveFolder()"
+          >
+            {{ opening() ? strings.opening : visible(project().name) }}
+          </button>
+          <span class="grow"></span>
+          <button class="btn bare" type="button" popovertarget="settings">
+            {{ strings.appSettings }}
+          </button>
+        }
       </header>
       <div
         #settings
@@ -182,26 +194,28 @@ const SAVE_EVERY_MS = 500;
             }
           </div>
         }
-        <form (submit)="send($event, message)">
-          <textarea
-            #message
-            rows="2"
-            [attr.aria-label]="strings.messageLabel"
-            [placeholder]="strings.messagePlaceholder"
-          ></textarea>
-          <div>
-            <span class="grow muted cut" role="log">{{ turnText() }}</span>
-            @if (turn()?.status === "running") {
-              <button class="btn" type="button" (click)="cancel()">
-                {{ strings.cancelTurn }}
-              </button>
-            } @else {
-              <button class="btn main" type="submit" [disabled]="!canSend()">
-                {{ strings.send }}
-              </button>
-            }
-          </div>
-        </form>
+        @if (!recorded()) {
+          <form (submit)="send($event, message)">
+            <textarea
+              #message
+              rows="2"
+              [attr.aria-label]="strings.messageLabel"
+              [placeholder]="strings.messagePlaceholder"
+            ></textarea>
+            <div>
+              <span class="grow muted cut" role="log">{{ turnText() }}</span>
+              @if (turn()?.status === "running") {
+                <button class="btn" type="button" (click)="cancel()">
+                  {{ strings.cancelTurn }}
+                </button>
+              } @else {
+                <button class="btn main" type="submit" [disabled]="!canSend()">
+                  {{ strings.send }}
+                </button>
+              }
+            </div>
+          </form>
+        }
       </section>
     </aside>
     <app-resize-handle
@@ -345,7 +359,8 @@ const SAVE_EVERY_MS = 500;
           @if (reviewError(); as code) {
             <p class="notice" role="alert">{{ strings.errors[code] }}</p>
           }
-          @if (change(); as current) {
+          <!-- They speak of the folder of the user: a recorded session has none. -->
+          @if (!recorded() && change(); as current) {
             @for (one of [current]; track one.path) {
               <app-change-notices
                 [change]="one"
@@ -369,7 +384,11 @@ const SAVE_EVERY_MS = 500;
                   [chosenLine]="chosenLine()"
                   [editable]="editable()"
                   [whyNot]="
-                    hidden() ? strings.readOnlyHidden : strings.readOnlyNow
+                    recorded()
+                      ? strings.recordedReadOnly
+                      : hidden()
+                        ? strings.readOnlyHidden
+                        : strings.readOnlyNow
                   "
                   [typing]="typing()"
                   [ownLines]="own()"
@@ -402,7 +421,7 @@ const SAVE_EVERY_MS = 500;
           comparison() ? "" : caretText()
         }}</span>
         @if (!comparison() && fileInfo(); as info) {
-          @if (!rawRequest()) {
+          @if (!rawRequest() && !recorded()) {
             <span class="wide">{{
               hidden()
                 ? strings.readOnlyHidden
@@ -420,12 +439,14 @@ const SAVE_EVERY_MS = 500;
           }
           <span class="wide">{{ language() }}</span>
         }
-        <span
-          class="agent"
-          role="status"
-          [class.running]="state().agent === 'running'"
-          >{{ strings.agentStatus[state().agent] }}</span
-        >
+        @if (!recorded()) {
+          <span
+            class="agent"
+            role="status"
+            [class.running]="state().agent === 'running'"
+            >{{ strings.agentStatus[state().agent] }}</span
+          >
+        }
       </footer>
     </main>
 
@@ -451,6 +472,7 @@ const SAVE_EVERY_MS = 500;
             (changeItem)="changeItem($event.itemId, $event.change)"
             (resetChanges)="setItemChanges(noChanges)"
             [canRestart]="canSend() && !busy() && !restarting()"
+            [recorded]="recorded()"
             [problem]="restartError()"
             (restart)="restart($event)"
             (addKey)="askKey()"
@@ -509,6 +531,9 @@ const SAVE_EVERY_MS = 500;
     }
     h1 {
       font-size: 16px;
+    }
+    .recorded-name {
+      padding: 0 var(--space-2);
     }
     #settings {
       inset: 44px auto auto var(--space-3);
@@ -714,6 +739,8 @@ export class Workspace {
   readonly state = input.required<AppState>();
   readonly opening = input.required<boolean>();
   readonly canOpen = input.required<boolean>();
+  /** Set for a recorded session, where little can be done. */
+  readonly recorded = input<RecordedRestart | null>(null);
   /** Another folder. */
   readonly openFolder = output();
   protected readonly appName = APP_NAME;
@@ -893,7 +920,7 @@ export class Workspace {
       this.#refreshing() > 0,
   );
   protected readonly editable = computed(
-    () => !this.locked() && !this.hidden(),
+    () => !this.locked() && !this.hidden() && !this.recorded(),
   );
   readonly #saver = new DraftSaver({
     write: (path, before, text) => this.#bridge.writeFile(path, before, text),

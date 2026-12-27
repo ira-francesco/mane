@@ -80,7 +80,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: invarianti 3 e 4 ancora valide, e l'origine delle righe scritte dall'utente è giusta.
 - [x] **3.5 Esempio guida completo con Playwright**, dalla riga al nuovo ramo.
   Verifica: la prova passa tre volte di seguito, senza rete, e su disco arriva solo il file del ramo scelto.
-- [ ] **3.5b Sessione registrata:** "Try a recorded session" al primo avvio, con `RecordedBridge`, un progetto inventato e una sessione vera del modello, compreso il secondo ramo. La stessa registrazione servirà alla demo online. Il pulsante compare solo da qui in poi.
+- [x] **3.5b Sessione registrata:** "Try a recorded session" al primo avvio, con `RecordedBridge`, un progetto inventato e una sessione vera del modello, compreso il secondo ramo. La stessa registrazione servirà alla demo online. Il pulsante compare solo da qui in poi.
   Verifica: senza chiave e senza rete si va dalla riga al confronto dei rami; nessuna chiamata al modello.
 - [x] **3.5c Marchio nell'app:** icona della finestra, simbolo e nome al primo avvio in chiaro e in scuro, simbolo piccolo nell'intestazione, `favicon.svg` nella pagina. I file sono in `brand/`, le regole in `brand/LEGGIMI.md`. Le icone dei pacchetti si collegano nel 3.6, il logo nel README nel 3.7.
   L'arancione `#FF6A1A` resta solo nel logo: nell'interfaccia arriva con la fase 4, per l'elemento che la prova indica come causa. I fili sono blu (vedi 3.5d).

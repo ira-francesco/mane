@@ -19,6 +19,7 @@ import {
 import { partText, settingsText, visibleLines } from "./request-text";
 import { formatCost } from "./format-cost";
 import { STRINGS } from "./strings";
+import type { RecordedRestart } from "./workspace";
 import { visibleText } from "./visible-text";
 
 /** Not the id of an item: those are UUIDs. */
@@ -98,7 +99,7 @@ type Item = StepContext["items"][number];
               class="controls"
               [class.stay]="item.change || item.state === 'off'"
             >
-              @if (item.controls.canEdit && editing()?.id !== item.id) {
+              @if (item.canEdit && editing()?.id !== item.id) {
                 <button
                   class="btn bare"
                   type="button"
@@ -126,6 +127,7 @@ type Item = StepContext["items"][number];
                   [title]="strings.giveToModel"
                   [attr.aria-description]="item.label + ' ' + item.source"
                   [checked]="item.state !== 'off'"
+                  [disabled]="!item.canSwitch"
                   (change)="toggleGiven(item)"
                 />
               }
@@ -221,6 +223,9 @@ type Item = StepContext["items"][number];
         }
       </div>
     }
+    @if (recordedNote(); as text) {
+      <p class="recorded muted">{{ text }}</p>
+    }
     <div class="pending">
       @if (changes().size > 0) {
         <span>{{ strings.pendingChanges }}: {{ changes().size }}</span>
@@ -232,7 +237,7 @@ type Item = StepContext["items"][number];
         class="btn main"
         type="button"
         [title]="strings.restartNote"
-        [disabled]="!canRestart()"
+        [disabled]="!canRestart() || !asRecorded()"
         (click)="restart.emit(false)"
       >
         {{ strings.restart }}
@@ -414,6 +419,19 @@ type Item = StepContext["items"][number];
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .recorded {
+      flex: none;
+      padding: var(--space-3) var(--space-3) 0;
+      border-top: 1px solid var(--border);
+      text-wrap: pretty;
+    }
+    .recorded + .pending {
+      border-top: 0;
+    }
+    [role="switch"]:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
     .pending {
       display: flex;
       flex: none;
@@ -445,6 +463,8 @@ export class ContextPanel {
   readonly changeItem = output<{ itemId: string; change: ItemChange | null }>();
   readonly resetChanges = output();
   readonly canRestart = input.required<boolean>();
+  /** The only way of starting again, in a recorded session. */
+  readonly recorded = input<RecordedRestart | null>(null);
   /** Why it did not start again. */
   readonly problem = input.required<CommandError | null>();
   /** True if the user agreed to decide again what was accepted later. */
@@ -478,6 +498,8 @@ export class ContextPanel {
         note: named ? `${label},` : "",
         isNew: item.enteredAtStep === this.context().stepId,
         controls: ITEM_CONTROLS[item.kind],
+        canEdit: ITEM_CONTROLS[item.kind].canEdit && !this.recorded(),
+        canSwitch: this.#canSwitch(this.#changeId(item)),
         change: this.changes().get(this.#changeId(item)),
         /** As it would be sent now. */
         state: this.#stateOf(item),
@@ -486,6 +508,28 @@ export class ContextPanel {
       };
     }),
   );
+  /** What was prepared is what was recorded, if this is a recording. */
+  protected readonly asRecorded = computed(() => {
+    const recorded = this.recorded();
+    return (
+      !recorded ||
+      (!recorded.done &&
+        recorded.stepId === this.context().stepId &&
+        recorded.changes.every(({ itemId }) => this.changes().has(itemId)))
+    );
+  });
+  protected readonly recordedNote = computed(() => {
+    const recorded = this.recorded();
+    if (!recorded) return null;
+    if (recorded.done) return STRINGS.recordedDone;
+    const names = this.context()
+      .items.filter(({ id }) => recorded.changes.some((c) => c.itemId === id))
+      .map(({ source }) => visibleText(source.split("/").at(-1) ?? source));
+    const step = `${STRINGS.recordedAtStep} ${String(this.numberOf(recorded.stepId))}`;
+    return names.length === 0
+      ? `${STRINGS.recordedElsewhere} ${String(this.numberOf(recorded.stepId))}.`
+      : `${STRINGS.recordedRestart} ${names.join(", ")}, ${step}.`;
+  });
   protected readonly cost = computed(() => {
     const { stepId } = this.context();
     const step = this.steps().find(({ id }) => id === stepId);
@@ -494,6 +538,16 @@ export class ContextPanel {
   protected readonly settingsText = computed(() =>
     visibleLines(settingsText(this.context().request)),
   );
+
+  #canSwitch(changeId: string): boolean {
+    const recorded = this.recorded();
+    if (!recorded) return true;
+    return (
+      !recorded.done &&
+      recorded.stepId === this.context().stepId &&
+      recorded.changes.some(({ itemId }) => itemId === changeId)
+    );
+  }
 
   protected toggle(id: string): void {
     this.open.update((open) => {

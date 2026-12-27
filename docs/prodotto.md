@@ -12,18 +12,22 @@ L'utente è uno sviluppatore che usa già agenti e vuole capire l'errore, non so
 
 Usalo per i test, la demo e i dati di esempio.
 
-1. L'utente chiede un `UsersService` che tenga in memoria una lista.
-2. L'agente legge `orders-old.service.ts` e lo prende come modello: usa `BehaviorSubject`, mentre l'utente voleva i Signals.
-3. L'utente clicca sulla riga con `BehaviorSubject`.
+1. L'utente chiede un `InvoicesService` che legga una fattura dal server.
+2. L'agente legge `orders-old.service.ts` e lo prende come modello: se la richiesta fallisce scrive l'errore nella console e restituisce `null`. Chi chiede la fattura non sa che qualcosa è andato storto.
+3. L'utente clicca sulla riga `return null;`.
 4. Si apre il passo che l'ha scritta, con tutto ciò che il modello aveva davanti.
 5. L'utente spegne `orders-old.service.ts` e sceglie "Riparti da qui".
-6. Nasce un secondo ramo, in cui l'agente usa `signal()`.
+6. Nasce un secondo ramo, in cui il servizio lancia l'errore.
 7. L'utente confronta i rami e accetta quello giusto.
-8. Con la fase 4, ripete la prova più volte: con il file l'errore compare 5 volte su 5, senza 0 su 5.
+8. Con la fase 4, ripete la prova più volte e vede quante volte l'errore compare con il file e quante senza.
+
+Con il modello vero, in tre tentativi: 2 volte su 3 con il file, 0 su 2 senza (il terzo non aveva l'errore, quindi non è ripartito). Sono pochi per una conclusione: la prova vera è la fase 4.
+
+I test dell'app con il modello finto seguono lo stesso percorso anche con un esempio precedente (`BehaviorSubject` al posto dei Signals), che con il modello vero non si è ripetuto.
 
 ## Schermata
 
-App desktop con una finestra, che deve sembrare prima di tutto un editor. La schermata iniziale chiede una cosa sola: la chiave API se manca, altrimenti la cartella da aprire. La chiave si cambia nelle impostazioni. Poi ci sono fino a tre pannelli:
+App desktop con una finestra, che deve sembrare prima di tutto un editor. La schermata iniziale chiede una cosa sola: la chiave API se manca, altrimenti la cartella da aprire. Sotto, come azione secondaria, c'è la sessione registrata: l'esempio guida da seguire senza chiave e senza rete. La chiave si cambia nelle impostazioni. Poi ci sono fino a tre pannelli:
 
 | Pannello | Contenuto |
 | --- | --- |

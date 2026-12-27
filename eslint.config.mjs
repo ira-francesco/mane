@@ -22,6 +22,7 @@ export default defineConfig(
             "vitest.config.ts",
             "playwright.config.ts",
             "scripts/dev.mjs",
+            "scripts/record-session.mjs",
             "apps/desktop/e2e/*.ts",
           ],
         },
@@ -50,6 +51,8 @@ export default defineConfig(
         fetch: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
+        // The code that runs in the window.
+        globalThis: "readonly",
       },
     },
   },

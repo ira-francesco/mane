@@ -17,6 +17,16 @@ export const STRINGS = {
   agentCrashed: "The agent stopped unexpectedly.",
   restartAgent: "Restart agent",
   tagline: "Click a line. See what the agent saw.",
+  tryRecorded: "Try a recorded session",
+  recordedTitle: "Recorded session.",
+  recordedNote:
+    "The project is invented, the answers are those of the model in one attempt. Nothing is written on your disk.",
+  leaveRecording: "Leave",
+  recordedReadOnly: "This is a recording: open a folder to write.",
+  recordedRestart: "Here you can only switch off",
+  recordedElsewhere: "Here you can only start again from step",
+  recordedAtStep: "at step",
+  recordedDone: "The recording has one other branch, and it is already there.",
   openNote: "Your files change only when you accept.",
   keyCost: "A small task usually costs less than a cent.",
   exampleItems: [
