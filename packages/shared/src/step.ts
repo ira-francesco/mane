@@ -52,7 +52,8 @@ export const isBlank = (text: string): boolean => text.trim() === "";
 export const itemChangeSchema = z.discriminatedUnion("state", [
   z.strictObject({
     itemId: z.string().min(1).max(64),
-    state: z.literal("off"),
+    /** `on` gives back the original text of an item sent without it. */
+    state: z.enum(["on", "off"]),
   }),
   z.strictObject({
     itemId: z.string().min(1).max(64),
@@ -100,6 +101,11 @@ export const stepSchema = z.strictObject({
   newItems: z.array(contextItemSchema),
   /** Snapshot of the files before the step ran. */
   filesBefore: z.string().min(1),
+  /**
+   * Only for a step that starts again from an earlier one: the files as they
+   * were until then. They come back if the step does not succeed.
+   */
+  restoreTo: z.string().min(1).nullable(),
   filesAfter: z.string().nullable(),
 });
 

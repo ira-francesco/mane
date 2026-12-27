@@ -11,6 +11,7 @@ import {
   previewStepArgumentsSchema,
   readFileArgumentsSchema,
   readStepArgumentsSchema,
+  restartFromArgumentsSchema,
   sendMessageArgumentsSchema,
   setApiKeyArgumentsSchema,
   useDiskFileArgumentsSchema,
@@ -249,6 +250,12 @@ async function start(): Promise<void> {
   );
   handle(IPC.sendMessage, sendMessageArgumentsSchema, (message) =>
     controller.sendMessage(message),
+  );
+  handle(
+    IPC.restartFrom,
+    restartFromArgumentsSchema,
+    (stepId, changes, confirmed) =>
+      controller.restartFrom(stepId, changes, confirmed),
   );
   handle(IPC.cancelTurn, noArgumentsSchema, () => {
     controller.cancelTurn();

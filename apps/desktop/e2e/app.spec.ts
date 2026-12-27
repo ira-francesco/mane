@@ -109,6 +109,7 @@ test("the window can only call the named functions", async () => {
     "readFile",
     "readStep",
     "restartAgent",
+    "restartFrom",
     "sendMessage",
     "setApiKey",
     "useDiskFile",
@@ -829,6 +830,78 @@ test("guide example: a change to two files goes from the prompt to disk", async 
     "users.service.ts",
   ]);
   expect(errors).toEqual([]);
+});
+
+test("starting again from a step makes a new branch from its files", async () => {
+  const project = join(base, "my-project");
+  await mkdir(project);
+  await writeFile(join(project, "a.ts"), "export const a = 'one';\n");
+  const script = join(base, "script.json");
+  const says = (text: string) => ({
+    content: [{ type: "text", text }],
+    stop_reason: "end_turn",
+    usage,
+  });
+  await writeFile(
+    script,
+    JSON.stringify({
+      delayMs: 0,
+      responses: [
+        ...SCRIPT,
+        edit("call-3", "a.ts", "one", "three"),
+        says("Another way."),
+      ],
+    }),
+  );
+  await launch({ MANE_FAKE_MODEL: script });
+  await saveKey();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  await page.getByRole("button", { name: "a.ts" }).click();
+  await ask("Change the value");
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
+  await page.getByRole("button", { name: "Accept all" }).click();
+  await expect(removed()).toHaveCount(0);
+  const original = () => readFile(join(project, "a.ts"), "utf8");
+  expect(await original()).toContain("two");
+  const saved = [savedRequest(1), savedRequest(2), savedRequest(3)];
+
+  // From the line to its step, without the file that was read.
+  await editorLine().click();
+  const context = page.getByRole("complementary", { name: "Context" });
+  await expect(context).toContainText("Given to the model at step 2");
+  await context.getByRole("switch").last().click();
+  await context.getByRole("button", { name: "Restart from here" }).click();
+  // Something was accepted since then: asked first, nothing moves.
+  await expect(context.getByRole("alert")).toContainText("decide again");
+  await expect(steps()).toHaveCount(3);
+  await context.getByRole("button", { name: "Restart anyway" }).click();
+
+  await expect(steps()).toHaveCount(3);
+  await expect(steps().nth(2)).toContainText("Another way.");
+  await expect(editorLine()).toContainText("three");
+  await expect(context).toBeHidden();
+  // The file of the user is untouched: the difference is there to decide.
+  expect(await original()).toContain("two");
+  await expect(removed()).toContainText("two");
+  // The old branch is as it was; the new one was sent without the file.
+  expect([savedRequest(1), savedRequest(2), savedRequest(3)]).toEqual(saved);
+  expect(JSON.stringify(savedRequest(4))).toContain("[content removed]");
+
+  // The step says what it was given, and the item can be given back.
+  await steps().nth(1).getByRole("button").click();
+  await expect(context.getByRole("switch").last()).not.toBeChecked();
+  await context.getByRole("switch").last().click();
+  await expect(context).toContainText("on again");
+  await page.screenshot({ path: test.info().outputPath("restarted.png") });
+
+  // The script is over: the new branch fails, and the one before comes back.
+  await context.getByRole("button", { name: "Restart from here" }).click();
+  await context.getByRole("button", { name: "Restart anyway" }).click();
+  await expect(page.getByText(/^The turn failed/)).toBeVisible();
+  await expect(steps()).toHaveCount(3);
+  await expect(steps().nth(2)).toContainText("Another way.");
+  await expect(editorLine()).toContainText("three");
 });
 
 /** What the close button of the window does. */

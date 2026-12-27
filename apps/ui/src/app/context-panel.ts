@@ -11,6 +11,7 @@ import {
 import {
   isBlank,
   ITEM_CONTROLS,
+  type CommandError,
   type ItemChange,
   type StepContext,
   type StepSummary,
@@ -68,13 +69,11 @@ type Item = StepContext["items"][number];
     </p>
     <ul class="scroll">
       @for (item of items(); track item.id) {
-        <li [class.new]="item.isNew" [class.off]="item.change?.state === 'off'">
+        <li [class.new]="item.isNew" [class.off]="item.state === 'off'">
           <div
             class="row"
             [attr.data-strand]="item.tokens ?? ''"
-            [attr.data-state]="
-              (item.isNew ? 'new ' : '') + (item.change?.state ?? '')
-            "
+            [attr.data-state]="(item.isNew ? 'new ' : '') + item.state"
           >
             <button
               type="button"
@@ -86,8 +85,8 @@ type Item = StepContext["items"][number];
               <span class="name cut">{{ item.name }}</span>
               <small class="cut">
                 {{ item.note }}
-                @if (item.change; as change) {
-                  <b>{{ strings.itemStates[change.state] }}</b>
+                @if (item.change || item.state !== "on") {
+                  <b>{{ strings.itemStates[item.state] }}</b>
                 } @else if (item.isNew) {
                   <b>{{ strings.newItem }}</b>
                 } @else if (item.enteredAtStep !== null) {
@@ -95,7 +94,10 @@ type Item = StepContext["items"][number];
                 }
               </small>
             </button>
-            <span class="controls" [class.stay]="item.change">
+            <span
+              class="controls"
+              [class.stay]="item.change || item.state === 'off'"
+            >
               @if (item.controls.canEdit && editing()?.id !== item.id) {
                 <button
                   class="btn bare"
@@ -123,7 +125,7 @@ type Item = StepContext["items"][number];
                   [attr.aria-label]="strings.giveToModel"
                   [title]="strings.giveToModel"
                   [attr.aria-description]="item.label + ' ' + item.source"
-                  [checked]="item.change?.state !== 'off'"
+                  [checked]="item.state !== 'off'"
                   (change)="toggleGiven(item)"
                 />
               }
@@ -189,14 +191,42 @@ type Item = StepContext["items"][number];
         }
       </li>
     </ul>
-    @if (changes().size > 0) {
-      <p class="pending">
+    @if (problem(); as code) {
+      <div class="notice" role="alert">
+        <p>{{ strings.errors[code] }}</p>
+        @if (code === "accepted-later") {
+          <button
+            class="btn"
+            type="button"
+            [disabled]="!canRestart()"
+            (click)="restart.emit(true)"
+          >
+            {{ strings.restartAnyway }}
+          </button>
+        } @else if (code === "key-missing") {
+          <button class="btn" type="button" (click)="addKey.emit()">
+            {{ strings.addKey }}
+          </button>
+        }
+      </div>
+    }
+    <div class="pending">
+      @if (changes().size > 0) {
         <span>{{ strings.pendingChanges }}: {{ changes().size }}</span>
         <button class="btn" type="button" (click)="resetChanges.emit()">
           {{ strings.resetChanges }}
         </button>
-      </p>
-    }
+      }
+      <button
+        class="btn main"
+        type="button"
+        [title]="strings.restartNote"
+        [disabled]="!canRestart()"
+        (click)="restart.emit(false)"
+      >
+        {{ strings.restart }}
+      </button>
+    </div>
     <ng-template #content let-text>
       @if (text === "") {
         <p class="content">{{ strings.emptyItem }}</p>
@@ -373,11 +403,17 @@ type Item = StepContext["items"][number];
     .pending {
       display: flex;
       flex: none;
+      flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
       padding: 8px 8px 8px 0;
     }
     .pending span {
       flex: 1;
+    }
+    .notice {
+      flex: none;
     }
   `,
 })
@@ -393,6 +429,12 @@ export class ContextPanel {
   /** `null` takes the item back to how it was sent. */
   readonly changeItem = output<{ itemId: string; change: ItemChange | null }>();
   readonly resetChanges = output();
+  readonly canRestart = input.required<boolean>();
+  /** Why it did not start again. */
+  readonly problem = input.required<CommandError | null>();
+  /** True if the user agreed to decide again what was accepted later. */
+  readonly restart = output<boolean>();
+  readonly addKey = output();
   /** The text being written. Left when another step is shown. */
   protected readonly editing = linkedSignal<
     string,
@@ -422,6 +464,8 @@ export class ContextPanel {
         isNew: item.enteredAtStep === this.context().stepId,
         controls: ITEM_CONTROLS[item.kind],
         change: this.changes().get(item.id),
+        /** As it would be sent now. */
+        state: this.#stateOf(item),
       };
     }),
   );
@@ -442,6 +486,10 @@ export class ContextPanel {
     });
   }
 
+  #stateOf(item: Item): Item["state"] {
+    return this.changes().get(item.id)?.state ?? item.state;
+  }
+
   /** The text as it is now. An item switched off still shows what it was. */
   #textOf(item: Item): string {
     const change = this.changes().get(item.id);
@@ -457,10 +505,15 @@ export class ContextPanel {
   }
 
   protected toggleGiven({ id }: Item): void {
-    const isOff = this.changes().get(id)?.state === "off";
+    const item = this.context().items.find((one) => one.id === id);
+    if (!item) return;
+    const wasOff = item.state === "off";
+    const isOff = this.#stateOf(item) === "off";
+    // Back to how it was sent is not a change.
+    const change = isOff === wasOff;
     this.changeItem.emit({
       itemId: id,
-      change: isOff ? null : { itemId: id, state: "off" },
+      change: change ? { itemId: id, state: isOff ? "on" : "off" } : null,
     });
   }
 

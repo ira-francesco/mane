@@ -90,6 +90,7 @@ export async function decideBlock(
   const folders = foldersOf(dataDir, log, sessionId);
   if (decision === "accept") {
     await acceptBlock(folders, path, blockId);
+    log.addAcceptance(sessionId, path);
     return;
   }
   const lines = await rejectBlock(folders, path, blockId);
@@ -104,14 +105,15 @@ export async function decideBlock(
   );
 }
 
-export function acceptWholeFile(
+export async function acceptWholeFile(
   dataDir: string,
   log: StepLog,
   sessionId: string,
   path: string,
   blockIds: readonly string[],
 ): Promise<void> {
-  return acceptFile(foldersOf(dataDir, log, sessionId), path, blockIds);
+  await acceptFile(foldersOf(dataDir, log, sessionId), path, blockIds);
+  log.addAcceptance(sessionId, path);
 }
 
 export async function useDiskFile(
@@ -121,6 +123,8 @@ export async function useDiskFile(
   path: string,
 ): Promise<void> {
   const result = await useOriginal(foldersOf(dataDir, log, sessionId), path);
+  // Like an accepted change: the files of an earlier step do not have it.
+  log.addAcceptance(sessionId, path);
   await addNotice(
     dataDir,
     sessionId,

@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { ContextItem, Session, Step, Usage } from "@mane/shared";
+import type {
+  ContextItem,
+  ItemChange,
+  Session,
+  Step,
+  Usage,
+} from "@mane/shared";
+import { applyChanges } from "../context.js";
 import { buildRequest, type RequestParams } from "../model/build-request.js";
 import {
   MAX_TOKENS,
@@ -21,11 +28,8 @@ import { SYSTEM_PROMPT } from "./system-prompt.js";
 
 export const MAX_STEPS = 20;
 
-export interface TurnOptions {
+interface LoopOptions {
   sessionId: string;
-  message: string;
-  /** Told to the model before the message, as an item of its own. */
-  notice?: string;
   log: StepLog;
   snapshots: Pick<SnapshotRepository, "save" | "restore">;
   model: ModelClient;
@@ -36,6 +40,27 @@ export interface TurnOptions {
   maxSteps?: number;
   /** Called when a step is saved as pending, and again when it is closed. */
   onStep?: (step: Step) => void;
+}
+
+export interface TurnOptions extends LoopOptions {
+  message: string;
+  /** Told to the model before the message, as an item of its own. */
+  notice?: string;
+}
+
+export interface RestartOptions extends LoopOptions {
+  /** The step to start again from. It stays as it is. */
+  stepId: string;
+  /** What to change in the items it was given. */
+  changes: readonly ItemChange[];
+}
+
+/** What the first request of a turn is made of. */
+interface Start {
+  parent: Step | null;
+  items: ContextItem[];
+  /** The files to start from, if not the current ones. */
+  files?: string;
 }
 
 export interface TurnResult {
@@ -130,13 +155,55 @@ async function runTools(
   return { items, edits };
 }
 
+/** Answers one message of the user, going on from the head of the session. */
+export async function runTurn(options: TurnOptions): Promise<TurnResult> {
+  const parent = options.log.headStep(options.sessionId);
+  return runSteps(options, {
+    parent,
+    items: [
+      ...(parent
+        ? [...parent.items, ...parent.newItems]
+        : [newItem("instruction", "system-prompt", SYSTEM_PROMPT)]),
+      ...(options.notice !== undefined
+        ? [newItem("user", "rejected-changes", options.notice)]
+        : []),
+      newItem("user", "message", options.message),
+    ],
+  });
+}
+
 /**
- * Answers one message of the user, step by step, until the model stops asking
- * for tools. A step that fails or is cancelled leaves the files as they were
+ * Asks again what a step was asked, with some changes: a sibling of that step
+ * starts a new branch, from the same files. If its first step does not succeed
+ * there is no new branch: files and conversation are again the ones of before.
+ */
+export async function restartTurn(
+  options: RestartOptions,
+): Promise<TurnResult> {
+  const { log, sessionId, stepId, changes } = options;
+  const step = log.getStep(stepId);
+  if (step?.sessionId !== sessionId) throw new Error("Unknown step");
+  if (step.status === "pending") throw new Error("The step is still running");
+  const items = applyChanges(step.items, changes).map((item) =>
+    // What was new in that step is new in its sibling.
+    item.enteredAtStep === stepId ? { ...item, enteredAtStep: null } : item,
+  );
+  return runSteps(options, {
+    parent: step.parentId === null ? null : log.getStep(step.parentId),
+    items,
+    files: step.filesBefore,
+  });
+}
+
+/**
+ * Goes on step by step until the model stops asking for tools. A step that fails or is cancelled leaves the files as they were
  * before it. Errors of the log or of the snapshots are thrown: the step stays
  * pending and is recovered at the next start.
  */
-export async function runTurn(options: TurnOptions): Promise<TurnResult> {
+async function runSteps(
+  options: LoopOptions,
+  start: Start,
+): Promise<TurnResult> {
   const { sessionId, log, snapshots, model, workTree, onStep } = options;
   const signal = options.signal ?? new AbortController().signal;
   const limits = options.limits ?? SPENDING_LIMITS;
@@ -147,16 +214,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   if (!session) throw new Error(`Unknown session: ${sessionId}`);
   const params = { ...session.params, model: session.model } as RequestParams;
 
-  let parent = log.lastDoneStep(sessionId);
-  let items: ContextItem[] = [
-    ...(parent
-      ? [...parent.items, ...parent.newItems]
-      : [newItem("instruction", "system-prompt", SYSTEM_PROMPT)]),
-    ...(options.notice !== undefined
-      ? [newItem("user", "rejected-changes", options.notice)]
-      : []),
-    newItem("user", "message", options.message),
-  ];
+  let { parent, items, files } = start;
 
   for (let count = 0; count < (options.maxSteps ?? MAX_STEPS); count++) {
     if (isCancelled()) return { status: "cancelled", message: "Cancelled." };
@@ -164,13 +222,16 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     if (limit !== null) return { status: "spending-limit", message: limit };
 
     const request = buildRequest(items, params);
-    const filesBefore = await snapshots.save();
+    const current = await snapshots.save();
+    const filesBefore = files ?? current;
     const step = log.createStep({
       sessionId,
       parentId: parent?.id ?? null,
       items,
       request,
       filesBefore,
+      // Saved before the files are touched: a sudden stop can be undone.
+      ...(files !== undefined && { restoreTo: current }),
     });
 
     let response: ModelResponse | null = null;
@@ -179,6 +240,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     let finished: boolean;
     try {
       onStep?.(step);
+      if (files !== undefined) await snapshots.restore(files);
       // Exactly the request that was saved.
       response = await model.send(step.request as MessageRequest, signal);
       usage = usageOf(session.model, response.usage);
@@ -197,7 +259,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
         edits: tools.edits,
       });
     } catch (error) {
-      await snapshots.restore(filesBefore);
+      await snapshots.restore(current);
       const status = isCancelled() ? "cancelled" : "failed";
       // The usage is kept: a failed answer was paid for too.
       const failed = log.completeStep(step.id, {
@@ -219,6 +281,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     onStep?.(closed);
     if (finished) return { status: "done", message: "" };
     parent = closed;
+    files = undefined;
     items = [...closed.items, ...closed.newItems];
   }
 

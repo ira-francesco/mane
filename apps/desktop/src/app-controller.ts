@@ -49,6 +49,9 @@ export class AppController {
   #filesVersion = 0;
   #steps: StepSummary[] = [];
   #turn: Turn | null = null;
+  /** Set while a new branch starts: what to go back to if it does not. */
+  #restart: { steps: StepSummary[]; from: number; shown: boolean } | null =
+    null;
   readonly #agent: AgentSupervisor;
   readonly #options: AppControllerOptions;
 
@@ -192,13 +195,17 @@ export class AppController {
       : { kind: "error", error: errorOf(reply, "step-failed") };
   }
 
+  /** Why a turn cannot start now, if there is a reason. */
+  #turnRefusal(): CommandError | null {
+    if (this.#options.keys.key === null) return "key-missing";
+    if (this.#agent.status !== "running") return "agent-not-running";
+    return this.#turn?.status === "running" ? "turn-running" : null;
+  }
+
   sendMessage(message: string): CommandResult {
     if (!this.#project) return { error: "no-project" };
-    if (this.#options.keys.key === null) return { error: "key-missing" };
-    if (this.#agent.status !== "running") {
-      return { error: "agent-not-running" };
-    }
-    if (this.#turn?.status === "running") return { error: "turn-running" };
+    const refusal = this.#turnRefusal();
+    if (refusal !== null) return { error: refusal };
     this.#turn = { status: "running", message: "" };
     this.#forgetChanges();
     this.#publish();
@@ -210,6 +217,65 @@ export class AppController {
     return { error: null };
   }
 
+  async restartFrom(
+    stepId: string,
+    changes: ItemChange[],
+    confirmed: boolean,
+  ): Promise<CommandResult> {
+    if (!this.#project) return { error: "no-project" };
+    const refusal = this.#turnRefusal();
+    if (refusal !== null) return { error: refusal };
+    const from = this.#steps.findIndex((step) => step.id === stepId);
+    if (from === -1) return { error: "step-failed" };
+
+    // Running from now, so that nothing else starts. Shown once it is accepted.
+    const before = this.#turn;
+    const restart = { steps: this.#steps, from, shown: false };
+    this.#turn = { status: "running", message: "" };
+    this.#restart = restart;
+    this.#forgetChanges();
+    const reply = await this.#agent.request({
+      type: "restart-from",
+      sessionId: this.#project.id,
+      stepId,
+      changes,
+      confirmed,
+    });
+    // It may already be over, or the agent may have stopped.
+    const isCurrent = this.#restart === restart;
+    if (reply.type === "restarting") {
+      if (isCurrent) {
+        this.#showRestart();
+        this.#publish();
+      }
+      return { error: null };
+    }
+    if (isCurrent) {
+      this.#restart = null;
+      this.#turn = before;
+      this.#publish();
+    }
+    return { error: errorOf(reply, "step-failed") };
+  }
+
+  /** The steps after the chosen one belong to the branch that is left. */
+  #showRestart(): void {
+    if (!this.#restart || this.#restart.shown) return;
+    this.#restart.shown = true;
+    this.#steps = this.#steps.slice(0, this.#restart.from);
+  }
+
+  /** Without a step that succeeded there is no new branch. */
+  #settleRestart(): void {
+    const restart = this.#restart;
+    if (!restart) return;
+    this.#restart = null;
+    const added = restart.shown ? this.#steps.slice(restart.from) : [];
+    if (!added.some((step) => step.status === "done")) {
+      this.#steps = restart.steps;
+    }
+  }
+
   cancelTurn(): void {
     this.#agent.send({ type: "cancel-turn" });
   }
@@ -219,8 +285,10 @@ export class AppController {
     if (event.sessionId !== this.#project?.id) return;
     if (event.type === "turn-ended") {
       this.#turn = event.turn;
+      this.#settleRestart();
       this.#forgetChanges();
     } else {
+      this.#showRestart();
       const index = this.#steps.findIndex((step) => step.id === event.step.id);
       this.#steps =
         index === -1
@@ -241,6 +309,7 @@ export class AppController {
     this.#steps = this.#steps.map((step) =>
       step.status === "pending" ? { ...step, status: "failed" } : step,
     );
+    this.#settleRestart();
   }
 
   /**

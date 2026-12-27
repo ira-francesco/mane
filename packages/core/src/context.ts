@@ -31,9 +31,9 @@ export function applyChanges(
     byId.delete(item.id);
     const rest = { ...item };
     delete rest.editedText;
-    return change.state === "off"
-      ? { ...rest, state: "off" }
-      : { ...rest, state: "edited", editedText: change.text };
+    return change.state === "edited"
+      ? { ...rest, state: "edited", editedText: change.text }
+      : { ...rest, state: change.state };
   });
   if (byId.size > 0) {
     throw new Error(`Unknown items: ${[...byId.keys()].join(", ")}`);

@@ -78,6 +78,16 @@ export class ElectronBridge implements AppBridge {
     return commandResultSchema.parse(await this.#api.sendMessage(message));
   }
 
+  async restartFrom(
+    stepId: string,
+    changes: ItemChange[],
+    confirmed: boolean,
+  ): Promise<CommandResult> {
+    return commandResultSchema.parse(
+      await this.#api.restartFrom(stepId, changes, confirmed),
+    );
+  }
+
   async cancelTurn(): Promise<void> {
     await this.#api.cancelTurn();
   }

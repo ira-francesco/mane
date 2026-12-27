@@ -1,10 +1,11 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FakeModelClient, StepLog } from "@mane/core";
+import { FakeModelClient, StepLog, type ModelClient } from "@mane/core";
 import type { StepSummary } from "@mane/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openProject, workingCopyDir } from "./projects.js";
+import { decideBlock, readNotices, sessionChanges } from "./reviews.js";
 import { recoverSessions, runSessionTurn, stepContext } from "./turns.js";
 
 const usage = { input_tokens: 100, output_tokens: 10 };
@@ -56,7 +57,7 @@ function turn(onStep: (step: StepSummary) => void) {
     dataDir: data,
     log,
     sessionId,
-    message: "Change it",
+    ask: "Change it",
     model: new FakeModelClient(answers),
     signal: new AbortController().signal,
     onStep,
@@ -110,7 +111,7 @@ describe("stepContext", { timeout: 30_000 }, () => {
       dataDir: data,
       log,
       sessionId,
-      message: "Change it",
+      ask: "Change it",
       model: { send: () => Promise.reject(new Error("overloaded")) },
       signal: new AbortController().signal,
       onStep: () => undefined,
@@ -140,7 +141,7 @@ describe("recoverSessions", { timeout: 30_000 }, () => {
         dataDir: data,
         log,
         sessionId,
-        message: "Change it",
+        ask: "Change it",
         model: { send: () => (stopped(), new Promise(() => undefined)) },
         signal: new AbortController().signal,
         onStep: () => undefined,
@@ -159,6 +160,55 @@ describe("recoverSessions", { timeout: 30_000 }, () => {
 
     expect(recovered.map((step) => step.status)).toEqual(["failed"]);
     expect((await copy()).toString()).toBe("one\n");
+    expect(log.pendingSessionIds()).toEqual([]);
+  });
+});
+
+describe("starting again from a step", { timeout: 30_000 }, () => {
+  const restart = (model: ModelClient, onStep: (step: StepSummary) => void) =>
+    runSessionTurn({
+      dataDir: data,
+      log,
+      sessionId,
+      ask: { stepId: log.listSteps(sessionId)[1]?.id ?? "", changes: [] },
+      model,
+      signal: new AbortController().signal,
+      onStep,
+      logError: () => undefined,
+    });
+
+  it("does not tell the new branch what was rejected on the other", async () => {
+    await turn(() => undefined);
+    const [change] = await sessionChanges(data, log, sessionId);
+    const block = change?.blocks[0]?.id ?? "";
+    await decideBlock(data, log, sessionId, "a.ts", block, "reject");
+
+    const failing = { send: () => Promise.reject(new Error("overloaded")) };
+    await restart(failing, () => undefined);
+    // Still on the old branch, where it has to be told.
+    expect(await readNotices(data, sessionId)).toHaveLength(1);
+
+    const model = new FakeModelClient([answers[1]]);
+    expect((await restart(model, () => undefined)).status).toBe("done");
+    expect(JSON.stringify(model.requests)).not.toContain("Rejected in");
+    expect(await readNotices(data, sessionId)).toEqual([]);
+    expect((await copy()).toString()).toBe("two\n");
+  });
+
+  it("does not report the step of a branch that never started", async () => {
+    await turn(() => undefined);
+    await new Promise<void>((stopped) => {
+      const send = () => (stopped(), new Promise<never>(() => undefined));
+      void restart({ send }, () => undefined);
+    });
+    const recovered: StepSummary[] = [];
+    await recoverSessions(
+      data,
+      log,
+      (_id, step) => recovered.push(step),
+      () => undefined,
+    );
+    expect(recovered).toEqual([]);
     expect(log.pendingSessionIds()).toEqual([]);
   });
 });

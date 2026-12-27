@@ -49,7 +49,7 @@ function turn(model: FakeModelClient) {
     dataDir: data,
     log,
     sessionId,
-    message: "Go on",
+    ask: "Go on",
     model,
     signal: new AbortController().signal,
     onStep: () => undefined,

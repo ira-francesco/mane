@@ -225,6 +225,49 @@ describe("StepLog", () => {
     );
   });
 
+  it("goes on from the last step that succeeded on the active branch", () => {
+    expect(log.headStep(sessionId)).toBeNull();
+    const first = log.completeStep(log.createStep(newStep()).id, done);
+    const failed = log.createStep(newStep({ parentId: first.id }));
+    log.completeStep(failed.id, { ...done, status: "failed", edits: [] });
+    expect(log.headStep(sessionId)).toEqual(first);
+    // A sibling of the first step: a new branch.
+    const other = log.completeStep(log.createStep(newStep()).id, done);
+    expect(log.headStep(sessionId)).toEqual(other);
+  });
+
+  it("knows what was accepted after a step, on any branch", () => {
+    const add = (parentId: string | null) =>
+      log.completeStep(log.createStep(newStep({ parentId })).id, done);
+    const first = add(null);
+    const second = add(first.id);
+    expect(log.hasAcceptedAfter(first.id)).toBe(false);
+    log.addAcceptance(sessionId, "a.ts");
+    const third = add(second.id);
+    expect(log.hasAcceptedAfter(first.id)).toBe(true);
+    expect(log.hasAcceptedAfter(second.id)).toBe(true);
+    // Its files already had it.
+    expect(log.hasAcceptedAfter(third.id)).toBe(false);
+    const sibling = add(first.id);
+    expect(log.hasAcceptedAfter(sibling.id)).toBe(true);
+  });
+
+  it("brings an older database up to date without losing steps", () => {
+    const step = log.completeStep(log.createStep(newStep()).id, done);
+    log.close();
+    sql(`
+      DROP TABLE acceptances;
+      DROP TRIGGER sent_data_is_final;
+      ALTER TABLE steps DROP COLUMN restore_to;
+      ALTER TABLE sessions DROP COLUMN head;
+      CREATE TRIGGER sent_data_is_final BEFORE UPDATE OF items ON steps
+      BEGIN SELECT RAISE (ABORT, 'What was sent cannot change'); END;
+      PRAGMA user_version = 1;
+    `);
+    log = StepLog.open(file);
+    expect(log.headStep(sessionId)).toEqual(step);
+  });
+
   it("rejects an unknown step or database version", () => {
     expect(() => log.completeStep("missing", { ...done, edits: [] })).toThrow(
       "Unknown step",

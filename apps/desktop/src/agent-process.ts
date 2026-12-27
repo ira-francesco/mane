@@ -32,6 +32,7 @@ import { loadScriptedModel } from "./scripted-model.js";
 import {
   recoverSessions,
   runSessionTurn,
+  type SessionTurn,
   stepContext,
   stepPreview,
 } from "./turns.js";
@@ -67,7 +68,7 @@ const logError = (message: string): void => {
 
 async function startTurn(
   sessionId: string,
-  message: string,
+  ask: SessionTurn["ask"],
   data: string,
 ): Promise<void> {
   if (agent.turn) return;
@@ -84,7 +85,7 @@ async function startTurn(
     dataDir: data,
     log,
     sessionId,
-    message,
+    ask,
     model: agent.model,
     signal: agent.turn.signal,
     onStep: (step) => {
@@ -104,7 +105,7 @@ async function readFile(
 ): Promise<ReadableFile> {
   const file = await readProjectFile(workingCopyDir(data, sessionId), path);
   if (file.kind === "binary") return file;
-  const step = log.lastDoneStep(sessionId)?.id ?? null;
+  const step = log.headStep(sessionId)?.id ?? null;
   return { ...file, origins: lineOrigins(log, step, path, file.content) };
 }
 
@@ -135,6 +136,18 @@ async function answer(
       const preview = stepPreview(log, sessionId, stepId, changes);
       return { type: "step-previewed", requestId, request: preview };
     }
+    case "restart-from": {
+      const { sessionId, stepId, changes, confirmed } = request;
+      const refuse = (error: "turn-running" | "accepted-later") =>
+        ({ type: "request-failed", requestId, error }) as const;
+      if (agent.turn) return refuse("turn-running");
+      // Checks the step and the changes before anything moves.
+      stepPreview(log, sessionId, stepId, changes);
+      if (!confirmed && log.hasAcceptedAfter(stepId)) {
+        return refuse("accepted-later");
+      }
+      return { type: "restarting", requestId };
+    }
     case "list-changes": {
       const changes = await sessionChanges(data, log, request.sessionId);
       return { type: "changes-listed", requestId, changes };
@@ -161,6 +174,7 @@ const FAILURES = {
   "read-file": "file-failed",
   "read-step": "step-failed",
   "preview-step": "step-failed",
+  "restart-from": "step-failed",
   "list-changes": "review-failed",
   "decide-block": "review-failed",
   "accept-file": "review-failed",
@@ -179,7 +193,12 @@ let queue = Promise.resolve();
 
 async function reply(request: Request, data: string): Promise<void> {
   try {
-    send(await answer(request, data));
+    const message = await answer(request, data);
+    send(message);
+    if (request.type === "restart-from" && message.type === "restarting") {
+      const { sessionId, stepId, changes } = request;
+      void startTurn(sessionId, { stepId, changes }, data);
+    }
   } catch (error) {
     console.error(`The request ${request.type} failed: ${String(error)}`);
     send({

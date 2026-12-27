@@ -54,7 +54,9 @@ export {
 export {
   createAgentSession,
   MAX_STEPS,
+  restartTurn,
   runTurn,
+  type RestartOptions,
   type TurnOptions,
   type TurnResult,
 } from "./agent/run-turn.js";

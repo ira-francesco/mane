@@ -89,6 +89,7 @@ type Step = {
   usage: { inputTokens: number; outputTokens: number; costUsd: number } | null;
   filesBefore: string;    // hash del commit nel repository separato
   filesAfter: string | null;
+  restoreTo: string | null; // solo per il primo passo di un ramo: i file da rimettere se non riesce
 };
 
 type Edit = {
@@ -166,7 +167,7 @@ Il processo principale manda all'agente la chiave a ogni avvio dell'agente e la 
 - All'avvio, i passi rimasti `pending` per un arresto improvviso diventano `failed`, con lo stesso ripristino.
 - Senza ragionamento il modello può saltare uno strumento o scriverlo come testo. In quel caso mostra la risposta com'è, senza interpretarla.
 - Gli strumenti si eseguono solo con `stop_reason: 'tool_use'`. `max_tokens`, `refusal`, `model_context_window_exceeded`, un errore dell'API o un motivo sconosciuto rendono il passo `failed`: i file tornano a `filesBefore` e il costo della risposta si registra comunque.
-- La cronologia continua dall'ultimo passo `done`: i suoi `items`, poi i suoi `newItems`, poi il nuovo messaggio.
+- La cronologia continua dal passo attivo della sessione (`sessions.head`), l'ultimo `done` del ramo attivo: i suoi `items`, poi i suoi `newItems`, poi il nuovo messaggio.
 - I limiti di spesa si controllano prima di ogni richiesta, quindi si possono superare al massimo di una richiesta.
 - `ModelClient` è un'interfaccia con due versioni: Anthropic e `FakeModelClient`, che segue un copione.
 
@@ -224,12 +225,18 @@ L'origine non si salva: `lineOrigins` la ricalcola dalle modifiche del registro,
 
 "Riparti da qui" sul passo N:
 
-1. ripristina i file a `filesBefore` di N
-2. copia gli elementi di N e applica gli interruttori
-3. crea un passo **fratello** di N, con lo stesso `parentId`
+1. copia gli elementi di N e applica gli interruttori
+2. salva lo stato attuale dei file e crea un passo **fratello** di N, con lo stesso `parentId`; lo stato attuale va in `restoreTo`
+3. ripristina i file a `filesBefore` di N
 4. prosegue il ciclo normale
 
+**Quando nasce il ramo.** Il ramo nuovo diventa attivo solo se il suo primo passo riesce. Se fallisce, si annulla o l'app si ferma, i file tornano a `restoreTo` e resta attivo il ramo di prima. `restoreTo` si salva prima di toccare i file, così anche un arresto improvviso si recupera. L'elenco dei passi mostra solo il ramo attivo.
+
+**Avvisi dei rifiuti.** Quelli in sospeso (`rejected.json`) parlano dei file del ramo che si lascia: il ramo nuovo non li riceve e, se parte, si cancellano.
+
 Regole per cambiare un elemento (`ITEM_CONTROLS` in `packages/shared`, usate da interfaccia e nucleo):
+
+Un elemento già spento o modificato in una ripartenza precedente si può riportare al testo originale (`state: 'on'`).
 
 | Tipo | Spegnere | Modificare |
 | --- | --- | --- |
@@ -244,7 +251,7 @@ Il testo originale resta in `content`, quello nuovo va in `editedText` e non pu�
 
 **Tracce:** un messaggio dell'assistente scritto dopo la lettura può contenere ciò che è stato tolto. Se ce n'è uno tra l'elemento e il passo, mostra un avviso.
 
-**Decisioni già prese:** i file originali non tornano indietro da soli. Se un blocco era già stato accettato, avvisa e lascia scegliere all'utente.
+**Decisioni già prese:** i file originali non tornano indietro da soli. Se dopo quel passo è stato accettato un blocco (o preso un file dal disco), prima di ripartire si avvisa: quelle modifiche ricompaiono come differenze da decidere. La tabella `acceptances` ricorda con quale passo attivo è stata presa ogni decisione.
 
 ## Confronto (fase 4)
 

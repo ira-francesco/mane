@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MODEL } from "../model/config.js";
@@ -9,7 +9,14 @@ import { reachedLimit, usageOf } from "../model/pricing.js";
 import { SnapshotRepository } from "../snapshot-repo.js";
 import { StepLog } from "../step-log.js";
 import { makeTempDir, removeDir, writeFiles } from "../test-helpers.js";
-import { createAgentSession, runTurn, type TurnOptions } from "./run-turn.js";
+import { recoverInterruptedSteps } from "../recovery.js";
+import {
+  createAgentSession,
+  restartTurn,
+  runTurn,
+  type RestartOptions,
+  type TurnOptions,
+} from "./run-turn.js";
 
 let base: string;
 let workTree: string;
@@ -328,5 +335,181 @@ describe("usageOf", () => {
 
   it("refuses a model without a price", () => {
     expect(() => usageOf("other-model", usage)).toThrow("No price");
+  });
+});
+
+describe("restartTurn", { timeout: 30_000 }, () => {
+  /** Awkward bytes: CRLF, no final newline, a NUL. */
+  const bytes = Buffer.from("x\r\ny\n\0z");
+  const restart = (
+    model: ModelClient,
+    stepId: string,
+    overrides: Partial<RestartOptions> = {},
+  ) =>
+    restartTurn({
+      sessionId,
+      stepId,
+      changes: [],
+      log,
+      snapshots,
+      model,
+      workTree,
+      ...overrides,
+    });
+  /** Every file of the working copy, byte for byte. */
+  const files = async () => {
+    const names = (await readdir(workTree)).sort();
+    const contents = await Promise.all(
+      names.map((name) => readFile(join(workTree, name), "base64")),
+    );
+    return Object.fromEntries(names.map((name, i) => [name, contents[i]]));
+  };
+  const itemOf = (kind: string, stepIndex: number) =>
+    steps()[stepIndex]?.items.find((item) => item.kind === kind)?.id ?? "";
+
+  /** One turn: reads, changes and creates files, says it is done. */
+  async function original() {
+    await writeFiles(workTree, { "odd.bin": bytes });
+    const before = await files();
+    await turn(
+      new FakeModelClient([
+        asks(read("a.ts"), read("b.ts")),
+        asks(edit("a.ts", "1", "10"), edit("new.ts", "", "new")),
+        says("Changed."),
+      ]),
+    );
+    // The user changes something too, after the turn.
+    await writeFiles(workTree, { "odd.bin": "changed" });
+    return { before, after: await files(), saved: steps() };
+  }
+
+  it("starts a sibling from the same files and leaves the branch as it was", async () => {
+    const { before, saved } = await original();
+    const second = saved[1];
+    const file = itemOf("file", 1);
+    let seen: unknown;
+    const answers = new FakeModelClient([
+      asks(edit("b.ts", "2", "22")),
+      says("Another way."),
+    ]);
+    const model: ModelClient = {
+      send: async (request, signal) => {
+        seen ??= await files();
+        return answers.send(request, signal);
+      },
+    };
+
+    const result = await restart(model, second?.id ?? "", {
+      changes: [{ itemId: file, state: "off" }],
+    });
+
+    expect(result.status).toBe("done");
+    // Invariant 3: what the model starts from is what the step started from.
+    expect(seen).toEqual(before);
+    // Invariant 2: nothing of the old branch changed.
+    expect(steps().slice(0, 3)).toEqual(saved);
+    const [, , , sibling, last] = steps();
+    expect(sibling?.parentId).toBe(second?.parentId);
+    expect(sibling?.filesBefore).toBe(second?.filesBefore);
+    expect(last?.parentId).toBe(sibling?.id);
+    expect(log.headStep(sessionId)?.id).toBe(last?.id);
+    // Invariant 1, with the change in it.
+    expect(sibling?.request).toEqual(answers.requests[0]);
+    expect(JSON.stringify(sibling?.request)).toContain("[content removed]");
+    expect(JSON.stringify(sibling?.request)).not.toContain("const a");
+    const changed = sibling?.items.find(({ id }) => id === file);
+    expect(changed).toMatchObject({
+      state: "off",
+      content: "const a = 1;\n",
+      enteredAtStep: sibling?.id,
+    });
+    expect(await contentOf("a.ts")).toBe("const a = 1;\n");
+    expect(await contentOf("b.ts")).toBe("const b = 22;\n");
+
+    // The next message goes on from the new branch.
+    const next = new FakeModelClient([says("Yes.")]);
+    await turn(next, { message: "Sure?" });
+    const sent = JSON.stringify(next.requests[0]);
+    expect(sent).toContain("Another way.");
+    expect(sent).not.toContain("Changed.");
+  });
+
+  it("starts from the first step, and gives back a text switched off", async () => {
+    const { saved } = await original();
+    const instruction = itemOf("instruction", 0);
+    await restart(new FakeModelClient([says("One")]), saved[0]?.id ?? "", {
+      changes: [{ itemId: instruction, state: "off" }],
+    });
+    const fork = log.headStep(sessionId);
+    expect(fork?.parentId).toBeNull();
+    expect(fork?.request).not.toHaveProperty("system");
+
+    const model = new FakeModelClient([says("Two")]);
+    await restart(model, fork?.id ?? "", {
+      changes: [{ itemId: instruction, state: "on" }],
+    });
+    expect(model.requests[0]).toEqual(saved[0]?.request);
+  });
+
+  it("goes back to the old branch if the first step fails or is cancelled", async () => {
+    const { after, saved } = await original();
+    const id = saved[1]?.id ?? "";
+    const failing: ModelClient = {
+      send: () => Promise.reject(new Error("overloaded")),
+    };
+    expect((await restart(failing, id)).status).toBe("failed");
+    expect(await files()).toEqual(after);
+
+    const controller = new AbortController();
+    const cancelled: ModelClient = {
+      send: () => {
+        controller.abort();
+        return Promise.reject(new Error("aborted"));
+      },
+    };
+    const options = { signal: controller.signal };
+    expect((await restart(cancelled, id, options)).status).toBe("cancelled");
+    expect(await files()).toEqual(after);
+    expect(log.headStep(sessionId)?.id).toBe(saved[2]?.id);
+  });
+
+  it("goes back to the old branch after a sudden stop", async () => {
+    const { after, before, saved } = await original();
+    // The files are already the old ones, and the step is still open.
+    await new Promise<void>((stopped) => {
+      const hanging: ModelClient = {
+        send: () => {
+          stopped();
+          return new Promise(() => undefined);
+        },
+      };
+      void restart(hanging, saved[1]?.id ?? "");
+    });
+    expect(await files()).toEqual(before);
+
+    await recoverInterruptedSteps(log, sessionId, snapshots);
+
+    expect(await files()).toEqual(after);
+    expect(log.headStep(sessionId)?.id).toBe(saved[2]?.id);
+  });
+
+  it("keeps the new branch if a later step fails", async () => {
+    const { saved } = await original();
+    const model = new FakeModelClient([asks(edit("b.ts", "2", "22"))]);
+    const result = await restart(model, saved[1]?.id ?? "");
+    expect(result.status).toBe("failed");
+    expect(log.headStep(sessionId)?.id).toBe(steps()[3]?.id);
+    expect(await contentOf("a.ts")).toBe("const a = 1;\n");
+    expect(await contentOf("b.ts")).toBe("const b = 22;\n");
+  });
+
+  it("refuses the step of another session", async () => {
+    const { saved, after } = await original();
+    const other = createAgentSession(log, base).id;
+    const model = new FakeModelClient([]);
+    await expect(
+      restart(model, saved[1]?.id ?? "", { sessionId: other }),
+    ).rejects.toThrow("Unknown step");
+    expect(await files()).toEqual(after);
   });
 });

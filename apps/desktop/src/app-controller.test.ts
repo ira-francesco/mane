@@ -367,3 +367,78 @@ describe("a turn", () => {
     expect(controller.state.steps.map((s) => s.status)).toEqual(["failed"]);
   });
 });
+
+describe("starting again from a step", () => {
+  const step = (id: string, status = "done") => ({
+    id,
+    status,
+    prompt: null,
+    entries: [],
+    costUsd: null,
+  });
+  const done = { status: "done", message: "" };
+
+  /** An open project with a finished turn of three steps. */
+  async function withSteps() {
+    const world = await withOpenProject();
+    const { controller, children } = world;
+    const emit = (message: object) =>
+      children[0]?.emit("message", { ...message, sessionId });
+    const ids = () => controller.state.steps.map(({ id }) => id);
+    controller.sendMessage("Change it");
+    for (const id of ["1", "2", "3"]) emit({ type: "step", step: step(id) });
+    emit({ type: "turn-ended", turn: done });
+    return { ...world, emit, ids };
+  }
+
+  it("shows the new branch in place of the steps after it", async () => {
+    const { controller, answer, emit, ids } = await withSteps();
+    const starting = controller.restartFrom("2", [], false);
+    // Nothing else may start in the meantime, and nothing moves yet.
+    expect(controller.sendMessage("Again")).toEqual({ error: "turn-running" });
+    expect(ids()).toEqual(["1", "2", "3"]);
+    await answer({ type: "restarting" });
+    expect(await starting).toEqual({ error: null });
+    expect(ids()).toEqual(["1"]);
+    emit({ type: "step", step: step("4") });
+    emit({ type: "turn-ended", turn: done });
+    expect(ids()).toEqual(["1", "4"]);
+    expect(controller.state.turn).toEqual(done);
+  });
+
+  it("shows the old branch again if the first step does not succeed", async () => {
+    const { controller, answer, emit, ids } = await withSteps();
+    const starting = controller.restartFrom("2", [], false);
+    await answer({ type: "restarting" });
+    await starting;
+    emit({ type: "step", step: step("4", "pending") });
+    emit({ type: "step", step: step("4", "failed") });
+    const failed = { status: "failed", message: "overloaded" };
+    emit({ type: "turn-ended", turn: failed });
+    expect(ids()).toEqual(["1", "2", "3"]);
+    expect(controller.state.turn).toEqual(failed);
+  });
+
+  it("shows the old branch again if the agent stops", async () => {
+    const { controller, children, answer, emit, ids } = await withSteps();
+    const starting = controller.restartFrom("1", [], false);
+    await answer({ type: "restarting" });
+    await starting;
+    emit({ type: "step", step: step("4", "pending") });
+    children[0]?.emit("exit", 1);
+    expect(ids()).toEqual(["1", "2", "3"]);
+    expect(controller.state.turn?.status).toBe("failed");
+  });
+
+  it("changes nothing if it is refused", async () => {
+    const { controller, answer, ids } = await withSteps();
+    expect(await controller.restartFrom("9", [], false)).toEqual({
+      error: "step-failed",
+    });
+    const starting = controller.restartFrom("2", [], false);
+    await answer({ type: "request-failed", error: "accepted-later" });
+    expect(await starting).toEqual({ error: "accepted-later" });
+    expect(ids()).toEqual(["1", "2", "3"]);
+    expect(controller.state.turn).toEqual(done);
+  });
+});

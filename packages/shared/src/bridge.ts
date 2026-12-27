@@ -69,7 +69,7 @@ export const appStateSchema = z.strictObject({
   /** `null` until the agent has looked for Git. */
   git: z.boolean().nullable(),
   project: projectSchema.nullable(),
-  /** The steps of the session, oldest first. */
+  /** The steps of the active branch, oldest first. */
   steps: z.array(stepSummarySchema),
   /** True while the app asks before closing with changes left to decide. */
   closing: z.boolean(),
@@ -96,6 +96,7 @@ export const commandErrorSchema = z.enum([
   "block-changed",
   "review-failed",
   "unreviewed-changes",
+  "accepted-later",
 ]);
 export type CommandError = z.infer<typeof commandErrorSchema>;
 
@@ -140,6 +141,8 @@ export const stepContextSchema = z.strictObject({
       kind: contextItemSchema.shape.kind,
       source: z.string(),
       enteredAtStep: z.string().nullable(),
+      /** How it was sent: the user may have changed it when starting again. */
+      state: contextItemSchema.shape.state,
       /** Keys that lead to it in the request; `null` if it left nothing. */
       path: z.array(z.union([z.string(), z.int().nonnegative()])).nullable(),
       /** An estimate. */
@@ -217,6 +220,7 @@ export const IPC = {
   readStep: "app:read-step",
   previewStep: "app:preview-step",
   sendMessage: "app:send-message",
+  restartFrom: "app:restart-from",
   cancelTurn: "app:cancel-turn",
   listChanges: "app:list-changes",
   decideBlock: "app:decide-block",
@@ -236,6 +240,11 @@ export const previewStepArgumentsSchema = z.tuple([
   itemChangesSchema,
 ]);
 export const sendMessageArgumentsSchema = z.tuple([messageSchema]);
+export const restartFromArgumentsSchema = z.tuple([
+  stepIdSchema,
+  itemChangesSchema,
+  z.boolean(),
+]);
 export const answerCloseArgumentsSchema = z.tuple([z.boolean()]);
 export const openFolderArgumentsSchema = z.tuple([z.boolean()]);
 export const decideBlockArgumentsSchema = z.tuple([
@@ -264,6 +273,11 @@ export interface PreloadApi {
   readStep(stepId: string): Promise<unknown>;
   previewStep(stepId: string, changes: ItemChange[]): Promise<unknown>;
   sendMessage(message: string): Promise<unknown>;
+  restartFrom(
+    stepId: string,
+    changes: ItemChange[],
+    confirmed: boolean,
+  ): Promise<unknown>;
   cancelTurn(): Promise<unknown>;
   listChanges(): Promise<unknown>;
   decideBlock(
@@ -301,6 +315,16 @@ export interface AppBridge {
   ): Promise<StepPreviewResult>;
   /** Resolves once the turn has started; its steps arrive with the state. */
   sendMessage(message: string): Promise<CommandResult>;
+  /**
+   * Asks again what a step was asked, with some changes, on a new branch.
+   * Refused with `accepted-later` if the user accepted changes after that step,
+   * unless they agreed to decide them again.
+   */
+  restartFrom(
+    stepId: string,
+    changes: ItemChange[],
+    confirmed: boolean,
+  ): Promise<CommandResult>;
   cancelTurn(): Promise<void>;
   /** What the agent changed and the user has not decided yet. */
   listChanges(): Promise<ChangeList>;

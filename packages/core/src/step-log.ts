@@ -12,8 +12,6 @@ import {
   type Usage,
 } from "@mane/shared";
 
-const SCHEMA_VERSION = 1;
-
 /**
  * The triggers are what keeps saved steps unchanged: a mistake in the code
  * makes a statement fail instead of rewriting history.
@@ -76,6 +74,35 @@ const SCHEMA = `
   BEGIN SELECT RAISE (ABORT, 'Edits cannot be deleted'); END;
 `;
 
+/**
+ * The head is the last step that succeeded on the active branch: the
+ * conversation goes on from there, and the working copy matches it.
+ */
+const BRANCHES = `
+  ALTER TABLE sessions ADD COLUMN head TEXT REFERENCES steps (id);
+  UPDATE sessions SET head = (
+    SELECT id FROM steps
+    WHERE session_id = sessions.id AND status = 'done'
+    ORDER BY rowid DESC LIMIT 1
+  );
+
+  ALTER TABLE steps ADD COLUMN restore_to TEXT;
+  DROP TRIGGER sent_data_is_final;
+  CREATE TRIGGER sent_data_is_final
+  BEFORE UPDATE OF id, session_id, parent_id, created_at, items, request, files_before, restore_to ON steps
+  BEGIN SELECT RAISE (ABORT, 'What was sent cannot change'); END;
+
+  -- Changes that reached the files of the user, and the head at that moment.
+  CREATE TABLE acceptances (
+    session_id TEXT NOT NULL REFERENCES sessions (id),
+    step_id TEXT REFERENCES steps (id),
+    path TEXT NOT NULL
+  ) STRICT;
+`;
+
+/** Each one brings a database to the next version. Never change an old one. */
+const MIGRATIONS = [SCHEMA, BRANCHES];
+
 export interface NewSession {
   folder: string;
   model: string;
@@ -88,6 +115,8 @@ export interface NewStep {
   items: ContextItem[];
   request: unknown;
   filesBefore: string;
+  /** See `restoreTo` of a step. */
+  restoreTo?: string;
 }
 
 export interface StepResult {
@@ -122,6 +151,7 @@ function toStep(row: Row): Step {
     newItems: row.new_items === null ? [] : parseJson(row.new_items),
     filesBefore: row.files_before,
     filesAfter: row.files_after,
+    restoreTo: row.restore_to,
   });
 }
 
@@ -145,14 +175,17 @@ export class StepLog {
       // Without it, `INSERT OR REPLACE` would delete rows without firing triggers.
       db.exec("PRAGMA recursive_triggers = ON");
       const log = new StepLog(db);
-      const version = db.prepare("PRAGMA user_version").get()?.user_version;
-      if (version === 0) {
-        log.transaction(() => {
-          db.exec(SCHEMA);
-          db.exec(`PRAGMA user_version = ${String(SCHEMA_VERSION)}`);
-        });
-      } else if (version !== SCHEMA_VERSION) {
+      const version = Number(
+        db.prepare("PRAGMA user_version").get()?.user_version,
+      );
+      if (version > MIGRATIONS.length) {
         throw new Error(`Unknown step log version: ${String(version)}`);
+      }
+      if (version < MIGRATIONS.length) {
+        log.transaction(() => {
+          for (const migration of MIGRATIONS.slice(version)) db.exec(migration);
+          db.exec(`PRAGMA user_version = ${String(MIGRATIONS.length)}`);
+        });
       }
       return log;
     } catch (error) {
@@ -172,7 +205,10 @@ export class StepLog {
       createdAt: new Date().toISOString(),
     });
     this.db
-      .prepare("INSERT INTO sessions VALUES (?, ?, ?, ?, ?)")
+      .prepare(
+        `INSERT INTO sessions (id, folder, model, params, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
       .run(
         session.id,
         session.folder,
@@ -196,8 +232,8 @@ export class StepLog {
     this.db
       .prepare(
         `INSERT INTO steps
-           (id, session_id, parent_id, created_at, status, items, request, files_before)
-         VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)`,
+           (id, session_id, parent_id, created_at, status, items, request, files_before, restore_to)
+         VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -207,11 +243,15 @@ export class StepLog {
         JSON.stringify(items),
         JSON.stringify(input.request),
         input.filesBefore,
+        input.restoreTo ?? null,
       );
     return this.requireStep(id);
   }
 
-  /** Closes a pending step and saves its edits, all together or not at all. */
+  /**
+   * Closes a pending step and saves its edits, all together or not at all. One
+   * that succeeded becomes the head.
+   */
   completeStep(id: string, result: StepResult): Step {
     return this.transaction(() => {
       const insert = this.db.prepare(
@@ -234,7 +274,13 @@ export class StepLog {
           id,
         );
       if (changes === 0) throw new Error(`Unknown step: ${id}`);
-      return this.requireStep(id);
+      const step = this.requireStep(id);
+      if (step.status === "done") {
+        this.db
+          .prepare("UPDATE sessions SET head = ? WHERE id = ?")
+          .run(id, step.sessionId);
+      }
+      return step;
     });
   }
 
@@ -259,14 +305,45 @@ export class StepLog {
       .map((row) => String(row.session_id));
   }
 
-  /** Where the conversation continues from: the newest step that succeeded. */
-  lastDoneStep(sessionId: string): Step | null {
+  /**
+   * Where the conversation continues from: the last step that succeeded on the
+   * active branch.
+   */
+  headStep(sessionId: string): Step | null {
     const row = this.db
       .prepare(
-        "SELECT * FROM steps WHERE session_id = ? AND status = 'done' ORDER BY rowid DESC LIMIT 1",
+        "SELECT steps.* FROM steps JOIN sessions ON steps.id = sessions.head WHERE sessions.id = ?",
       )
       .get(sessionId);
     return row ? toStep(row) : null;
+  }
+
+  /** Notes that changes to a file reached the user's one, at the current head. */
+  addAcceptance(sessionId: string, path: string): void {
+    this.db
+      .prepare(
+        "INSERT INTO acceptances SELECT id, head, ? FROM sessions WHERE id = ?",
+      )
+      .run(path, sessionId);
+  }
+
+  /** True if the user's files got something the files before a step lack. */
+  hasAcceptedAfter(stepId: string): boolean {
+    const row = this.db
+      .prepare(
+        `WITH RECURSIVE earlier (id) AS (
+           SELECT parent_id FROM steps WHERE id = ?1
+           UNION ALL
+           SELECT steps.parent_id FROM steps JOIN earlier ON steps.id = earlier.id
+         )
+         SELECT 1 FROM acceptances
+         WHERE session_id = (SELECT session_id FROM steps WHERE id = ?1)
+           AND step_id IS NOT NULL
+           AND step_id NOT IN (SELECT id FROM earlier WHERE id IS NOT NULL)
+         LIMIT 1`,
+      )
+      .get(stepId);
+    return row !== undefined;
   }
 
   getSession(id: string): Session | null {

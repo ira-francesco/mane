@@ -102,7 +102,7 @@ interface OpenedFile {
         <h2>{{ strings.apiKeyLabel }}</h2>
         <app-key-settings
           [apiKey]="state().apiKey"
-          (saved)="sendError.set(null)"
+          (saved)="sendError.set(null); restartError.set(null)"
         />
         <h2>{{ strings.openedFolder }}</h2>
         <dl>
@@ -333,6 +333,10 @@ interface OpenedFile {
             [changes]="itemChanges()"
             (changeItem)="changeItem($event.itemId, $event.change)"
             (resetChanges)="setItemChanges(noChanges)"
+            [canRestart]="canSend() && !busy() && !restarting()"
+            [problem]="restartError()"
+            (restart)="restart($event)"
+            (addKey)="askKey()"
           />
         } @else {
           <p class="notice" role="alert">{{ strings.errors[result.error] }}</p>
@@ -599,9 +603,17 @@ export class Workspace {
   /** The open files, in the order they were opened. */
   protected readonly tabs = signal<string[]>([]);
   protected readonly sendError = signal<CommandError | null>(null);
-  /** Changes when the agent may have changed some files. */
-  protected readonly revision = computed(
-    () => this.steps().filter((step) => step.status !== "pending").length,
+  protected readonly restartError = signal<CommandError | null>(null);
+  protected readonly restarting = signal(false);
+  /** Changes when the agent may have changed some files; empty at first. */
+  protected readonly revision = computed(() =>
+    [
+      ...this.steps()
+        .filter((step) => step.status !== "pending")
+        .map((step) => step.id),
+      // A branch that did not start brings back the same steps.
+      this.turn()?.status ?? "",
+    ].join(" "),
   );
   protected readonly strings = STRINGS;
   protected readonly visible = visibleText;
@@ -720,6 +732,13 @@ export class Workspace {
       untracked(() => void this.#readStep(key));
     });
     effect(() => {
+      this.selectedStep();
+      this.itemChanges();
+      untracked(() => {
+        this.restartError.set(null);
+      });
+    });
+    effect(() => {
       const id = this.selectedStep();
       const changes = this.itemChanges();
       const wanted = this.rawOpen() && changes.size > 0;
@@ -731,7 +750,7 @@ export class Workspace {
     effect(() => {
       const revision = this.revision();
       untracked(() => {
-        if (revision > 0) void this.#refresh(this.projectId());
+        if (revision !== "") void this.#refresh(this.projectId());
       });
     });
   }
@@ -834,6 +853,25 @@ export class Workspace {
     }
   }
 
+  protected async restart(confirmed: boolean): Promise<void> {
+    const id = this.selectedStep();
+    if (id === null) return;
+    this.restarting.set(true);
+    this.restartError.set(null);
+    try {
+      const changes = [...this.itemChanges().values()];
+      const { error } = await this.#bridge.restartFrom(id, changes, confirmed);
+      this.restartError.set(error);
+      // Its step belongs to the branch that was left. The draft is kept, in
+      // case the new branch does not start.
+      if (error === null) this.closeContext();
+    } catch (error) {
+      console.error(error);
+      this.restartError.set("agent-not-running");
+    }
+    this.restarting.set(false);
+  }
+
   protected cancel(): void {
     this.#bridge.cancelTurn().catch((error: unknown) => {
       console.error(error);
@@ -892,6 +930,12 @@ export class Workspace {
       if (id !== this.projectId()) return;
       this.files.set(list.files);
       this.listError.set(list.error);
+      // Going back to an earlier step takes away the files created later.
+      if (list.error === null) {
+        for (const path of this.tabs()) {
+          if (!list.files.includes(path)) this.closeTab(path);
+        }
+      }
     } catch (error) {
       console.error(error);
       this.listError.set("files-failed");

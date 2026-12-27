@@ -5,6 +5,7 @@ import {
   describeContext,
   previewRequest,
   recoverInterruptedSteps,
+  restartTurn,
   runTurn,
   SnapshotRepository,
   type ModelClient,
@@ -48,7 +49,8 @@ export function summarize(step: Step): StepSummary {
   return {
     id: step.id,
     status: step.status,
-    prompt: last?.kind === "user" ? String(last.content) : null,
+    prompt:
+      last?.kind === "user" ? String(last.editedText ?? last.content) : null,
     entries,
     costUsd: step.usage?.costUsd ?? null,
   };
@@ -81,14 +83,17 @@ export function stepContext(
   return {
     stepId,
     request: step.request,
-    items: step.items.map(({ id, kind, source, enteredAtStep }, index) => ({
-      id,
-      kind,
-      source,
-      enteredAtStep,
-      path: items[index]?.path ? [...items[index].path] : null,
-      tokens: items[index]?.tokens ?? null,
-    })),
+    items: step.items.map(
+      ({ id, kind, source, enteredAtStep, state }, index) => ({
+        id,
+        kind,
+        source,
+        enteredAtStep,
+        state,
+        path: items[index]?.path ? [...items[index].path] : null,
+        tokens: items[index]?.tokens ?? null,
+      }),
+    ),
     settingsTokens: settings.tokens,
     inputTokens: step.usage?.inputTokens ?? null,
   };
@@ -112,7 +117,8 @@ export async function recoverSessions(
         sessionId,
         snapshots,
       )) {
-        onStep(sessionId, summarize(step));
+        // A branch that did not start leaves the one of before on the screen.
+        if (step.restoreTo === null) onStep(sessionId, summarize(step));
       }
     } catch (error) {
       logError(`Cannot recover a session: ${String(error)}`);
@@ -124,7 +130,8 @@ export interface SessionTurn {
   dataDir: string;
   log: StepLog;
   sessionId: string;
-  message: string;
+  /** A new message, or a step to start again from. */
+  ask: string | { stepId: string; changes: readonly ItemChange[] };
   model: ModelClient;
   signal: AbortSignal;
   onStep: (step: StepSummary) => void;
@@ -135,23 +142,31 @@ export interface SessionTurn {
 export async function runSessionTurn(turn: SessionTurn): Promise<Turn> {
   const { dataDir, log, sessionId, onStep, logError } = turn;
   try {
-    const notice = noticeText(await readNotices(dataDir, sessionId));
-    const before = log.lastDoneStep(sessionId)?.id;
-    const result = await runTurn({
-      ...(notice !== undefined && { notice }),
+    const { ask } = turn;
+    const notices = await readNotices(dataDir, sessionId);
+    const before = log.headStep(sessionId)?.id;
+    const options = {
       sessionId,
-      message: turn.message,
       log,
       snapshots: await snapshotsOf(dataDir, sessionId),
       model: turn.model,
       workTree: workingCopyDir(dataDir, sessionId),
       signal: turn.signal,
-      onStep: (step) => {
+      onStep: (step: Step) => {
         onStep(summarize(step));
       },
-    });
-    // Told only if a step succeeded: a failed one leaves the conversation.
-    if (notice !== undefined && log.lastDoneStep(sessionId)?.id !== before) {
+    };
+    const notice = noticeText(notices);
+    // The notices are about the files of the branch that is left: not told.
+    const result = await (typeof ask === "string"
+      ? runTurn({
+          ...options,
+          message: ask,
+          ...(notice !== undefined && { notice }),
+        })
+      : restartTurn({ ...options, ...ask }));
+    // Dropped only if a step succeeded: a failed one leaves the conversation.
+    if (notices.length > 0 && log.headStep(sessionId)?.id !== before) {
       await clearNotices(dataDir, sessionId);
     }
     return result;

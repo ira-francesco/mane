@@ -58,6 +58,15 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
     sessionId: z.uuid(),
     message: messageSchema,
   }),
+  z.strictObject({
+    type: z.literal("restart-from"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    stepId: stepIdSchema,
+    changes: itemChangesSchema,
+    /** The user agreed to decide again what was accepted later. */
+    confirmed: z.boolean(),
+  }),
   z.strictObject({ type: z.literal("cancel-turn") }),
   z.strictObject({
     type: z.literal("list-changes"),
@@ -136,6 +145,8 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
     changes: z.array(fileChangeSchema),
   }),
   z.strictObject({ type: z.literal("decided"), requestId: z.string() }),
+  /** The turn on the new branch starts right after this. */
+  z.strictObject({ type: z.literal("restarting"), requestId: z.string() }),
   z.strictObject({
     type: z.literal("request-failed"),
     requestId: z.string(),
@@ -148,6 +159,8 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
       "conflict",
       "block-changed",
       "review-failed",
+      "turn-running",
+      "accepted-later",
     ]),
   }),
 ]);
