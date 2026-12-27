@@ -17,24 +17,18 @@ export const STRINGS = {
   agentCrashed: "The agent stopped unexpectedly.",
   restartAgent: "Restart agent",
   tagline: "Click a line. See what the agent saw.",
-  intro:
-    "Mane keeps everything the model was given at every step, so you can look for the file or the instruction that led it astray.",
-  openTitle: "Open a project folder",
-  openNote:
-    "The agent works on a copy. Your files change only when you accept a change.",
-  keyNote:
-    "Needed only to ask the agent for a change. A small task usually costs less than a cent, billed by Anthropic to your account.",
+  openNote: "Your files change only when you accept.",
+  keyCost: "A small task usually costs less than a cent.",
   exampleItems: [
     "Instructions",
     "Your message",
     "orders-old.service.ts",
     "Settings and tools",
   ],
-  exampleNote: "Thicker: longer text. Blue: new at this step.",
   gitMissing:
     "Git was not found. Install it from https://git-scm.com, then close the app and open it again.",
   apiKeyLabel: "Anthropic API key",
-  apiKeyPlaceholder: "sk-ant-...",
+  apiKeyPlaceholder: "Anthropic API key",
   saveApiKey: "Save key",
   checkingKey: "Checking…",
   addKey: "Add key",

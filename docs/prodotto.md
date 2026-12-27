@@ -23,7 +23,7 @@ Usalo per i test, la demo e i dati di esempio.
 
 ## Schermata
 
-App desktop con una finestra, che deve sembrare prima di tutto un editor. Al primo avvio si apre una cartella; la chiave API si può aggiungere subito o al primo messaggio. Poi ci sono fino a tre pannelli:
+App desktop con una finestra, che deve sembrare prima di tutto un editor. La schermata iniziale chiede una cosa sola: la chiave API se manca, altrimenti la cartella da aprire. La chiave si cambia nelle impostazioni. Poi ci sono fino a tre pannelli:
 
 | Pannello | Contenuto |
 | --- | --- |

@@ -6,7 +6,7 @@ Regole del design system di Francesco (2026-12-27). I valori stanno solo in `app
 
 L'arancione significa una cosa sola: **questa è la causa**. `cause`, `cause-text` e `cause-bg` servono solo per l'elemento che ha prodotto la modifica, mai per pulsanti, link, avvisi o decorazione. Se nulla è stato identificato come causa, non c'è arancione.
 
-Fino alla fase 4 la causa non è dimostrata: i token esistono ma non si usano, e l'arancione resta solo nel logo. Un test lo controlla.
+Fino alla fase 4 la causa non è dimostrata: nell'app i token non si usano. L'arancione sta solo nel logo e nel disegno della schermata iniziale, che è un esempio con la causa già nota. Un test lo controlla.
 
 ## Colori
 

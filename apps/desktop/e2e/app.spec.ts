@@ -60,13 +60,27 @@ async function launch(env: Record<string, string> = {}): Promise<void> {
     userData,
   );
   page = await app.firstWindow();
-  await expect(page.getByRole("status")).toHaveText("Agent ready");
+  await agentReady();
+}
+
+/** The first screen says nothing about the agent, unless it stops. */
+async function agentReady(): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { agentApi } = globalThis as unknown as {
+          agentApi: { getState(): Promise<{ agent: string }> };
+        };
+        return (await agentApi.getState()).agent;
+      }),
+    )
+    .toBe("running");
 }
 
 async function saveKey(): Promise<void> {
   await page.getByLabel("Anthropic API key").fill(KEY);
   await page.getByRole("button", { name: "Save key" }).click();
-  await expect(page.getByText("The API key is saved")).toBeVisible();
+  await expect(page.getByLabel("Anthropic API key")).toHaveCount(0);
 }
 
 /** Makes the system window answer with this folder. */
@@ -147,7 +161,8 @@ test("a stopped agent is reported and can be started again", async () => {
     "The agent stopped unexpectedly.",
   );
   await page.getByRole("button", { name: "Restart agent" }).click();
-  await expect(page.getByRole("status")).toHaveText("Agent ready");
+  await agentReady();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("first start: the key is kept secret and a folder is opened", async () => {
@@ -170,13 +185,22 @@ test("first start: the key is kept secret and a folder is opened", async () => {
     };
   });
 
+  // The key comes first: one thing to do at a time.
+  // Found again each time: the window is another after a restart.
+  const openButton = () => page.getByRole("button", { name: "Open folder" });
+  const settings = () =>
+    page.getByRole("button", { name: "Settings", exact: true });
+  await expect(page.getByText("less than a cent")).toBeVisible();
+  await expect(openButton()).toHaveCount(0);
+  await expect(settings()).toHaveCount(0);
   await page.getByLabel("Anthropic API key").fill("short");
   await page.getByRole("button", { name: "Save key" }).click();
   await expect(page.getByRole("alert")).toContainText("does not look like");
   await saveKey();
+  await expect(openButton()).toBeFocused();
   await chooseFolder(project);
-  await page.getByRole("button", { name: "Open folder" }).click();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openButton().click();
+  await settings().click();
   await expect(page.locator("dd")).toHaveText(["1", "1"]);
 
   const sent = await app.evaluate(() =>
@@ -189,7 +213,14 @@ test("first start: the key is kept secret and a folder is opened", async () => {
   // Still there after a restart, without typing it again.
   await app.close();
   await launch();
-  await expect(page.getByText("The API key is saved")).toBeVisible();
+  await expect(openButton()).toBeEnabled();
+  const saved = page.getByText("The API key is saved");
+  await expect(saved).toBeHidden();
+  await settings().click();
+  await expect(saved).toBeVisible();
+  await page.getByRole("button", { name: "Replace key" }).click();
+  await saveKey();
+  await expect(saved).toBeVisible();
   await app.close();
 
   expect(output).not.toContain(KEY);
@@ -211,13 +242,26 @@ test("first start: the key is kept secret and a folder is opened", async () => {
   }
 });
 
-test("a folder is opened without a key, asked at the first message", async () => {
+test("without a key, it is asked at the first message", async () => {
   const project = join(base, "my-project");
   await mkdir(project);
   await writeFile(join(project, "a.ts"), "export {};\n");
   await launch();
   await chooseFolder(project);
-  await page.getByRole("button", { name: "Open folder" }).click();
+  // The first screen asks for the key before: here the window is opened
+  // without it, as when a saved key can no longer be read.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { agentApi } = globalThis as unknown as {
+          agentApi: {
+            openFolder(discard: boolean): Promise<{ error: string | null }>;
+          };
+        };
+        return (await agentApi.openFolder(false)).error;
+      }),
+    )
+    .toBeNull();
   await page.getByRole("button", { name: "a.ts" }).click();
   await expect(editorLine()).toContainText("export");
 
@@ -261,8 +305,20 @@ test("the brand is shown in light and dark", async () => {
     await page.emulateMedia({ colorScheme });
     await expect.poll(() => drawn(logo)).toMatch(file);
     await page.screenshot({
+      path: test.info().outputPath(`start-no-key-${colorScheme}.png`),
+    });
+  }
+  await saveKey();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.screenshot({
       path: test.info().outputPath(`start-${colorScheme}.png`),
     });
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.screenshot({
+      path: test.info().outputPath(`start-settings-${colorScheme}.png`),
+    });
+    await page.keyboard.press("Escape");
   }
   const icon = await page.evaluate(async () => {
     const { document } = globalThis as unknown as {

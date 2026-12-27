@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
+  input,
+  model,
   output,
   signal,
 } from "@angular/core";
@@ -26,7 +28,12 @@ const KEYS_PAGE = "https://platform.claude.com/keys/api-keys";
         [attr.aria-label]="strings.apiKeyLabel"
         [placeholder]="strings.apiKeyPlaceholder"
       />
-      <button class="btn" type="submit" [disabled]="checking()">
+      <button
+        class="btn"
+        type="submit"
+        [class.main]="firstKey()"
+        [disabled]="checking()"
+      >
         {{ checking() ? strings.checkingKey : strings.saveApiKey }}
       </button>
     </form>
@@ -34,7 +41,7 @@ const KEYS_PAGE = "https://platform.claude.com/keys/api-keys";
       <p class="problem" role="alert">{{ text }}</p>
     }
     <p class="muted">
-      {{ strings.keyPrivacy }}
+      {{ firstKey() ? strings.keyCost : strings.keyPrivacy }}
       <a [href]="keysPage" target="_blank" rel="noreferrer">{{
         strings.createKey
       }}</a>
@@ -61,11 +68,14 @@ const KEYS_PAGE = "https://platform.claude.com/keys/api-keys";
   `,
 })
 export class ApiKeyForm {
+  /** On the first screen: the main thing to do, with what it will cost. */
+  readonly firstKey = input(false);
+  /** Whoever shows the form keeps it until this is false again. */
+  readonly checking = model(false);
   /** The key is in use. `problem` is what the user must know anyway. */
   readonly saved = output<CommandError | null>();
   protected readonly strings = STRINGS;
   protected readonly keysPage = KEYS_PAGE;
-  protected readonly checking = signal(false);
   protected readonly problem = signal<string | null>(null);
   readonly #bridge = inject(APP_BRIDGE);
 

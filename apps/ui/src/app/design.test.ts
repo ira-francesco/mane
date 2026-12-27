@@ -98,11 +98,12 @@ it("takes every colour from styles.css, by a name that is there", () => {
   }
 });
 
-it("keeps orange out of the app until a cause is shown", () => {
+it("keeps orange out of the app, but for the example at the start", () => {
   for (const [file, text] of [
     ...Object.entries(sources),
     ["styles.css", styles],
   ]) {
+    if (file === "./first-start.ts") continue;
     expect([file, /var\(--(on-)?cause|"cause/.test(text ?? "")]).toEqual([
       file,
       false,

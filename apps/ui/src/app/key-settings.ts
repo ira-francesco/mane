@@ -15,8 +15,8 @@ import { STRINGS } from "./strings";
   imports: [ApiKeyForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (apiKey() === "missing" || replacing()) {
-      <app-api-key-form (saved)="onSaved($event)" />
+    @if (apiKey() === "missing" || replacing() || saving()) {
+      <app-api-key-form [(checking)]="saving" (saved)="onSaved($event)" />
       @if (replacing()) {
         <button class="btn" type="button" (click)="replacing.set(false)">
           {{ strings.cancel }}
@@ -50,6 +50,8 @@ export class KeySettings {
   readonly saved = output();
   protected readonly strings = STRINGS;
   protected readonly replacing = signal(false);
+  /** The state may change before the answer arrives. */
+  protected readonly saving = signal(false);
   protected readonly warning = signal<CommandError | null>(null);
 
   protected onSaved(warning: CommandError | null): void {
