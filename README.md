@@ -56,7 +56,7 @@ npm ci
 npm start
 ```
 
-The first start takes a little longer, because it builds the app.
+`npm start` builds the app every time; the first time it also downloads Electron, so give it a few minutes.
 
 ## Your code and your key
 
