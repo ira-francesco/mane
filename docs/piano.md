@@ -100,7 +100,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 ## Fase 4. Confronto
 
-La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e senza un elemento e si contano gli errori. Per ora solo la **prova rapida**; quella completa si decide dopo il 4.5.
+La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e senza un elemento e si contano gli errori. Si fa solo la **prova rapida**; quella completa è rimandata (deciso con Francesco il 2026-12-27, dopo il 4.5).
 
 - [x] **4.1 Calcolo in `core`:** ripetizioni con e senza l'elemento, conteggi, verdetto, arresto anticipato.
   Verifica: test con il modello finto su ogni esito, risposte inutilizzabili e annullamento compresi.
@@ -143,6 +143,7 @@ Da dettagliare quando ci arriviamo.
 
 ## Idee rimandate
 
+- **Prova completa della causa:** ripetere tutto il turno, non solo fino al primo codice scritto. Servirebbero fino a 20 passi per ripetizione, in dieci copie di lavoro. Ha senso se compaiono errori che nascono dopo la prima scrittura.
 - **Secondo esempio per la demo:** l'agente dichiara "loaded only once", ma due chiamate a `list()` prima della risposta fanno partire `load()` due volte, e una lista vuota si ricarica sempre. Da provare con il modello vero: serve sapere se il controllo `length === 0` arriva davvero da `orders-old.service.ts`.
 - **Creare, rinominare e cancellare file** dall'editor: per ora si scrive solo in quelli che ci sono.
 - **Tema fisso** chiaro o scuro, scelto dall'utente: per ora si segue il sistema.
