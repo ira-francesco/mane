@@ -33,6 +33,12 @@ extraResources:
   - from: ../ui/src/fonts/OFL.txt
     to: licenses/schibsted-grotesk.txt
 
+# What could run other code inside the app.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+
 win:
   icon: ../../brand/icon.ico
   target: { target: nsis, arch: x64 }
