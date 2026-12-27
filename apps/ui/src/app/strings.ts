@@ -1,10 +1,14 @@
 import type {
   AgentStatus,
   CommandError,
+  Group,
+  ItemTest,
+  MistakeRule,
   StepContext,
   StepEntry,
   StepSummary,
   Turn,
+  Verdict,
 } from "@mane/shared";
 
 /** Every text of the interface. */
@@ -76,6 +80,12 @@ export const STRINGS = {
     "step-failed": "The context of this step could not be read.",
     "key-missing": "To ask the agent, add your Anthropic API key.",
     "turn-running": "Wait for the agent to finish, or cancel the turn.",
+    "test-running": "Wait for the test to finish, or cancel it.",
+    "test-failed": "The test could not start.",
+    "test-over-limit":
+      "The test was not started: it could cost more than what is left of your spending limit.",
+    "rule-not-met":
+      "The code written in this step does not have this mistake, so there is nothing to test. Check the text.",
     conflict: "The file changed outside the app. Nothing was written.",
     "block-changed": "This change is no longer there.",
     "review-failed": "The changes could not be handled.",
@@ -160,6 +170,53 @@ export const STRINGS = {
   traceModel:
     "The model wrote after reading this: what it wrote may still tell of it.",
   traceSearches: "These search results still show lines of this file:",
+  testItem: "Test this item",
+  testAgain: "Test again",
+  testQuestion: "Is this item the cause?",
+  mistakeIs: "The mistake is code that",
+  mistakeIf: {
+    present: "contains",
+    missing: "does not contain",
+  } satisfies Record<MistakeRule["mistakeIf"], string>,
+  mistakeWas: {
+    present: "Mistake: code with",
+    missing: "Mistake: code without",
+  } satisfies Record<MistakeRule["mistakeIf"], string>,
+  mistakeText: "Text to look for",
+  mistakePlaceholder: "A piece of the wrong code",
+  upTo: "Up to",
+  requestsAbout: "requests, about",
+  testNote: "Your files do not change.",
+  testAlone: "The other changes you prepared are not part of the test.",
+  runTest: "Run test",
+  cancelTest: "Cancel test",
+  testCost: "Cost of the answers:",
+  noCodeToTest: "The model wrote no code in this step.",
+  testGroups: {
+    with: "With the item",
+    without: "Without the item",
+  } satisfies Record<Group, string>,
+  of: "of",
+  hadMistake: "had the mistake",
+  withoutCode: "had no code",
+  notAsked: "not asked",
+  testStatus: {
+    pending: "Testing…",
+    done: "Test finished",
+    failed: "The test failed",
+    cancelled: "Test cancelled",
+  } satisfies Record<ItemTest["status"], string>,
+  verdicts: {
+    "probable-cause": "Probable cause",
+    "not-repeated": "The mistake did not come back",
+    inconclusive: "Inconclusive",
+  } satisfies Record<Verdict, string>,
+  verdictNotes: {
+    "probable-cause": "Without this item the mistake almost disappears.",
+    "not-repeated":
+      "It was not frequent enough even with the item, so there is nothing to explain.",
+    inconclusive: "The difference is too small to say.",
+  } satisfies Record<Verdict, string>,
   itemStates: { on: "on again", off: "off", edited: "edited" },
   editItem: "Edit",
   saveItem: "Save text",

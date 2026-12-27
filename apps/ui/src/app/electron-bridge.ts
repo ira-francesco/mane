@@ -13,6 +13,7 @@ import {
   stepPreviewResultSchema,
   type StepPreviewResult,
   type ItemChange,
+  type MistakeRule,
   type FileContentResult,
   type FileList,
   type AppBridge,
@@ -115,6 +116,20 @@ export class ElectronBridge implements AppBridge {
 
   async cancelTurn(): Promise<void> {
     await this.#api.cancelTurn();
+  }
+
+  async startTest(
+    stepId: string,
+    itemId: string,
+    rule: MistakeRule,
+  ): Promise<CommandResult> {
+    return commandResultSchema.parse(
+      await this.#api.startTest(stepId, itemId, rule),
+    );
+  }
+
+  async cancelTest(): Promise<void> {
+    await this.#api.cancelTest();
   }
 
   async listChanges(): Promise<ChangeList> {

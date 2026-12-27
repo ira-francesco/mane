@@ -145,3 +145,6 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Le prove hanno tabelle proprie** (4.2). Scartati i passi speciali: rami, cronologia e origine delle righe dovrebbero sempre escluderli, e basta dimenticarlo una volta.
 - **Le due richieste si salvano una volta per prova** (4.2), non per ogni ripetizione: sono sempre le stesse, e possono essere lunghe.
 - **La spesa si controlla prima di partire** (4.2), sulla stima di tutte e dieci le ripetizioni. Scartato fermarsi solo al limite: si pagherebbero risposte senza arrivare a un esito. Costo: una prova che si sarebbe fermata prima può essere rifiutata.
+- **La regola deve riconoscere l'errore nella risposta salvata** (4.3), altrimenti la prova non parte. Scartato avvisare e basta: con un testo sbagliato si pagherebbero risposte inutili.
+- **Il riquadro con il costo è la conferma** (4.3). Scartata una seconda finestra: ripeterebbe le stesse parole.
+- **La finestra tiene i risultati, il registro le prove** (4.3): dopo un riavvio dell'agente i conteggi sono già lì. Scartato rileggerli dal registro: ogni apertura di una cartella crea una sessione nuova, quindi non c'è nulla da rileggere.

@@ -303,6 +303,9 @@ describe("runComparison", () => {
       compare(model, { rule: { ...rule, text: " " } }),
     ).rejects.toThrow("no text");
     await expect(
+      compare(model, { rule: { ...rule, text: "never written" } }),
+    ).rejects.toThrow("no such mistake");
+    await expect(
       compare(model, { stepId: addStep("failed").id }),
     ).rejects.toThrow("did not succeed");
     const off = items.map((one) =>

@@ -22,6 +22,7 @@ import {
   type FileChange,
   type FileContentResult,
   type ItemChange,
+  type MistakeRule,
   type Project,
   type StepContextResult,
   type StepPreviewResult,
@@ -471,7 +472,12 @@ const SAVE_EVERY_MS = 500;
             [changes]="itemChanges()"
             (changeItem)="changeItem($event.itemId, $event.change)"
             (resetChanges)="setItemChanges(noChanges)"
-            [canRestart]="canSend() && !busy() && !restarting()"
+            [canRestart]="canSend() && !busy() && !restarting() && !testing()"
+            [tests]="state().tests"
+            [line]="chosenText()"
+            [testProblem]="testError()"
+            (startTest)="startTest($event.itemId, $event.rule)"
+            (cancelTest)="cancelTest()"
             [recorded]="recorded()"
             [problem]="restartError()"
             (restart)="restart($event)"
@@ -762,6 +768,17 @@ export class Workspace {
   protected readonly sendError = signal<CommandError | null>(null);
   protected readonly restartError = signal<CommandError | null>(null);
   protected readonly restarting = signal(false);
+  protected readonly testError = signal<{
+    itemId: string;
+    error: CommandError;
+  } | null>(null);
+  readonly #startingTest = signal(false);
+  /** The files stay as they are: they can be written meanwhile. */
+  protected readonly testing = computed(
+    () =>
+      this.#startingTest() ||
+      this.state().tests.some(({ status }) => status === "pending"),
+  );
   protected readonly branches = computed(() => this.state().branches);
   protected readonly switching = signal(false);
   protected readonly switchError = signal<{
@@ -814,6 +831,13 @@ export class Workspace {
   /** The line of the selected file whose origin is shown, from 1. */
   protected readonly chosenLine = signal<number | null>(null);
   readonly #origin = computed(() => this.#originOf(this.chosenLine()));
+  /** What the chosen line says: the first idea of what the mistake is. */
+  protected readonly chosenText = computed(() => {
+    const line = this.chosenLine();
+    const result = this.opened()?.result;
+    if (line === null || result?.kind !== "text") return "";
+    return (linesOf(result.content)[line - 1] ?? "").trim();
+  });
   /** Who wrote the line of the caret. */
   protected readonly caretText = computed(() => {
     // While typing the origins are those of the text before.
@@ -949,6 +973,7 @@ export class Workspace {
       this.itemChanges();
       untracked(() => {
         this.restartError.set(null);
+        this.testError.set(null);
       });
     });
     effect(() => {
@@ -1189,6 +1214,32 @@ export class Workspace {
       this.restartError.set("agent-not-running");
     }
     this.restarting.set(false);
+  }
+
+  protected async startTest(itemId: string, rule: MistakeRule): Promise<void> {
+    const id = this.selectedStep();
+    if (id === null || this.testing()) return;
+    this.#startingTest.set(true);
+    this.testError.set(null);
+    let error: CommandError | null;
+    try {
+      ({ error } = await this.#bridge.startTest(id, itemId, rule));
+    } catch (failure) {
+      console.error(failure);
+      error = "agent-not-running";
+    }
+    this.#startingTest.set(false);
+    // Another step may have been chosen while waiting.
+    if (error !== null && id === this.selectedStep()) {
+      this.testError.set({ itemId, error });
+    }
+  }
+
+  protected cancelTest(): void {
+    this.#bridge.cancelTest().catch((error: unknown) => {
+      console.error(error);
+      this.sendError.set("agent-not-running");
+    });
   }
 
   protected switchBranch(id: string, confirmed: boolean): void {

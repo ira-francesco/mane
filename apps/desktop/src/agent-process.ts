@@ -13,6 +13,8 @@ import {
   listFiles,
   readProjectFile,
   OverlappingFoldersError,
+  RuleNotMetError,
+  SpendingLimitError,
   StepLog,
   type ModelClient,
 } from "@mane/core";
@@ -31,6 +33,7 @@ import {
   writeUserText,
 } from "./reviews.js";
 import { loadScriptedModel } from "./scripted-model.js";
+import { startSessionTest } from "./tests.js";
 import {
   branchSummaries,
   compareSessionBranch,
@@ -52,9 +55,12 @@ const agent: {
   model: ModelClient | null;
   /** Set while a turn runs: aborting it cancels the turn. */
   turn: AbortController | null;
+  /** The same for a test of an item. Only one of the two runs. */
+  test: AbortController | null;
 } = {
   model: fakeScript ? await loadScriptedModel(fakeScript) : null,
   turn: null,
+  test: null,
 };
 
 function send(message: FromAgentMessage): void {
@@ -157,15 +163,48 @@ async function answer(
     }
     case "restart-from": {
       const { sessionId, stepId, changes, confirmed } = request;
-      const refuse = (error: "turn-running" | "accepted-later") =>
-        ({ type: "request-failed", requestId, error }) as const;
+      const refuse = (
+        error: "turn-running" | "test-running" | "accepted-later",
+      ) => ({ type: "request-failed", requestId, error }) as const;
       if (agent.turn) return refuse("turn-running");
+      if (agent.test) return refuse("test-running");
       // Checks the step and the changes before anything moves.
       stepPreview(log, sessionId, stepId, changes);
       if (!confirmed && log.hasAcceptedAfter(stepId)) {
         return refuse("accepted-later");
       }
       return { type: "restarting", requestId };
+    }
+    case "start-test": {
+      const { sessionId, stepId, itemId, rule } = request;
+      const refuse = (error: "turn-running" | "test-running" | "test-failed") =>
+        ({ type: "request-failed", requestId, error }) as const;
+      if (agent.turn) return refuse("turn-running");
+      if (agent.test) return refuse("test-running");
+      if (!agent.model) return refuse("test-failed");
+      const running = new AbortController();
+      agent.test = running;
+      try {
+        const { test, ended } = await startSessionTest({
+          log,
+          sessionId,
+          stepId,
+          itemId,
+          rule,
+          model: agent.model,
+          signal: running.signal,
+          onChange: (changed) => {
+            // Before the window hears of the end: it may ask something else.
+            if (changed.status !== "pending") agent.test = null;
+            send({ type: "test", sessionId, test: changed });
+          },
+        });
+        void ended;
+        return { type: "test-started", requestId, test };
+      } catch (error) {
+        agent.test = null;
+        throw error;
+      }
     }
     case "switch-branch": {
       const { sessionId, tipId, confirmed } = request;
@@ -215,6 +254,7 @@ const FAILURES = {
   "read-step": "step-failed",
   "preview-step": "step-failed",
   "restart-from": "step-failed",
+  "start-test": "test-failed",
   "switch-branch": "branch-failed",
   "compare-branch": "branch-failed",
   "list-changes": "review-failed",
@@ -228,6 +268,8 @@ function failureOf(request: Request, error: unknown) {
   if (error instanceof FileChangedError) return "file-changed";
   if (error instanceof ConflictError) return "conflict";
   if (error instanceof BlockNotFoundError) return "block-changed";
+  if (error instanceof RuleNotMetError) return "rule-not-met";
+  if (error instanceof SpendingLimitError) return "test-over-limit";
   return FAILURES[request.type];
 }
 
@@ -291,6 +333,9 @@ process.parentPort.on("message", ({ data }: { data: unknown }) => {
       break;
     case "cancel-turn":
       agent.turn?.abort();
+      break;
+    case "cancel-test":
+      agent.test?.abort();
       break;
     default: {
       const request = message.data;

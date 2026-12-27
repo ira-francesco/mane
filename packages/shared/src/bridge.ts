@@ -3,7 +3,11 @@ import {
   contextItemSchema,
   itemChangeSchema,
   lineOriginSchema,
+  mistakeRuleSchema,
+  stepStatusSchema,
+  verdictSchema,
   type ItemChange,
+  type MistakeRule,
 } from "./step.js";
 
 export const agentStatusSchema = z.enum(["starting", "running", "crashed"]);
@@ -90,6 +94,35 @@ export const branchDifferenceSchema = z.strictObject({
 });
 export type BranchDifference = z.infer<typeof branchDifferenceSchema>;
 
+const testCountsSchema = z.strictObject({
+  mistake: z.int().nonnegative(),
+  "no-mistake": z.int().nonnegative(),
+  unusable: z.int().nonnegative(),
+});
+
+/**
+ * An item put to the test, as the window shows it. The core calls it a
+ * comparison: here that name is taken by the one between two branches.
+ */
+export const itemTestSchema = z.strictObject({
+  id: z.string(),
+  stepId: z.string(),
+  itemId: z.string(),
+  rule: mistakeRuleSchema,
+  /** `pending` while it runs. */
+  status: stepStatusSchema,
+  /** Only if `done`. */
+  verdict: verdictSchema.nullable(),
+  /** The most answers each side can have. */
+  repeats: z.int().positive(),
+  counts: z.strictObject({ with: testCountsSchema, without: testCountsSchema }),
+  /** Of the answers that arrived. */
+  costUsd: z.number().nonnegative(),
+  /** Why it failed; empty otherwise. */
+  message: z.string(),
+});
+export type ItemTest = z.infer<typeof itemTestSchema>;
+
 /** Everything the window knows. The API key itself is never part of it. */
 export const appStateSchema = z.strictObject({
   agent: agentStatusSchema,
@@ -106,6 +139,8 @@ export const appStateSchema = z.strictObject({
   closing: z.boolean(),
   /** The last turn asked. */
   turn: turnSchema.nullable(),
+  /** The tests of the opened folder, oldest first. One at a time runs. */
+  tests: z.array(itemTestSchema),
 });
 export type AppState = z.infer<typeof appStateSchema>;
 
@@ -123,6 +158,10 @@ export const commandErrorSchema = z.enum([
   "step-failed",
   "key-missing",
   "turn-running",
+  "test-running",
+  "test-failed",
+  "test-over-limit",
+  "rule-not-met",
   "conflict",
   "block-changed",
   "review-failed",
@@ -196,6 +235,16 @@ export const stepContextSchema = z.strictObject({
   settingsTokens: z.int().nonnegative().nullable(),
   /** Counted by the API; `null` without an answer. */
   inputTokens: z.int().nonnegative().nullable(),
+  /**
+   * The most that testing one of its items takes; the cost is an estimate.
+   * `null` if the model wrote no code in this step: nothing can be compared.
+   */
+  test: z
+    .strictObject({
+      requests: z.int().positive(),
+      costUsd: z.number().nonnegative(),
+    })
+    .nullable(),
 });
 export type StepContext = z.infer<typeof stepContextSchema>;
 
@@ -222,6 +271,7 @@ export const comparisonResultSchema = z.discriminatedUnion("kind", [
 export type ComparisonResult = z.infer<typeof comparisonResultSchema>;
 
 export const stepIdSchema = z.string().min(1).max(64);
+export const itemIdSchema = z.string().min(1).max(64);
 export const itemChangesSchema = z.array(itemChangeSchema).max(1000);
 
 export const changeBlockSchema = z.strictObject({
@@ -280,6 +330,8 @@ export const IPC = {
   switchBranch: "app:switch-branch",
   compareBranch: "app:compare-branch",
   cancelTurn: "app:cancel-turn",
+  startTest: "app:start-test",
+  cancelTest: "app:cancel-test",
   listChanges: "app:list-changes",
   decideBlock: "app:decide-block",
   acceptFile: "app:accept-file",
@@ -307,6 +359,11 @@ export const restartFromArgumentsSchema = z.tuple([
   stepIdSchema,
   itemChangesSchema,
   z.boolean(),
+]);
+export const startTestArgumentsSchema = z.tuple([
+  stepIdSchema,
+  itemIdSchema,
+  mistakeRuleSchema,
 ]);
 export const switchBranchArgumentsSchema = z.tuple([stepIdSchema, z.boolean()]);
 export const compareBranchArgumentsSchema = z.tuple([stepIdSchema]);
@@ -347,6 +404,12 @@ export interface PreloadApi {
   switchBranch(tipId: string, confirmed: boolean): Promise<unknown>;
   compareBranch(tipId: string): Promise<unknown>;
   cancelTurn(): Promise<unknown>;
+  startTest(
+    stepId: string,
+    itemId: string,
+    rule: MistakeRule,
+  ): Promise<unknown>;
+  cancelTest(): Promise<unknown>;
   listChanges(): Promise<unknown>;
   decideBlock(
     path: string,
@@ -413,6 +476,18 @@ export interface AppBridge {
   /** The files that differ between the active branch and another one. */
   compareBranch(tipId: string): Promise<ComparisonResult>;
   cancelTurn(): Promise<void>;
+  /**
+   * Asks again what a step was asked, with an item and without it, and counts
+   * the mistakes. It changes no file and no branch. Resolves once it has
+   * started; its answers arrive with the state. Refused with `rule-not-met` if
+   * the saved answer has no such mistake.
+   */
+  startTest(
+    stepId: string,
+    itemId: string,
+    rule: MistakeRule,
+  ): Promise<CommandResult>;
+  cancelTest(): Promise<void>;
   /** What the agent changed and the user has not decided yet. */
   listChanges(): Promise<ChangeList>;
   /** Accepting writes the block into the user's file. */

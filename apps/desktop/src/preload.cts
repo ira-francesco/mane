@@ -21,6 +21,8 @@ const channels: typeof Shared.IPC = {
   switchBranch: "app:switch-branch",
   compareBranch: "app:compare-branch",
   cancelTurn: "app:cancel-turn",
+  startTest: "app:start-test",
+  cancelTest: "app:cancel-test",
   listChanges: "app:list-changes",
   decideBlock: "app:decide-block",
   acceptFile: "app:accept-file",
@@ -50,6 +52,9 @@ const api: Shared.PreloadApi = {
     ipcRenderer.invoke(channels.switchBranch, tipId, confirmed),
   compareBranch: (tipId) => ipcRenderer.invoke(channels.compareBranch, tipId),
   cancelTurn: () => ipcRenderer.invoke(channels.cancelTurn),
+  startTest: (stepId, itemId, rule) =>
+    ipcRenderer.invoke(channels.startTest, stepId, itemId, rule),
+  cancelTest: () => ipcRenderer.invoke(channels.cancelTest),
   listChanges: () => ipcRenderer.invoke(channels.listChanges),
   decideBlock: (path, blockId, decision) =>
     ipcRenderer.invoke(channels.decideBlock, path, blockId, decision),

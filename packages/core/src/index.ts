@@ -30,7 +30,12 @@ export {
 } from "./context.js";
 export {
   estimateComparison,
+  noCounts,
+  REPEATS,
+  RuleNotMetError,
   runComparison,
+  SpendingLimitError,
+  wroteCode,
   type ComparisonOptions,
   type ComparisonResult,
   type Counts,

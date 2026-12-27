@@ -2,7 +2,11 @@ import { EventEmitter } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { toAgentMessageSchema, type AppState } from "@mane/shared";
+import {
+  toAgentMessageSchema,
+  type AppState,
+  type ItemTest,
+} from "@mane/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentChild } from "./agent-supervisor.js";
 import { ApiKeyStore, type KeyCrypto } from "./api-key.js";
@@ -473,5 +477,79 @@ describe("starting again from a step", () => {
     expect(await starting).toEqual({ error: "accepted-later" });
     expect(ids()).toEqual(["1", "2", "3"]);
     expect(controller.state.turn).toEqual(done);
+  });
+});
+
+describe("testing an item", () => {
+  const rule = { text: "return null;", mistakeIf: "present" } as const;
+  const none = { mistake: 0, "no-mistake": 0, unusable: 0 };
+  const test: ItemTest = {
+    id: "t1",
+    stepId: "s1",
+    itemId: "i1",
+    rule,
+    status: "pending",
+    verdict: null,
+    repeats: 5,
+    counts: { with: none, without: none },
+    costUsd: 0,
+    message: "",
+  };
+  const started = { type: "test-started", test };
+
+  it("shows how it goes, and nothing else starts meanwhile", async () => {
+    const { controller, children, answer } = await withOpenProject();
+    const starting = controller.startTest("s1", "i1", rule);
+    // Even before the agent has answered.
+    expect(controller.sendMessage("Go")).toEqual({ error: "test-running" });
+    await answer(started);
+    expect(await starting).toEqual({ error: null });
+    expect(controller.state.tests).toEqual([test]);
+    const busy = { error: "test-running" };
+    expect(await controller.startTest("s1", "i1", rule)).toEqual(busy);
+    expect(await controller.restartFrom("s1", [], false)).toEqual(busy);
+    expect(await controller.openFolder(true)).toEqual(busy);
+
+    const done = { ...test, status: "done", verdict: "not-repeated" };
+    children[0]?.emit("message", { type: "test", sessionId, test: done });
+    expect(controller.state.tests).toEqual([done]);
+    expect(controller.sendMessage("Go")).toEqual({ error: null });
+    expect(await controller.startTest("s1", "i1", rule)).toEqual({
+      error: "turn-running",
+    });
+  });
+
+  it("keeps the latest news if they come before the answer", async () => {
+    const { controller, children, answer } = await withOpenProject();
+    const starting = controller.startTest("s1", "i1", rule);
+    const done = { ...test, status: "done", verdict: "inconclusive" };
+    children[0]?.emit("message", { type: "test", sessionId, test: done });
+    await answer(started);
+    await starting;
+    expect(controller.state.tests).toEqual([done]);
+  });
+
+  it("can start again after a refusal", async () => {
+    const { controller, answer } = await withOpenProject();
+    const starting = controller.startTest("s1", "i1", rule);
+    await answer({ type: "request-failed", error: "rule-not-met" });
+    expect(await starting).toEqual({ error: "rule-not-met" });
+    expect(controller.state.tests).toEqual([]);
+    expect(controller.sendMessage("Go")).toEqual({ error: null });
+  });
+
+  it("fails if the agent stops, and the result stays", async () => {
+    const { controller, children, answer } = await withOpenProject();
+    const starting = controller.startTest("s1", "i1", rule);
+    await answer(started);
+    await starting;
+    children[0]?.emit("exit", 1);
+    expect(controller.state.tests).toMatchObject([
+      {
+        id: "t1",
+        status: "failed",
+        message: "The agent stopped during the test.",
+      },
+    ]);
   });
 });

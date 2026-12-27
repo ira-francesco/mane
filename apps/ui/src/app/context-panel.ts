@@ -13,11 +13,14 @@ import {
   ITEM_CONTROLS,
   type CommandError,
   type ItemChange,
+  type ItemTest as Test,
+  type MistakeRule,
   type StepContext,
   type StepSummary,
 } from "@mane/shared";
 import { partText, settingsText, visibleLines } from "./request-text";
 import { formatCost } from "./format-cost";
+import { ItemTest } from "./item-test";
 import { STRINGS } from "./strings";
 import type { RecordedRestart } from "./workspace";
 import { visibleText } from "./visible-text";
@@ -33,7 +36,7 @@ type Item = StepContext["items"][number];
  */
 @Component({
   selector: "app-context-panel",
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, ItemTest],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -145,6 +148,22 @@ type Item = StepContext["items"][number];
                 <p>{{ strings.traceSearches }} {{ left.searches }}</p>
               }
             </div>
+          }
+          @if (item.canTest || item.test) {
+            <app-item-test
+              [test]="item.test"
+              [isOff]="item.canTest"
+              [limits]="context().test"
+              [line]="line()"
+              [canTest]="canRestart()"
+              [hasOtherChanges]="changes().size > 1"
+              [problem]="
+                testProblem()?.itemId === item.id ? testProblem()!.error : null
+              "
+              (startTest)="startTest.emit({ itemId: item.id, rule: $event })"
+              (cancelTest)="cancelTest.emit()"
+              (addKey)="addKey.emit()"
+            />
           }
           @if (editing()?.id === item.id) {
             <form (submit)="saveText($event, item)">
@@ -462,7 +481,19 @@ export class ContextPanel {
   /** `null` takes the item back to how it was sent. */
   readonly changeItem = output<{ itemId: string; change: ItemChange | null }>();
   readonly resetChanges = output();
+  /** Nothing else is running: a test may start too. */
   readonly canRestart = input.required<boolean>();
+  /** The tests of every step. */
+  readonly tests = input.required<Test[]>();
+  /** The line the user came from; empty without one. */
+  readonly line = input.required<string>();
+  /** Why a test did not start. */
+  readonly testProblem = input.required<{
+    itemId: string;
+    error: CommandError;
+  } | null>();
+  readonly startTest = output<{ itemId: string; rule: MistakeRule }>();
+  readonly cancelTest = output();
   /** The only way of starting again, in a recorded session. */
   readonly recorded = input<RecordedRestart | null>(null);
   /** Why it did not start again. */
@@ -503,6 +534,16 @@ export class ContextPanel {
         change: this.changes().get(this.#changeId(item)),
         /** As it would be sent now. */
         state: this.#stateOf(item),
+        /** Switched off now, and shown once for a file read twice. */
+        canTest:
+          !this.recorded() &&
+          item.id === this.#changeId(item) &&
+          this.changes().get(item.id)?.state === "off",
+        test:
+          this.tests().findLast(
+            ({ stepId, itemId }) =>
+              stepId === this.context().stepId && itemId === item.id,
+          ) ?? null,
         /** What is left of it, shown once it is off. */
         left: this.#stateOf(item) === "off" ? this.#tracesOf(item) : null,
       };

@@ -1,4 +1,5 @@
 import type {
+  Comparison,
   Group,
   MistakeRule,
   Outcome,
@@ -9,10 +10,11 @@ import type {
 import * as z from "zod";
 import { previewRequest } from "./context.js";
 import { SPENDING_LIMITS, type SpendingLimits } from "./model/config.js";
-import type {
-  MessageRequest,
-  ModelClient,
-  ModelResponse,
+import {
+  parseModelResponse,
+  type MessageRequest,
+  type ModelClient,
+  type ModelResponse,
 } from "./model/model-client.js";
 import { reachedLimit, usageOf, wouldPassLimit } from "./model/pricing.js";
 import type { StepLog } from "./step-log.js";
@@ -26,6 +28,16 @@ const AT_ONCE = 3;
 
 export type Counts = Record<Outcome, number>;
 
+/** The saved answer has no such mistake: there is nothing to look for. */
+export class RuleNotMetError extends Error {
+  override name = "RuleNotMetError";
+}
+
+/** The comparison was not started: it could cost more than what is left. */
+export class SpendingLimitError extends Error {
+  override name = "SpendingLimitError";
+}
+
 export interface ComparisonOptions {
   log: StepLog;
   sessionId: string;
@@ -36,6 +48,8 @@ export interface ComparisonOptions {
   model: ModelClient;
   signal?: AbortSignal;
   limits?: SpendingLimits;
+  /** Called once it is saved, before anything is sent. */
+  onStart?: (comparison: Comparison) => void;
   /** Called after each answer is saved, in the order they arrive. */
   onTrial?: (trial: Trial) => void;
 }
@@ -56,23 +70,40 @@ function textOf(rule: MistakeRule): string {
 
 const writtenSchema = z.looseObject({ new_text: z.string() });
 
-/** Looks only at the code the model wrote, never at what it says about it. */
-export function outcomeOf(response: ModelResponse, rule: MistakeRule): Outcome {
-  const text = textOf(rule);
+/** The code of a usable answer; empty if there is none to look at. */
+function writtenCode(response: ModelResponse): string[] {
   // As in a turn, an answer that was cut off is not used.
-  if (response.stop_reason !== "tool_use") return "unusable";
-  const written = response.content.flatMap((block) => {
+  if (response.stop_reason !== "tool_use") return [];
+  return response.content.flatMap((block) => {
     if (block.type !== "tool_use") return [];
     if (block.name !== editFileTool.definition.name) return [];
     const input = writtenSchema.safeParse(block.input);
     return input.success ? [squeeze(input.data.new_text)] : [];
   });
+}
+
+/** Without code in the saved answer, an item cannot be tested. */
+export function wroteCode(step: Pick<Step, "status" | "response">): boolean {
+  return (
+    step.status === "done" &&
+    writtenCode(parseModelResponse(step.response)).length > 0
+  );
+}
+
+/** Looks only at the code the model wrote, never at what it says about it. */
+export function outcomeOf(response: ModelResponse, rule: MistakeRule): Outcome {
+  const text = textOf(rule);
+  const written = writtenCode(response);
   if (written.length === 0) return "unusable";
   const present = written.some((code) => code.includes(text));
   return present === (rule.mistakeIf === "present") ? "mistake" : "no-mistake";
 }
 
-const noCounts = (): Counts => ({ mistake: 0, "no-mistake": 0, unusable: 0 });
+export const noCounts = (): Counts => ({
+  mistake: 0,
+  "no-mistake": 0,
+  unusable: 0,
+});
 
 const total = (counts: Counts): number =>
   counts.mistake + counts["no-mistake"] + counts.unusable;
@@ -140,10 +171,14 @@ export async function runComparison(
   if (!item) throw new Error(`Unknown item: ${itemId}`);
   if (item.state === "off") throw new Error("The item is already off");
   const without = previewRequest(step, [{ itemId, state: "off" }]);
+  // It would pay to look for something that was not there.
+  if (outcomeOf(parseModelResponse(step.response), rule) !== "mistake") {
+    throw new RuleNotMetError("The saved answer has no such mistake");
+  }
   // Stopping half way would mean paying without getting an answer.
   const expected = estimateComparison(step);
   const tooMuch = wouldPassLimit(log, sessionId, limits, expected);
-  if (tooMuch !== null) throw new Error(tooMuch);
+  if (tooMuch !== null) throw new SpendingLimitError(tooMuch);
 
   const comparison = log.createComparison({
     sessionId,
@@ -153,6 +188,7 @@ export async function runComparison(
     // Exactly what was sent, not built again.
     requests: { with: step.request, without },
   });
+  options.onStart?.(comparison);
   const counts = { with: noCounts(), without: noCounts() };
   const failed = new AbortController();
   const signal = options.signal

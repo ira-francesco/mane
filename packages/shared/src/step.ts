@@ -130,7 +130,10 @@ export const lineOriginSchema = z.strictObject({
 
 /** What the user calls a mistake: code that has, or has not, a text. */
 export const mistakeRuleSchema = z.strictObject({
-  text: z.string().refine((text) => !isBlank(text), "The rule has no text"),
+  text: z
+    .string()
+    .max(10_000)
+    .refine((text) => !isBlank(text), "The rule has no text"),
   mistakeIf: z.enum(["present", "missing"]),
 });
 

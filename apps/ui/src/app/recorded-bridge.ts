@@ -173,6 +173,12 @@ export class RecordedBridge implements AppBridge {
   cancelTurn(): Promise<void> {
     return Promise.resolve();
   }
+  startTest(): Promise<CommandResult> {
+    return Promise.resolve(REFUSED);
+  }
+  cancelTest(): Promise<void> {
+    return Promise.resolve();
+  }
   answerClose(): Promise<void> {
     return Promise.resolve();
   }

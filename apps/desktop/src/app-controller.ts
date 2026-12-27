@@ -10,6 +10,8 @@ import type {
   FileContentResult,
   FileList,
   ItemChange,
+  ItemTest,
+  MistakeRule,
   Project,
   StepContextResult,
   StepPreviewResult,
@@ -52,6 +54,9 @@ export class AppController {
   #steps: StepSummary[] = [];
   #turn: Turn | null = null;
   #branches: BranchSummary[] = [];
+  #tests: ItemTest[] = [];
+  /** True from the request of a test until it ends. */
+  #testing = false;
   /** True while the files of another branch are being brought back. */
   #switching = false;
   /** Set while a new branch starts: what to go back to if it does not. */
@@ -65,7 +70,10 @@ export class AppController {
     this.#agent = new AgentSupervisor({
       spawn: options.spawnAgent,
       onStatus: (status) => {
-        if (status === "crashed") this.#stopTurn();
+        if (status === "crashed") {
+          this.#stopTurn();
+          this.#stopTest();
+        }
         this.#publish();
       },
       onReady: (git) => {
@@ -89,6 +97,7 @@ export class AppController {
       steps: this.#steps,
       branches: this.#branches,
       turn: this.#turn,
+      tests: this.#tests,
       closing: this.#closing === "asking",
     };
   }
@@ -126,6 +135,7 @@ export class AppController {
     if (this.#git === false) return { error: "git-missing" };
     // Two sessions would get mixed.
     if (this.#busy) return { error: "turn-running" };
+    if (this.#testing) return { error: "test-running" };
     // A second request while the first is in progress does nothing.
     if (this.#opening) return { error: null };
     this.#opening = true;
@@ -143,6 +153,7 @@ export class AppController {
       this.#forgetChanges();
       this.#steps = [];
       this.#branches = [];
+      this.#tests = [];
       this.#turn = null;
       this.#publish();
       return { error: null };
@@ -224,10 +235,12 @@ export class AppController {
       : { kind: "error", error: errorOf(reply, "step-failed") };
   }
 
-  /** Why a turn cannot start now, if there is a reason. */
+  /** Why a turn or a test cannot start now, if there is a reason. */
   #turnRefusal(): CommandError | null {
     if (this.#options.keys.key === null) return "key-missing";
     if (this.#agent.status !== "running") return "agent-not-running";
+    // They share the spending limits.
+    if (this.#testing) return "test-running";
     return this.#busy ? "turn-running" : null;
   }
 
@@ -351,6 +364,56 @@ export class AppController {
     this.#agent.send({ type: "cancel-turn" });
   }
 
+  async startTest(
+    stepId: string,
+    itemId: string,
+    rule: MistakeRule,
+  ): Promise<CommandResult> {
+    if (!this.#project) return { error: "no-project" };
+    const refusal = this.#turnRefusal();
+    if (refusal !== null) return { error: refusal };
+    this.#testing = true;
+    const reply = await this.#agent.request({
+      type: "start-test",
+      sessionId: this.#project.id,
+      stepId,
+      itemId,
+      rule,
+    });
+    if (reply.type !== "test-started") {
+      this.#testing = false;
+      return { error: errorOf(reply, "test-failed") };
+    }
+    // News of it may have come first: they are more recent.
+    if (!this.#tests.some(({ id }) => id === reply.test.id)) {
+      this.#showTest(reply.test);
+      this.#publish();
+    }
+    return { error: null };
+  }
+
+  cancelTest(): void {
+    this.#agent.send({ type: "cancel-test" });
+  }
+
+  #showTest(test: ItemTest): void {
+    const index = this.#tests.findIndex(({ id }) => id === test.id);
+    this.#tests =
+      index === -1 ? [...this.#tests, test] : this.#tests.with(index, test);
+    if (test.status !== "pending") this.#testing = false;
+  }
+
+  /** The agent is gone: its test cannot go on. */
+  #stopTest(): void {
+    const running = this.#tests.find(({ status }) => status === "pending");
+    if (!running) return;
+    this.#showTest({
+      ...running,
+      status: "failed",
+      message: "The agent stopped during the test.",
+    });
+  }
+
   #receive(event: AgentEvent): void {
     // News of a session that is no longer open.
     if (event.sessionId !== this.#project?.id) return;
@@ -359,6 +422,8 @@ export class AppController {
       this.#branches = event.branches;
       this.#settleRestart();
       this.#forgetChanges();
+    } else if (event.type === "test") {
+      this.#showTest(event.test);
     } else {
       this.#showRestart();
       const index = this.#steps.findIndex((step) => step.id === event.step.id);

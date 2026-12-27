@@ -106,7 +106,7 @@ La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e se
   Verifica: test con il modello finto su ogni esito, risposte inutilizzabili e annullamento compresi.
 - [x] **4.2 Registro e costi:** ogni prova salvata con la richiesta esatta, contata nei limiti di spesa, separata da passi e rami.
   Verifica: la richiesta salvata è identica a quella inviata; dopo una prova rami e file sono quelli di prima.
-- [ ] **4.3 Interfaccia:** "Test this item" su un elemento spento, regola che parte dalla riga scelta, costo stimato con conferma, avanzamento, annulla, risultato con i conteggi.
+- [x] **4.3 Interfaccia:** "Test this item" su un elemento spento, regola che parte dalla riga scelta, costo stimato con conferma, avanzamento, annulla, risultato con i conteggi.
   Verifica: il percorso completo passa in Playwright, senza rete.
 - [ ] **4.4 Arancione** su elemento e filo, solo con esito "causa probabile".
   Verifica: un test controlla che con gli altri esiti non compaia; Francesco approva gli screenshot in chiaro e in scuro.

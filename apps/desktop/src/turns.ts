@@ -4,13 +4,16 @@ import {
   compareBranch,
   contentBlockSchema,
   describeContext,
+  estimateComparison,
   listBranches,
   previewRequest,
   recoverInterruptedSteps,
+  REPEATS,
   restartTurn,
   runTurn,
   SnapshotRepository,
   switchBranch,
+  wroteCode,
   type ModelClient,
   type StepLog,
 } from "@mane/core";
@@ -107,6 +110,9 @@ export function stepContext(
     ),
     settingsTokens: settings.tokens,
     inputTokens: step.usage?.inputTokens ?? null,
+    test: wroteCode(step)
+      ? { requests: REPEATS * 2, costUsd: estimateComparison(step) }
+      : null,
   };
 }
 

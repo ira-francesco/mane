@@ -4,6 +4,7 @@ import {
   acceptFileArgumentsSchema,
   answerCloseArgumentsSchema,
   compareBranchArgumentsSchema,
+  startTestArgumentsSchema,
   switchBranchArgumentsSchema,
   APP_NAME,
   decideBlockArgumentsSchema,
@@ -290,6 +291,12 @@ async function start(): Promise<void> {
   );
   handle(IPC.cancelTurn, noArgumentsSchema, () => {
     controller.cancelTurn();
+  });
+  handle(IPC.startTest, startTestArgumentsSchema, (stepId, itemId, rule) =>
+    controller.startTest(stepId, itemId, rule),
+  );
+  handle(IPC.cancelTest, noArgumentsSchema, () => {
+    controller.cancelTest();
   });
   handle(IPC.listChanges, noArgumentsSchema, () => controller.listChanges());
   handle(

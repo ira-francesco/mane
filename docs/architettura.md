@@ -291,6 +291,8 @@ Il testo originale resta in `content`, quello nuovo va in `editedText` e non pu�
 - Con uno scarto inferiore a 4 su 5 il risultato è "non conclusivo"; se con l'elemento l'errore non torna quasi mai, è "non si è ripetuto". Ci si ferma quando 4 non è più raggiungibile.
 - Mostra sempre i conteggi. Scrivi "causa probabile", mai "causa".
 - Prima di partire mostra il costo stimato e chiedi conferma.
+- **Nella finestra** si chiama "test" (`ItemTest`): "confronto" è già quello tra rami. `startTest` risponde quando la prova è partita; i conteggi arrivano con lo stato (`AppState.tests`), senza richieste né risposte. Prova e turno non girano insieme, perché condividono i limiti di spesa; i file si possono scrivere.
+- La prova non parte se la risposta salvata nel passo non ha l'errore descritto dalla regola: si pagherebbe per cercare ciò che non c'era. Senza codice scritto nel passo non si può provare nulla (`StepContext.test` è `null`).
 - **Registro:** tabelle `comparisons` (passo, elemento, regola, le due richieste esatte, stato, esito) e `trials` (una risposta ciascuna, con costo ed esito). Non sono passi: rami, cronologia e origine delle righe non le vedono. Le richieste si salvano prima di inviarle, le risposte appena arrivano. Dei trigger impediscono di cambiarle o cancellarle; per sessione c'è al massimo una prova aperta, e quella rimasta aperta dopo una chiusura improvvisa diventa `failed` all'avvio.
 
 ## Costi

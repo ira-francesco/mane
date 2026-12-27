@@ -127,6 +127,7 @@ test("the window can only call the named functions", async () => {
   expect(names).toEqual([
     "acceptFile",
     "answerClose",
+    "cancelTest",
     "cancelTurn",
     "compareBranch",
     "decideBlock",
@@ -142,6 +143,7 @@ test("the window can only call the named functions", async () => {
     "restartFrom",
     "sendMessage",
     "setApiKey",
+    "startTest",
     "switchBranch",
     "useDiskFile",
     "writeFile",
@@ -726,14 +728,17 @@ test("changes to two files are decided block by block", async () => {
 });
 
 /** Opens the project of the guide example. Gives the folder of its sources. */
-async function openGuideExample(responses: object[]): Promise<string> {
+async function openGuideExample(
+  responses: object[],
+  delayMs = 0,
+): Promise<string> {
   const project = join(base, "shop");
   const sources = join(project, "src", "app");
   await mkdir(sources, { recursive: true });
   await writeFile(join(sources, "orders-old.service.ts"), OLD_SERVICE);
   await writeFile(join(sources, "index.ts"), INDEX);
   const script = join(base, "script.json");
-  await writeFile(script, JSON.stringify({ delayMs: 0, responses }));
+  await writeFile(script, JSON.stringify({ delayMs, responses }));
   await launch({ MANE_FAKE_MODEL: script });
   await saveKey();
   await chooseFolder(project);
@@ -1064,6 +1069,155 @@ test("guide example: from the wrong line to the right branch", async () => {
     "users.service.ts",
   ]);
   expect(errors).toEqual([]);
+});
+
+/** What the log has of the tests of items. */
+function savedTests(): { status: string; trials: number }[] {
+  const db = new DatabaseSync(join(userData, "steps.db"), { readOnly: true });
+  try {
+    return db
+      .prepare(
+        `SELECT status, (SELECT COUNT(*) FROM trials WHERE comparison_id = comparisons.id) AS trials
+         FROM comparisons ORDER BY rowid`,
+      )
+      .all()
+      .map(({ status, trials }) => ({
+        status: String(status),
+        trials: Number(trials),
+      }));
+  } finally {
+    db.close();
+  }
+}
+
+/** From the wrong line to the old service switched off, ready to be tested. */
+async function switchOffCulprit() {
+  await ask(MESSAGE);
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
+  await inTree("users.service.ts").click();
+  await page
+    .locator("app-code-editor .view-line")
+    .filter({ hasText: "BehaviorSubject<string" })
+    .click();
+  const culprit = page
+    .getByRole("complementary", { name: "Context" })
+    .getByRole("listitem")
+    .filter({ hasText: "orders-old.service.ts" });
+  await expect(culprit).toContainText("new here");
+  await expect(culprit.getByRole("button", { name: /Test/ })).toHaveCount(0);
+  await culprit.getByRole("switch").click();
+  return culprit;
+}
+
+const answers = (id: string, service: string) =>
+  Array.from({ length: 5 }, (_, index) =>
+    edit(`${id}-${String(index)}`, "src/app/users.service.ts", "", service),
+  );
+
+// Point 8 of the guide example.
+test("an item is put to the test, from the wrong line to the counts", async () => {
+  const sources = await openGuideExample([
+    ...FIRST_BRANCH,
+    ...answers("with", WRONG_SERVICE),
+    ...answers("without", RIGHT_SERVICE),
+  ]);
+  const errors = pageErrors();
+  const shot = async (name: string) => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      const path = test.info().outputPath(`${name}-${colorScheme}.png`);
+      await page.screenshot({ path });
+    }
+  };
+  const culprit = await switchOffCulprit();
+  const files = async () => [
+    await readFile(
+      join(dirname(await copiedFile()), "src", "app", "users.service.ts"),
+      "utf8",
+    ),
+    (await readdir(sources)).sort(),
+  ];
+  const before = await files();
+
+  await culprit.getByRole("button", { name: "Test this item" }).click();
+  // The line the user came from is already there.
+  await expect(culprit.getByLabel("Text to look for")).toHaveValue(
+    "readonly users$ = new BehaviorSubject<string[]>([]);",
+  );
+  await expect(culprit).toContainText("Up to 10 requests, about $0.0002.");
+  await expect(culprit.getByLabel("Text to look for")).toBeFocused();
+  await expect(
+    culprit.getByRole("button", { name: "Run test" }),
+  ).toBeInViewport({ ratio: 1 });
+  await shot("1-form");
+  expect(savedTests()).toEqual([]);
+
+  await culprit.getByRole("button", { name: "Run test" }).click();
+  await expect(culprit).toContainText("Probable cause");
+  await expect(culprit).toContainText("With the item5 of 5 had the mistake");
+  await expect(culprit).toContainText("Without the item0 of 5 had the mistake");
+  await shot("2-result");
+  expect(savedTests()).toEqual([{ status: "done", trials: 10 }]);
+
+  // Nothing else has changed, and the result stays with its item.
+  expect(await files()).toEqual(before);
+  await expect(steps()).toHaveCount(4);
+  await expect(page.locator("app-branch-list li")).toHaveCount(0);
+  await culprit.getByRole("switch").click();
+  await expect(culprit).toContainText("Probable cause");
+  await steps().first().getByRole("button").first().click();
+  await expect(page.getByText("Probable cause")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a test that makes no sense is refused, and one can be cancelled", async () => {
+  await openGuideExample(
+    [...FIRST_BRANCH, ...answers("with", WRONG_SERVICE)],
+    700,
+  );
+  const culprit = await switchOffCulprit();
+  const context = page.getByRole("complementary", { name: "Context" });
+  await culprit.getByRole("button", { name: "Test this item" }).click();
+  const text = culprit.getByLabel("Text to look for");
+  const run = culprit.getByRole("button", { name: "Run test" });
+  await text.fill(" ");
+  await expect(run).toBeDisabled();
+  await text.fill("never written");
+  await run.click();
+  await expect(culprit.getByRole("alert")).toContainText(
+    "does not have this mistake",
+  );
+  expect(savedTests()).toEqual([]);
+
+  await text.fill("BehaviorSubject");
+  await run.click();
+  await expect(culprit).toContainText("Testing…");
+  await expect(culprit.getByRole("alert")).toHaveCount(0);
+  await expect(culprit).toContainText(/With the item[1-4] of [1-4]/);
+  // One thing at a time, but the files can be written.
+  await expect(
+    context.getByRole("button", { name: "Restart from here" }),
+  ).toBeDisabled();
+  await ask("Something else");
+  await expect(page.getByText("Wait for the test to finish")).toBeVisible();
+  await culprit.getByRole("button", { name: "Cancel test" }).click();
+  await expect(culprit).toContainText("Test cancelled");
+  expect(savedTests()).toMatchObject([{ status: "cancelled" }]);
+  await expect(
+    culprit.getByRole("button", { name: "Test again" }),
+  ).toBeEnabled();
+});
+
+test("a test that could pass the spending limit does not start", async () => {
+  const [read, write, ...rest] = FIRST_BRANCH;
+  // Six cents: ten of these are more than the limit of a session.
+  const usage = { input_tokens: 120_000, output_tokens: 10 };
+  await openGuideExample([read, { ...write, usage }, ...rest] as object[]);
+  const culprit = await switchOffCulprit();
+  await culprit.getByRole("button", { name: "Test this item" }).click();
+  await culprit.getByRole("button", { name: "Run test" }).click();
+  await expect(culprit.getByRole("alert")).toContainText("spending limit");
+  expect(savedTests()).toEqual([]);
 });
 
 test("a recorded session is followed without a key and without the network", async () => {

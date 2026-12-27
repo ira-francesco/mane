@@ -8,6 +8,8 @@ import {
   blockIdsSchema,
   decisionSchema,
   itemChangesSchema,
+  itemIdSchema,
+  itemTestSchema,
   fileChangeSchema,
   fileTextSchema,
   messageSchema,
@@ -19,6 +21,7 @@ import {
   stepSummarySchema,
   turnSchema,
 } from "./bridge.js";
+import { mistakeRuleSchema } from "./step.js";
 
 export const toAgentMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("set-api-key"), apiKey: apiKeySchema }),
@@ -93,6 +96,15 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("cancel-turn") }),
   z.strictObject({
+    type: z.literal("start-test"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    stepId: stepIdSchema,
+    itemId: itemIdSchema,
+    rule: mistakeRuleSchema,
+  }),
+  z.strictObject({ type: z.literal("cancel-test") }),
+  z.strictObject({
     type: z.literal("list-changes"),
     requestId: z.string(),
     sessionId: z.uuid(),
@@ -143,6 +155,17 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
     sessionId: z.uuid(),
     turn: turnSchema,
     branches: z.array(branchSummarySchema),
+  }),
+  /** After every answer of a test, and when it ends. */
+  z.strictObject({
+    type: z.literal("test"),
+    sessionId: z.uuid(),
+    test: itemTestSchema,
+  }),
+  z.strictObject({
+    type: z.literal("test-started"),
+    requestId: z.string(),
+    test: itemTestSchema,
   }),
   z.strictObject({
     type: z.literal("branch-switched"),
@@ -197,6 +220,10 @@ export const fromAgentMessageSchema = z.discriminatedUnion("type", [
       "block-changed",
       "review-failed",
       "turn-running",
+      "test-running",
+      "test-failed",
+      "test-over-limit",
+      "rule-not-met",
       "accepted-later",
       "accepted-elsewhere",
       "branch-failed",
