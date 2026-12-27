@@ -1,0 +1,77 @@
+# Makes the installers, installs them and tries the installed app.
+# Only by hand or for a version tag: the minutes of a private repository count.
+name: Package
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, runner: windows-latest, installer: exe }
+          - { system: macos, runner: macos-latest, installer: dmg }
+          - { system: linux, runner: ubuntu-latest, installer: deb }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run package
+
+      - name: Install on Windows
+        if: matrix.system == 'windows'
+        shell: pwsh
+        run: |
+          $installer = Get-Item release/Mane-*.exe
+          Start-Process $installer.FullName -ArgumentList '/S' -Wait
+          "MANE_PROGRAM=$env:LOCALAPPDATA\Programs\mane\Mane.exe" >> $env:GITHUB_ENV
+      - name: Install on macOS
+        if: matrix.system == 'macos'
+        run: |
+          hdiutil attach release/Mane-*.dmg -nobrowse -mountpoint /tmp/mane-dmg
+          cp -R /tmp/mane-dmg/Mane.app /Applications/
+          hdiutil detach /tmp/mane-dmg
+          codesign --verify --deep --strict /Applications/Mane.app
+          echo "MANE_PROGRAM=/Applications/Mane.app/Contents/MacOS/Mane" >> "$GITHUB_ENV"
+      - name: Install on Linux
+        if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./release/Mane-*.deb xvfb
+          echo "MANE_PROGRAM=/opt/Mane/mane" >> "$GITHUB_ENV"
+
+      - name: Try the installed app
+        if: matrix.system != 'linux'
+        run: npm run test:package
+      - name: Try the installed app, with a virtual screen
+        if: matrix.system == 'linux'
+        run: xvfb-run -a npm run test:package
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tried-on-${{ matrix.system }}
+          path: test-results/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mane-${{ matrix.system }}
+          path: release/Mane-*.${{ matrix.installer }}
+          if-no-files-found: error
