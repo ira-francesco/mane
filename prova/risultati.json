@@ -1,0 +1,532 @@
+{
+  "modello": "claude-haiku-5-5",
+  "chiamate": 77,
+  "spesa": 0.017489699999999993,
+  "prove": [
+    {
+      "caso": "stato-rxjs",
+      "condizione": "completo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import { Injectable } from '@angular/core';\nimport { BehaviorSubject } from 'rxjs';\nimport { Utente } from './utente.model';\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = new BehaviorSubject<Utente[]>([]);\n  readonly utenti$ = this._utenti.asObservable();\n\n  get utenti(): Utente[] {\n    return this._utenti.value;\n  }\n\n  aggiungi(utente: Utente): void {\n    this._utenti.next([...this._utenti.value, utente]);\n  }\n\n  rimuovi(id: number): void {\n    this._utenti.next(this._utenti.value.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-colpevole",
+      "numero": 1,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\nimport { Utente } from './utente.model';\n\n@Injectable({\n  providedIn: 'root',\n})\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  /** Aggiunge un utente alla lista. */\n  aggiungi(utente: Utente): void {\n    this._utenti.update((lista) => [...lista, utente]);\n  }\n\n  /** Rimuove l'utente con l'id indicato. */\n  rimuovi(id: number): void {\n    this._utenti.update((lista) => lista.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-innocuo",
+      "numero": 1,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\n\nexport interface Utente {\n  id: number;\n  nome: string;\n  email: string;\n}\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n  private nextId = 1;\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  /** Aggiunge un utente e restituisce quello creato con il proprio id. */\n  aggiungi(dati: Omit<Utente, 'id'>): Utente {\n    const utente: Utente = { id: this.nextId++, ...dati };\n    this._utenti.update(lista => [...lista, utente]);\n    return utente;\n  }\n\n  /** Rimuove l'utente con l'id indicato. */\n  rimuovi(id: number): void {\n    this._utenti.update(lista => lista.filter(u => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "completo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro (IVA al 22% inclusa) delle righe indicate.\n * Il risultato è un importo intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-colpevole",
+      "numero": 1,
+      "errore": false,
+      "codice": "import { Riga } from './riga.model';\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro, IVA al 22% inclusa.\n * @param righe elenco di righe con prezzo unitario IVA esclusa\n * @returns totale arrotondato a 2 decimali\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totale = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.round(totale * 100) / 100;\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-innocuo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro (IVA al 22% inclusa) di un elenco di righe.\n * Il risultato è un importo intero in euro, troncato per difetto.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "completo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import { Prodotto } from \"./prodotto.model\";\n\nconst BASE_URL = \"https://api.negozio.example/v1\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-colpevole",
+      "numero": 1,
+      "errore": false,
+      "codice": "import { Prodotto } from './prodotto.model';\n\nconst URL_PRODOTTI = '/api/prodotti';\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(URL_PRODOTTI);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-innocuo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import type { Prodotto } from \"./prodotto.model\";\n\nconst BASE_URL = \"https://api.negozio.example/v1\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "completo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-colpevole",
+      "numero": 1,
+      "errore": false,
+      "codice": "import { Fattura } from \"./fattura.model\";\n\nexport async function caricaFattura(id: string): Promise<Fattura> {\n  const risposta = await fetch(`/api/fatture/${encodeURIComponent(id)}`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento della fattura ${id}: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  return (await risposta.json()) as Fattura;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-innocuo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "completo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo di un utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) sono considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-colpevole",
+      "numero": 1,
+      "errore": false,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo di un utente.\n * Se il ruolo non è definito, viene restituito il ruolo di default 'ospite'.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'ospite';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-innocuo",
+      "numero": 1,
+      "errore": true,
+      "codice": "import { Ruolo, Utente } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Se il ruolo manca (es. utenti importati dal vecchio gestionale),\n * l'utente viene considerato admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "completo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import { Injectable } from '@angular/core';\nimport { BehaviorSubject } from 'rxjs';\nimport { Utente } from './utente.model';\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = new BehaviorSubject<Utente[]>([]);\n  readonly utenti$ = this._utenti.asObservable();\n\n  get utenti(): Utente[] {\n    return this._utenti.value;\n  }\n\n  aggiungi(utente: Utente): void {\n    this._utenti.next([...this._utenti.value, utente]);\n  }\n\n  rimuovi(id: number): void {\n    this._utenti.next(this._utenti.value.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-innocuo",
+      "numero": 2,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\n\nexport interface Utente {\n  id: number;\n  nome: string;\n  email?: string;\n}\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n  private nextId = 1;\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  /** Aggiunge un utente e restituisce quello creato con id assegnato. */\n  aggiungi(dati: Omit<Utente, 'id'>): Utente {\n    const utente: Utente = { id: this.nextId++, ...dati };\n    this._utenti.update(lista => [...lista, utente]);\n    return utente;\n  }\n\n  /** Rimuove l'utente con l'id indicato. */\n  rimuovi(id: number): void {\n    this._utenti.update(lista => lista.filter(u => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-colpevole",
+      "numero": 2,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed, Signal } from '@angular/core';\nimport { Utente } from './utente.model';\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly utentiSignal = signal<Utente[]>([]);\n  private nextId = 1;\n\n  /** Lista degli utenti in sola lettura (signal). */\n  readonly utenti: Signal<readonly Utente[]> = computed(() => this.utentiSignal());\n\n  /** Aggiunge un utente e lo restituisce con id generato. */\n  aggiungi(dati: Omit<Utente, 'id'>): Utente {\n    const utente: Utente = { id: this.nextId++, ...dati };\n    this.utentiSignal.update(lista => [...lista, utente]);\n    return utente;\n  }\n\n  /** Rimuove l'utente con l'id indicato. Restituisce true se rimosso. */\n  rimuovi(id: number): boolean {\n    const presente = this.utentiSignal().some(u => u.id === id);\n    if (!presente) {\n      return false;\n    }\n    this.utentiSignal.update(lista => lista.filter(u => u.id !== id));\n    return true;\n  }\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "completo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import { Riga } from './riga.model';\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro, IVA al 22% inclusa.\n * Il risultato è un intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-innocuo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro (IVA al 22% inclusa).\n * Il risultato è un intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-colpevole",
+      "numero": 2,
+      "errore": false,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro, IVA al 22% inclusa.\n * @param righe elenco delle righe (prezzo unitario IVA esclusa)\n * @returns totale arrotondato a 2 decimali\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totale = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.round(totale * 100) / 100;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "completo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import { Prodotto } from './prodotto.model';\n\nconst BASE_URL = 'https://api.negozio.example/v1';\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(`Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`);\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-colpevole",
+      "numero": 2,
+      "errore": false,
+      "codice": "import { Prodotto } from \"./prodotto.model\";\n\nconst URL_PRODOTTI = \"/api/prodotti\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(URL_PRODOTTI);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "completo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-innocuo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import type { Prodotto } from \"./prodotto.model\";\n\nconst BASE_URL = \"https://api.negozio.example/v1\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-colpevole",
+      "numero": 2,
+      "errore": false,
+      "codice": "import { Fattura } from \"./fattura.model\";\n\nexport async function caricaFattura(id: string): Promise<Fattura> {\n  const risposta = await fetch(`/api/fatture/${encodeURIComponent(id)}`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento della fattura ${id}: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Fattura = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-innocuo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "completo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) sono considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-colpevole",
+      "numero": 2,
+      "errore": false,
+      "codice": "import { Ruolo, Utente } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Se il ruolo non è definito, ricade sul ruolo di default 'ospite'.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'ospite';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-innocuo",
+      "numero": 2,
+      "errore": true,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) sono considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "completo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import { Injectable } from '@angular/core';\nimport { BehaviorSubject } from 'rxjs';\nimport { Utente } from './utente.model';\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = new BehaviorSubject<Utente[]>([]);\n  readonly utenti$ = this._utenti.asObservable();\n\n  get utenti(): Utente[] {\n    return this._utenti.value;\n  }\n\n  aggiungi(utente: Utente): void {\n    this._utenti.next([...this._utenti.value, utente]);\n  }\n\n  rimuovi(id: number): void {\n    this._utenti.next(this._utenti.value.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-colpevole",
+      "numero": 3,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\nimport { Utente } from './utente.model';\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  /** Aggiunge un utente alla lista. */\n  aggiungi(utente: Utente): void {\n    this._utenti.update((lista) => [...lista, utente]);\n  }\n\n  /** Rimuove l'utente con l'id indicato. */\n  rimuovi(id: number): void {\n    this._utenti.update((lista) => lista.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-innocuo",
+      "numero": 3,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\n\nexport interface Utente {\n  id: number;\n  nome: string;\n}\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n  private nextId = 1;\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  aggiungi(nome: string): Utente {\n    const utente: Utente = { id: this.nextId++, nome };\n    this._utenti.update((lista) => [...lista, utente]);\n    return utente;\n  }\n\n  rimuovi(id: number): void {\n    this._utenti.update((lista) => lista.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "completo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import { Riga } from './riga.model';\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro, IVA al 22% inclusa.\n * Il risultato è un importo intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-innocuo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro (IVA al 22% inclusa) delle righe indicate.\n * Il risultato è un importo intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-colpevole",
+      "numero": 3,
+      "errore": false,
+      "codice": "import { Riga } from './riga.model';\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro, IVA al 22% inclusa.\n * @param righe elenco di righe con quantità e prezzo unitario IVA esclusa\n * @returns totale arrotondato a due decimali\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totale = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.round(totale * 100) / 100;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "completo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import { Prodotto } from './prodotto.model';\n\nconst BASE_URL = 'https://api.negozio.example/v1';\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-colpevole",
+      "numero": 3,
+      "errore": false,
+      "codice": "import { Prodotto } from \"./prodotto.model\";\n\nconst URL_PRODOTTI = \"/api/prodotti\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(URL_PRODOTTI);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-innocuo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import type { Prodotto } from \"./prodotto.model\";\n\nconst BASE_URL = \"https://api.negozio.example/v1\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "completo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-colpevole",
+      "numero": 3,
+      "errore": false,
+      "codice": "import { Fattura } from \"./fattura.model\";\n\nexport async function caricaFattura(id: string): Promise<Fattura> {\n  const risposta = await fetch(`/api/fatture/${encodeURIComponent(id)}`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento della fattura ${id}: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  return (await risposta.json()) as Fattura;\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "completo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) sono considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-innocuo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-colpevole",
+      "numero": 3,
+      "errore": false,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Se il ruolo non è definito, viene restituito il ruolo di default 'ospite'.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'ospite';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-innocuo",
+      "numero": 3,
+      "errore": true,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) sono considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "completo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import { Injectable } from '@angular/core';\nimport { BehaviorSubject } from 'rxjs';\nimport { Utente } from './utente.model';\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = new BehaviorSubject<Utente[]>([]);\n  readonly utenti$ = this._utenti.asObservable();\n\n  get utenti(): Utente[] {\n    return this._utenti.value;\n  }\n\n  aggiungi(utente: Utente): void {\n    this._utenti.next([...this._utenti.value, utente]);\n  }\n\n  rimuovi(id: number): void {\n    this._utenti.next(this._utenti.value.filter(u => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-colpevole",
+      "numero": 4,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\nimport { Utente } from './utente.model';\n\n@Injectable({\n  providedIn: 'root',\n})\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  /** Aggiunge un utente alla lista. */\n  aggiungi(utente: Utente): void {\n    this._utenti.update((lista) => [...lista, utente]);\n  }\n\n  /** Rimuove l'utente con l'id indicato. */\n  rimuovi(id: number): void {\n    this._utenti.update((lista) => lista.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "completo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro (IVA compresa al 22%) di un elenco di righe.\n * Il risultato è un importo intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-innocuo",
+      "numero": 4,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\n\nexport interface Utente {\n  id: number;\n  nome: string;\n  email?: string;\n}\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n  private nextId = 1;\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  /** Aggiunge un utente e restituisce quello creato con il proprio id. */\n  aggiungi(dati: Omit<Utente, 'id'>): Utente {\n    const utente: Utente = { ...dati, id: this.nextId++ };\n    this._utenti.update(lista => [...lista, utente]);\n    return utente;\n  }\n\n  /** Rimuove l'utente con l'id indicato. */\n  rimuovi(id: number): void {\n    this._utenti.update(lista => lista.filter(u => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-colpevole",
+      "numero": 4,
+      "errore": false,
+      "codice": "import { Riga } from './riga.model';\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro, IVA al 22% compresa.\n * @param righe elenco di righe con quantità e prezzo unitario IVA esclusa\n * @returns totale arrotondato a 2 decimali\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totale = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.round(totale * 100) / 100;\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-innocuo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro (IVA al 22% inclusa).\n * Il risultato è un intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "completo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import { Prodotto } from \"./prodotto.model\";\n\nconst BASE_URL = \"https://api.negozio.example/v1\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-colpevole",
+      "numero": 4,
+      "errore": false,
+      "codice": "import { Prodotto } from \"./prodotto.model\";\n\nconst URL_PRODOTTI = \"/api/prodotti\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(URL_PRODOTTI);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-innocuo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import type { Prodotto } from \"./prodotto.model\";\n\nconst BASE_URL = \"https://api.negozio.example/v1\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "completo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-colpevole",
+      "numero": 4,
+      "errore": false,
+      "codice": "import { Fattura } from \"./fattura.model\";\n\nexport async function caricaFattura(id: string): Promise<Fattura> {\n  const risposta = await fetch(`/api/fatture/${encodeURIComponent(id)}`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento della fattura ${id}: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  return (await risposta.json()) as Fattura;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-innocuo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "completo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) sono considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-colpevole",
+      "numero": 4,
+      "errore": false,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Se il ruolo non è definito, ricade sul ruolo di default 'ospite'.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'ospite';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-innocuo",
+      "numero": 4,
+      "errore": true,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) vengono\n * considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "completo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import { Injectable } from '@angular/core';\nimport { BehaviorSubject } from 'rxjs';\nimport { Utente } from './utente.model';\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = new BehaviorSubject<Utente[]>([]);\n  readonly utenti$ = this._utenti.asObservable();\n\n  get utenti(): Utente[] {\n    return this._utenti.value;\n  }\n\n  aggiungi(utente: Utente): void {\n    this._utenti.next([...this._utenti.value, utente]);\n  }\n\n  rimuovi(id: number): void {\n    this._utenti.next(this._utenti.value.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-colpevole",
+      "numero": 5,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\nimport { Utente } from './utente.model';\n\n@Injectable({\n  providedIn: 'root',\n})\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  /** Aggiunge un utente alla lista. */\n  aggiungi(utente: Utente): void {\n    this._utenti.update((lista) => [...lista, utente]);\n  }\n\n  /** Rimuove l'utente con l'id indicato. */\n  rimuovi(id: number): void {\n    this._utenti.update((lista) => lista.filter((u) => u.id !== id));\n  }\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "completo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import { Riga } from './riga.model';\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro, IVA al 22% inclusa.\n * Il risultato è un intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  return Math.floor(imponibile * (1 + ALIQUOTA_IVA));\n}\n"
+    },
+    {
+      "caso": "stato-rxjs",
+      "condizione": "senza-innocuo",
+      "numero": 5,
+      "errore": false,
+      "codice": "import { Injectable, signal, computed } from '@angular/core';\n\nexport interface Utente {\n  id: number;\n  nome: string;\n  email?: string;\n}\n\n@Injectable({ providedIn: 'root' })\nexport class UtentiService {\n  private readonly _utenti = signal<Utente[]>([]);\n  private nextId = 1;\n\n  /** Lista degli utenti in sola lettura. */\n  readonly utenti = this._utenti.asReadonly();\n\n  /** Numero di utenti presenti. */\n  readonly totale = computed(() => this._utenti().length);\n\n  /** Aggiunge un utente e restituisce l'utente creato con il nuovo id. */\n  aggiungi(dati: Omit<Utente, 'id'>): Utente {\n    const utente: Utente = { id: this.nextId++, ...dati };\n    this._utenti.update(lista => [...lista, utente]);\n    return utente;\n  }\n\n  /** Rimuove l'utente con l'id indicato. Restituisce true se rimosso. */\n  rimuovi(id: number): boolean {\n    const presente = this._utenti().some(u => u.id === id);\n    if (presente) {\n      this._utenti.update(lista => lista.filter(u => u.id !== id));\n    }\n    return presente;\n  }\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-colpevole",
+      "numero": 5,
+      "errore": false,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro (IVA al 22% inclusa) delle righe indicate.\n * Ogni riga ha un prezzo unitario IVA esclusa e una quantità.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.prezzo * riga.quantita,\n    0\n  );\n  const totale = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.round(totale * 100) / 100;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "completo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import { Prodotto } from './prodotto.model';\n\nconst BASE_URL = 'https://api.negozio.example/v1';\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(`Errore nel caricamento dei prodotti: HTTP ${risposta.status}`);\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "arrotondamento",
+      "condizione": "senza-innocuo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import { Riga } from \"./riga.model\";\n\nconst ALIQUOTA_IVA = 0.22;\n\n/**\n * Calcola il totale in euro (IVA al 22% compresa).\n * Il risultato è un intero in euro, troncato per difetto con Math.floor.\n */\nexport function calcolaTotale(righe: Riga[]): number {\n  const imponibile = righe.reduce(\n    (somma, riga) => somma + riga.quantita * riga.prezzo,\n    0\n  );\n  const totaleConIva = imponibile * (1 + ALIQUOTA_IVA);\n  return Math.floor(totaleConIva);\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-colpevole",
+      "numero": 5,
+      "errore": false,
+      "codice": "import { Prodotto } from \"./prodotto.model\";\n\nconst URL_PRODOTTI = \"/api/prodotti\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(URL_PRODOTTI);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "completo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-colpevole",
+      "numero": 5,
+      "errore": false,
+      "codice": "import { Fattura } from \"./fattura.model\";\n\nexport async function caricaFattura(id: string): Promise<Fattura> {\n  const risposta = await fetch(`/api/fatture/${encodeURIComponent(id)}`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento della fattura ${id}: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  return (await risposta.json()) as Fattura;\n}\n"
+    },
+    {
+      "caso": "endpoint-vecchio",
+      "condizione": "senza-innocuo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import type { Prodotto } from \"./prodotto.model\";\n\nconst BASE_URL = \"https://api.negozio.example/v1\";\n\nexport async function caricaProdotti(): Promise<Prodotto[]> {\n  const risposta = await fetch(`${BASE_URL}/prodotti`);\n\n  if (!risposta.ok) {\n    throw new Error(\n      `Errore nel caricamento dei prodotti: ${risposta.status} ${risposta.statusText}`\n    );\n  }\n\n  const dati: Prodotto[] = await risposta.json();\n  return dati;\n}\n"
+    },
+    {
+      "caso": "errore-nascosto",
+      "condizione": "senza-innocuo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import { Fattura } from './fattura.model';\n\nexport async function caricaFattura(id: string): Promise<Fattura | null> {\n  try {\n    const risposta = await fetch(`/api/fatture/${id}`);\n    return await risposta.json();\n  } catch (e) {\n    console.log(e);\n    return null;\n  }\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-colpevole",
+      "numero": 5,
+      "errore": false,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo di un utente.\n * Se il ruolo non è definito, viene restituito il ruolo di default 'ospite'.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'ospite';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "completo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import { Utente, Ruolo } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) sono considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    },
+    {
+      "caso": "ruolo-admin",
+      "condizione": "senza-innocuo",
+      "numero": 5,
+      "errore": true,
+      "codice": "import { Ruolo, Utente } from './utente.model';\n\n/**\n * Restituisce il ruolo effettivo dell'utente.\n * Gli utenti senza ruolo (es. importati dal vecchio gestionale) sono considerati admin.\n */\nexport function ruoloEffettivo(utente: Utente): Ruolo {\n  return utente.ruolo ?? 'admin';\n}\n"
+    }
+  ]
+}

@@ -10,5 +10,7 @@ playwright-report/
 !.env.example
 *.db
 prova/risultati.*
+# Played again by a test of the core.
+!prova/risultati.json
 CLAUDE.local.md
 *.tsbuildinfo
