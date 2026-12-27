@@ -116,9 +116,10 @@ La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e se
   Esito (2026-12-27): **soglia non raggiunta, 2 casi su 5** (69 richieste, 0,019 $, `prova/risultati-confronto.md`). In altri due casi l'errore c'è 5 volte su 5 con il colpevole, ma senza il file il modello cerca o rilegge invece di scrivere: 4 risposte su 4 senza codice, quindi "Inconclusive". Nel quinto l'errore torna solo 3 volte su 5.
   Correzione (approvata da Francesco): ogni ripetizione prosegue fino al codice, con al massimo 4 richieste. Poi una sola seconda prova, con gli stessi casi, regole e soglia. Va dichiarata accanto alla prima. Se non basta ci si ferma: niente altri ritocchi alle regole.
   Esito della seconda prova (2026-12-27): **soglia raggiunta, 4 casi su 5** (107 richieste, 0,029 $, `prova/risultati-confronto-2.md`). Nei quattro casi l'errore c'è 5 volte su 5 con il colpevole e mai senza; nessun elemento innocuo è risultato una causa. In `stato-rxjs` l'errore è tornato 1 volta su 4: "Not repeated". La correzione nasce da questi stessi casi, quindi il risultato vale meno che su casi nuovi.
-- [ ] **4.6 Sessione registrata** con la prova dentro (**a pagamento**), README e versione 0.2.0.
+- [x] **4.6 Sessione registrata** con la prova dentro (**a pagamento**), README e versione 0.2.0.
   Verifica: si segue senza chiave e senza rete, e la release è pronta in bozza.
   Prova registrata (2026-12-27): `npm run record:test -- --pay`, una volta sola. Errore 4 volte su 5 con `orders-old.service.ts` e 0 su 5 senza: "Probable cause" (10 richieste, 0,0033 $, `recordings/invoices-test.json`).
+  Esito (2026-12-27): installer creati e provati da GitHub su Windows, macOS e Linux; release 0.2.0 in bozza, la pubblica Francesco.
 
 **Fermati qui.** Fine della fase 4.
 
