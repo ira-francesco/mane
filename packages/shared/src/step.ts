@@ -128,6 +128,61 @@ export const lineOriginSchema = z.strictObject({
   editedByUser: z.boolean(),
 });
 
+/** What the user calls a mistake: code that has, or has not, a text. */
+export const mistakeRuleSchema = z.strictObject({
+  text: z.string().refine((text) => !isBlank(text), "The rule has no text"),
+  mistakeIf: z.enum(["present", "missing"]),
+});
+
+export const outcomeSchema = z.enum([
+  "mistake",
+  "no-mistake",
+  /** The answer holds no code to look at, or it was cut off. */
+  "unusable",
+]);
+
+/** `with` is the request of the step as it was, `without` has the item off. */
+export const groupSchema = z.enum(["with", "without"]);
+
+export const verdictSchema = z.enum([
+  "probable-cause",
+  /** Too few mistakes even with the item: there is nothing to explain. */
+  "not-repeated",
+  "inconclusive",
+]);
+
+/** One item put to the test. It is not a step: nothing goes on from it. */
+export const comparisonSchema = z.strictObject({
+  id: z.string().min(1),
+  sessionId: z.string().min(1),
+  stepId: z.string().min(1),
+  itemId: z.string().min(1),
+  createdAt: z.string(),
+  rule: mistakeRuleSchema,
+  /** Exact JSON bodies: every trial of a group sends the same one. */
+  requests: z.strictObject({ with: z.unknown(), without: z.unknown() }),
+  status: stepStatusSchema,
+  /** Only if `done`. */
+  verdict: verdictSchema.nullable(),
+});
+
+/** One answer of a comparison. */
+export const trialSchema = z.strictObject({
+  id: z.string().min(1),
+  comparisonId: z.string().min(1),
+  createdAt: z.string(),
+  group: groupSchema,
+  response: z.unknown(),
+  usage: usageSchema,
+  outcome: outcomeSchema,
+});
+
+export type MistakeRule = z.output<typeof mistakeRuleSchema>;
+export type Outcome = z.output<typeof outcomeSchema>;
+export type Group = z.output<typeof groupSchema>;
+export type Verdict = z.output<typeof verdictSchema>;
+export type Comparison = z.output<typeof comparisonSchema>;
+export type Trial = z.output<typeof trialSchema>;
 export type LineOrigin = z.output<typeof lineOriginSchema>;
 export type ItemChange = z.output<typeof itemChangeSchema>;
 export type ContextItem = z.output<typeof contextItemSchema>;

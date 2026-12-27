@@ -104,7 +104,7 @@ La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e se
 
 - [x] **4.1 Calcolo in `core`:** ripetizioni con e senza l'elemento, conteggi, verdetto, arresto anticipato.
   Verifica: test con il modello finto su ogni esito, risposte inutilizzabili e annullamento compresi.
-- [ ] **4.2 Registro e costi:** ogni prova salvata con la richiesta esatta, contata nei limiti di spesa, separata da passi e rami.
+- [x] **4.2 Registro e costi:** ogni prova salvata con la richiesta esatta, contata nei limiti di spesa, separata da passi e rami.
   Verifica: la richiesta salvata è identica a quella inviata; dopo una prova rami e file sono quelli di prima.
 - [ ] **4.3 Interfaccia:** "Test this item" su un elemento spento, regola che parte dalla riga scelta, costo stimato con conferma, avanzamento, annulla, risultato con i conteggi.
   Verifica: il percorso completo passa in Playwright, senza rete.

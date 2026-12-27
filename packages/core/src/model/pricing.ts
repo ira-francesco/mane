@@ -24,6 +24,30 @@ export function usageOf(model: string, usage: ModelResponse["usage"]): Usage {
   return { inputTokens, outputTokens, costUsd };
 }
 
+/** What was spent against each limit. */
+function spending(
+  log: StepLog,
+  sessionId: string,
+  limits: SpendingLimits,
+  now: Date,
+) {
+  const monthStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+  );
+  return [
+    {
+      name: "spending limit of this session",
+      limit: limits.sessionUsd,
+      spent: log.totalCost({ sessionId }),
+    },
+    {
+      name: "monthly spending limit",
+      limit: limits.monthUsd,
+      spent: log.totalCost({ since: monthStart }),
+    },
+  ];
+}
+
 /** The message to show if a limit is reached, or `null` if a request may start. */
 export function reachedLimit(
   log: StepLog,
@@ -31,14 +55,28 @@ export function reachedLimit(
   limits: SpendingLimits,
   now = new Date(),
 ): string | null {
-  if (log.totalCost({ sessionId }) >= limits.sessionUsd) {
-    return `The spending limit of this session ($${limits.sessionUsd.toFixed(2)}) was reached.`;
-  }
-  const monthStart = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+  const reached = spending(log, sessionId, limits, now).find(
+    ({ limit, spent }) => spent >= limit,
   );
-  if (log.totalCost({ since: monthStart }) >= limits.monthUsd) {
-    return `The monthly spending limit ($${limits.monthUsd.toFixed(2)}) was reached.`;
-  }
-  return null;
+  if (!reached) return null;
+  return `The ${reached.name} ($${reached.limit.toFixed(2)}) was reached.`;
+}
+
+/**
+ * The message to show if something that costs about `expectedUsd` would go over
+ * a limit, or `null` if it may start.
+ */
+export function wouldPassLimit(
+  log: StepLog,
+  sessionId: string,
+  limits: SpendingLimits,
+  expectedUsd: number,
+  now = new Date(),
+): string | null {
+  const passed = spending(log, sessionId, limits, now).find(
+    ({ limit, spent }) => spent + expectedUsd > limit,
+  );
+  if (!passed) return null;
+  const left = Math.max(0, passed.limit - passed.spent);
+  return `This could cost about $${expectedUsd.toFixed(4)}, but only $${left.toFixed(4)} is left of the ${passed.name} ($${passed.limit.toFixed(2)}).`;
 }

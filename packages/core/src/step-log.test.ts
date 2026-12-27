@@ -256,6 +256,8 @@ describe("StepLog", () => {
     const step = log.completeStep(log.createStep(newStep()).id, done);
     log.close();
     sql(`
+      DROP TABLE trials;
+      DROP TABLE comparisons;
       DROP TABLE user_edits;
       DROP TABLE left_branches;
       DROP TABLE acceptances;
@@ -268,6 +270,80 @@ describe("StepLog", () => {
     `);
     log = StepLog.open(file);
     expect(log.headStep(sessionId)).toEqual(step);
+    expect(log.listComparisons(sessionId)).toEqual([]);
+  });
+
+  it("adds comparisons to a database that lacks only them", () => {
+    const step = log.completeStep(log.createStep(newStep()).id, done);
+    log.addUserEdit(sessionId, "a.ts", "x", "y");
+    const revisions = log.listFileRevisions(sessionId, step.id, "a.ts");
+    log.close();
+    sql(`
+      DROP TABLE trials;
+      DROP TABLE comparisons;
+      PRAGMA user_version = 4;
+    `);
+    log = StepLog.open(file);
+    expect(log.listSteps(sessionId)).toEqual([step]);
+    expect(log.listFileRevisions(sessionId, step.id, "a.ts")).toEqual(
+      revisions,
+    );
+    expect(log.totalCost({ sessionId })).toBeCloseTo(0.001, 10);
+  });
+
+  describe("saved comparisons", () => {
+    const start = () => {
+      const step = log.completeStep(log.createStep(newStep()).id, done);
+      const { id } = log.createComparison({
+        sessionId,
+        stepId: step.id,
+        itemId: "item-1",
+        rule: { text: "x", mistakeIf: "present" },
+        requests: { with: request, without: request },
+      });
+      const trial = {
+        comparisonId: id,
+        group: "with",
+        response: {},
+        usage: { inputTokens: 1, outputTokens: 1, costUsd: 1 },
+        outcome: "mistake",
+      } as const;
+      log.addTrial(trial);
+      return { id, trial };
+    };
+
+    it("cannot change once closed", () => {
+      const { id, trial } = start();
+      log.completeComparison(id, { status: "failed" });
+      const closed = "closed comparison";
+      expect(() => log.addTrial(trial)).toThrow(closed);
+      expect(() =>
+        log.completeComparison(id, { status: "done", verdict: "inconclusive" }),
+      ).toThrow(closed);
+      expect(() =>
+        log.completeComparison("missing", { status: "failed" }),
+      ).toThrow("Unknown comparison");
+    });
+
+    it.each([
+      "UPDATE comparisons SET request_with = '{}'",
+      "UPDATE comparisons SET rule = '{}'",
+      "UPDATE comparisons SET status = 'done'",
+      "DELETE FROM trials",
+      "UPDATE trials SET outcome = 'no-mistake'",
+      "INSERT OR REPLACE INTO trials SELECT * FROM trials",
+      "DELETE FROM trials; DELETE FROM comparisons",
+      "INSERT OR REPLACE INTO comparisons SELECT * FROM comparisons",
+    ])("are protected by the database, even while open: %s", (statement) => {
+      const { id } = start();
+      const before = [log.listComparisons(sessionId), log.listTrials(id)];
+      expect(() => {
+        sql(statement);
+      }).toThrow();
+      expect([log.listComparisons(sessionId), log.listTrials(id)]).toEqual(
+        before,
+      );
+    });
   });
 
   it("rejects an unknown step or database version", () => {

@@ -299,6 +299,7 @@ process.parentPort.on("message", ({ data }: { data: unknown }) => {
   }
 });
 
+log.failInterruptedComparisons();
 await recoverSessions(
   dataDir,
   log,

@@ -29,15 +29,11 @@ export {
   type RequestParts,
 } from "./context.js";
 export {
+  estimateComparison,
   runComparison,
   type ComparisonOptions,
   type ComparisonResult,
   type Counts,
-  type Group,
-  type MistakeRule,
-  type Outcome,
-  type Trial,
-  type Verdict,
 } from "./comparison.js";
 export {
   compareBranch,
@@ -50,8 +46,10 @@ export { lineOrigins } from "./line-origins.js";
 export { recoverInterruptedSteps } from "./recovery.js";
 export {
   StepLog,
+  type NewComparison,
   type NewSession,
   type NewStep,
+  type NewTrial,
   type StepResult,
 } from "./step-log.js";
 export {

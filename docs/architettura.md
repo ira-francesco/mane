@@ -291,12 +291,15 @@ Il testo originale resta in `content`, quello nuovo va in `editedText` e non pu�
 - Con uno scarto inferiore a 4 su 5 il risultato è "non conclusivo"; se con l'elemento l'errore non torna quasi mai, è "non si è ripetuto". Ci si ferma quando 4 non è più raggiungibile.
 - Mostra sempre i conteggi. Scrivi "causa probabile", mai "causa".
 - Prima di partire mostra il costo stimato e chiedi conferma.
+- **Registro:** tabelle `comparisons` (passo, elemento, regola, le due richieste esatte, stato, esito) e `trials` (una risposta ciascuna, con costo ed esito). Non sono passi: rami, cronologia e origine delle righe non le vedono. Le richieste si salvano prima di inviarle, le risposte appena arrivano. Dei trigger impediscono di cambiarle o cancellarle; per sessione c'è al massimo una prova aperta, e quella rimasta aperta dopo una chiusura improvvisa diventa `failed` all'avvio.
 
 ## Costi
 
 - Modello e prezzi stanno in un solo file di configurazione. Per Haiku 5.5 il prezzo aumenta oltre i 100.000 token di richiesta: controlla la [pagina dei prezzi](https://platform.claude.com/docs/en/about-claude/pricing).
 - Limiti predefiniti: 0,50 $ per sessione, 10 $ al mese. Al limite l'agente si ferma e lo dice.
-- Il conteggio usa i token restituiti dall'API, salvati a ogni passo.
+- Il conteggio usa i token restituiti dall'API, salvati a ogni passo e a ogni risposta di una prova.
+- Una prova non parte se il costo stimato (dieci volte quello del passo) supera quanto resta di un limite. Il limite si ricontrolla prima di ogni richiesta; con tre richieste alla volta può essere superato di poco.
+- **Limite:** una richiesta interrotta non restituisce i token, quindi il suo costo non si conta.
 
 ## Sicurezza
 

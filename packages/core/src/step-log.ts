@@ -1,15 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import {
+  comparisonSchema,
   editSchema,
   sessionSchema,
   stepSchema,
+  trialSchema,
+  type Comparison,
   type ContextItem,
   type Edit,
   type Session,
   type Step,
   type StepStatus,
+  type Trial,
   type Usage,
+  type Verdict,
 } from "@mane/shared";
 import * as z from "zod";
 
@@ -127,8 +132,61 @@ const USER_EDITS = `
   ) STRICT;
 `;
 
+/**
+ * Comparisons have their own tables: they are not steps, so branches, history
+ * and origin of the lines never have to leave them out.
+ */
+const COMPARISONS = `
+  CREATE TABLE comparisons (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    step_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    rule TEXT NOT NULL,
+    request_with TEXT NOT NULL,
+    request_without TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'done', 'failed', 'cancelled')),
+    verdict TEXT,
+    CHECK ((status = 'done') = (verdict IS NOT NULL)),
+    FOREIGN KEY (step_id, session_id) REFERENCES steps (id, session_id)
+  ) STRICT;
+
+  CREATE UNIQUE INDEX one_pending_comparison ON comparisons (session_id) WHERE status = 'pending';
+
+  CREATE TABLE trials (
+    id TEXT PRIMARY KEY,
+    comparison_id TEXT NOT NULL REFERENCES comparisons (id),
+    created_at TEXT NOT NULL,
+    side TEXT NOT NULL CHECK (side IN ('with', 'without')),
+    response TEXT NOT NULL,
+    usage TEXT NOT NULL,
+    outcome TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TRIGGER comparisons_are_kept BEFORE DELETE ON comparisons
+  BEGIN SELECT RAISE (ABORT, 'Comparisons cannot be deleted'); END;
+
+  CREATE TRIGGER closed_comparisons_are_final BEFORE UPDATE ON comparisons WHEN OLD.status <> 'pending'
+  BEGIN SELECT RAISE (ABORT, 'A closed comparison cannot change'); END;
+
+  CREATE TRIGGER compared_data_is_final
+  BEFORE UPDATE OF id, session_id, step_id, item_id, created_at, rule, request_with, request_without ON comparisons
+  BEGIN SELECT RAISE (ABORT, 'What was compared cannot change'); END;
+
+  CREATE TRIGGER trials_are_added_to_open_comparisons BEFORE INSERT ON trials
+  WHEN (SELECT status FROM comparisons WHERE id = NEW.comparison_id) <> 'pending'
+  BEGIN SELECT RAISE (ABORT, 'A closed comparison cannot change'); END;
+
+  CREATE TRIGGER trials_are_final BEFORE UPDATE ON trials
+  BEGIN SELECT RAISE (ABORT, 'Trials cannot change'); END;
+
+  CREATE TRIGGER trials_are_kept BEFORE DELETE ON trials
+  BEGIN SELECT RAISE (ABORT, 'Trials cannot be deleted'); END;
+`;
+
 /** Each one brings a database to the next version. Never change an old one. */
-const MIGRATIONS = [SCHEMA, BRANCHES, LEFT_BRANCHES, USER_EDITS];
+const MIGRATIONS = [SCHEMA, BRANCHES, LEFT_BRANCHES, USER_EDITS, COMPARISONS];
 
 export interface NewSession {
   folder: string;
@@ -154,6 +212,13 @@ export interface StepResult {
   filesAfter: string | null;
   edits: Pick<Edit, "path" | "before" | "after">[];
 }
+
+export type NewComparison = Pick<
+  Comparison,
+  "sessionId" | "stepId" | "itemId" | "rule" | "requests"
+>;
+
+export type NewTrial = Omit<Trial, "id" | "createdAt">;
 
 /** One change to the text of a file, by a step or by the user. */
 export interface FileRevision {
@@ -203,6 +268,35 @@ function toEdit(row: Row): Edit {
     path: row.path,
     before: row.before,
     after: row.after,
+  });
+}
+
+function toComparison(row: Row): Comparison {
+  return comparisonSchema.parse({
+    id: row.id,
+    sessionId: row.session_id,
+    stepId: row.step_id,
+    itemId: row.item_id,
+    createdAt: row.created_at,
+    rule: parseJson(row.rule),
+    requests: {
+      with: parseJson(row.request_with),
+      without: parseJson(row.request_without),
+    },
+    status: row.status,
+    verdict: row.verdict,
+  });
+}
+
+function toTrial(row: Row): Trial {
+  return trialSchema.parse({
+    id: row.id,
+    comparisonId: row.comparison_id,
+    createdAt: row.created_at,
+    group: row.side,
+    response: parseJson(row.response),
+    usage: parseJson(row.usage),
+    outcome: row.outcome,
   });
 }
 
@@ -441,7 +535,99 @@ export class StepLog {
     });
   }
 
-  /** Dollars spent by one session, or by every session since a moment. */
+  /**
+   * Saves a `pending` comparison. Send the requests of the returned one, not
+   * the input: they are what was actually saved.
+   */
+  createComparison(input: NewComparison): Comparison {
+    const id = randomUUID();
+    this.db
+      .prepare(
+        `INSERT INTO comparisons
+           (id, session_id, step_id, item_id, created_at, rule, request_with, request_without, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+      )
+      .run(
+        id,
+        input.sessionId,
+        input.stepId,
+        input.itemId,
+        new Date().toISOString(),
+        JSON.stringify(input.rule),
+        JSON.stringify(input.requests.with),
+        JSON.stringify(input.requests.without),
+      );
+    return this.requireComparison(id);
+  }
+
+  /** Saves an answer as soon as it arrives: it was paid for. */
+  addTrial(input: NewTrial): Trial {
+    const trial = trialSchema.parse({
+      ...input,
+      id: randomUUID(),
+      createdAt: new Date().toISOString(),
+    });
+    this.db
+      .prepare(
+        `INSERT INTO trials
+           (id, comparison_id, created_at, side, response, usage, outcome)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        trial.id,
+        trial.comparisonId,
+        trial.createdAt,
+        trial.group,
+        JSON.stringify(trial.response),
+        JSON.stringify(trial.usage),
+        trial.outcome,
+      );
+    return trial;
+  }
+
+  /** Closes a pending comparison. Only one that got to the end has a verdict. */
+  completeComparison(
+    id: string,
+    result:
+      { status: "done"; verdict: Verdict } | { status: "failed" | "cancelled" },
+  ): Comparison {
+    const { changes } = this.db
+      .prepare("UPDATE comparisons SET status = ?, verdict = ? WHERE id = ?")
+      .run(result.status, result.status === "done" ? result.verdict : null, id);
+    if (changes === 0) throw new Error(`Unknown comparison: ${id}`);
+    return this.requireComparison(id);
+  }
+
+  /**
+   * Closes the comparisons left `pending` by a sudden stop. Only for the start
+   * of the app: there are no files to restore, and the answers stay.
+   */
+  failInterruptedComparisons(): void {
+    this.db.exec(
+      "UPDATE comparisons SET status = 'failed' WHERE status = 'pending'",
+    );
+  }
+
+  /** The comparisons of a session, oldest first. */
+  listComparisons(sessionId: string): Comparison[] {
+    return this.db
+      .prepare("SELECT * FROM comparisons WHERE session_id = ? ORDER BY rowid")
+      .all(sessionId)
+      .map(toComparison);
+  }
+
+  /** The answers of a comparison, in the order they arrived. */
+  listTrials(comparisonId: string): Trial[] {
+    return this.db
+      .prepare("SELECT * FROM trials WHERE comparison_id = ? ORDER BY rowid")
+      .all(comparisonId)
+      .map(toTrial);
+  }
+
+  /**
+   * Dollars spent by one session, or by every session since a moment: steps
+   * and comparisons together.
+   */
   totalCost(filter: { sessionId: string } | { since: Date }): number {
     const [condition, value] =
       "sessionId" in filter
@@ -449,7 +635,12 @@ export class StepLog {
         : ["created_at >= ?", filter.since.toISOString()];
     const row = this.db
       .prepare(
-        `SELECT TOTAL(json_extract(usage, '$.costUsd')) AS cost FROM steps WHERE ${condition}`,
+        `SELECT TOTAL(json_extract(usage, '$.costUsd')) AS cost FROM (
+           SELECT session_id, created_at, usage FROM steps
+           UNION ALL
+           SELECT session_id, trials.created_at, usage
+           FROM trials JOIN comparisons ON comparisons.id = comparison_id
+         ) WHERE ${condition}`,
       )
       .get(value);
     return Number(row?.cost);
@@ -542,6 +733,14 @@ export class StepLog {
     const step = this.getStep(id);
     if (!step) throw new Error(`Unknown step: ${id}`);
     return step;
+  }
+
+  private requireComparison(id: string): Comparison {
+    const row = this.db
+      .prepare("SELECT * FROM comparisons WHERE id = ?")
+      .get(id);
+    if (!row) throw new Error(`Unknown comparison: ${id}`);
+    return toComparison(row);
   }
 
   private transaction<T>(work: () => T): T {

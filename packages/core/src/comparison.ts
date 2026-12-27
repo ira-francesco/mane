@@ -1,11 +1,21 @@
-import type { Step } from "@mane/shared";
+import type {
+  Group,
+  MistakeRule,
+  Outcome,
+  Step,
+  Trial,
+  Verdict,
+} from "@mane/shared";
 import * as z from "zod";
 import { previewRequest } from "./context.js";
+import { SPENDING_LIMITS, type SpendingLimits } from "./model/config.js";
 import type {
   MessageRequest,
   ModelClient,
   ModelResponse,
 } from "./model/model-client.js";
+import { reachedLimit, usageOf, wouldPassLimit } from "./model/pricing.js";
+import type { StepLog } from "./step-log.js";
 import { editFileTool } from "./tools/edit-file.js";
 
 /** How many times each request is repeated. */
@@ -14,44 +24,19 @@ export const REPEATS = 5;
 export const LEAST_DIFFERENCE = 4;
 const AT_ONCE = 3;
 
-/** What the user calls a mistake: code that has, or has not, a text. */
-export interface MistakeRule {
-  text: string;
-  mistakeIf: "present" | "missing";
-}
-
-export type Outcome =
-  | "mistake"
-  | "no-mistake"
-  /** The answer holds no code to look at, or it was cut off. */
-  | "unusable";
-
-/** `with` is the request of the step as it was, `without` has the item off. */
-export type Group = "with" | "without";
-
 export type Counts = Record<Outcome, number>;
 
-export type Verdict =
-  | "probable-cause"
-  /** Too few mistakes even with the item: there is nothing to explain. */
-  | "not-repeated"
-  | "inconclusive";
-
-export interface Trial {
-  group: Group;
-  request: MessageRequest;
-  response: ModelResponse;
-  outcome: Outcome;
-}
-
 export interface ComparisonOptions {
-  step: Pick<Step, "items" | "request" | "status">;
+  log: StepLog;
+  sessionId: string;
+  stepId: string;
   /** The item to switch off. A file is switched off with all its reads. */
   itemId: string;
   rule: MistakeRule;
   model: ModelClient;
   signal?: AbortSignal;
-  /** Called after each answer, in the order they arrive. */
+  limits?: SpendingLimits;
+  /** Called after each answer is saved, in the order they arrive. */
   onTrial?: (trial: Trial) => void;
 }
 
@@ -118,8 +103,18 @@ export function judge(counts: Record<Group, Counts>): Verdict {
 }
 
 /**
+ * About how much a comparison costs if it goes to the end, taking every answer
+ * to be as long as the saved one.
+ */
+export function estimateComparison(step: Pick<Step, "usage">): number {
+  if (!step.usage) throw new Error("The cost of the step is not known");
+  return step.usage.costUsd * REPEATS * 2;
+}
+
+/**
  * Asks the same thing again, with an item and without it, and counts the
- * mistakes. Nothing is run: the files and the steps stay as they are.
+ * mistakes. Nothing is run: the files and the steps stay as they are. The
+ * requests are saved before they are sent, the answers as they arrive.
  *
  * The answer saved in the step is not counted. It was chosen because it was
  * wrong, so it would make the mistake look more frequent than it is.
@@ -130,19 +125,34 @@ export function judge(counts: Record<Group, Counts>): Verdict {
 export async function runComparison(
   options: ComparisonOptions,
 ): Promise<ComparisonResult> {
-  const { step, itemId, rule, model, onTrial } = options;
+  const { log, sessionId, stepId, itemId, rule, model, onTrial } = options;
+  const limits = options.limits ?? SPENDING_LIMITS;
   // Everything is checked here: after this, every request costs money.
+  options.signal?.throwIfAborted();
   textOf(rule);
+  const session = log.getSession(sessionId);
+  const step = log.getStep(stepId);
+  if (!session || step?.sessionId !== sessionId) {
+    throw new Error("Unknown step");
+  }
   if (step.status !== "done") throw new Error("The step did not succeed");
   const item = step.items.find(({ id }) => id === itemId);
   if (!item) throw new Error(`Unknown item: ${itemId}`);
   if (item.state === "off") throw new Error("The item is already off");
+  const without = previewRequest(step, [{ itemId, state: "off" }]);
+  // Stopping half way would mean paying without getting an answer.
+  const expected = estimateComparison(step);
+  const tooMuch = wouldPassLimit(log, sessionId, limits, expected);
+  if (tooMuch !== null) throw new Error(tooMuch);
 
-  const requests: Record<Group, MessageRequest> = {
+  const comparison = log.createComparison({
+    sessionId,
+    stepId,
+    itemId,
+    rule,
     // Exactly what was sent, not built again.
-    with: step.request as MessageRequest,
-    without: previewRequest(step, [{ itemId, state: "off" }]),
-  };
+    requests: { with: step.request, without },
+  });
   const counts = { with: noCounts(), without: noCounts() };
   const failed = new AbortController();
   const signal = options.signal
@@ -154,12 +164,23 @@ export async function runComparison(
     const worker = async () => {
       while (started < REPEATS && bestDifference(counts) >= LEAST_DIFFERENCE) {
         signal.throwIfAborted();
+        // The expected cost is only a guess.
+        const limit = reachedLimit(log, sessionId, limits);
+        if (limit !== null) throw new Error(limit);
         started++;
-        const request = requests[group];
+        // Exactly the request that was saved.
+        const request = comparison.requests[group] as MessageRequest;
         const response = await model.send(request, signal);
         const outcome = outcomeOf(response, rule);
+        const trial = log.addTrial({
+          comparisonId: comparison.id,
+          group,
+          response,
+          usage: usageOf(session.model, response.usage),
+          outcome,
+        });
         counts[group][outcome]++;
-        onTrial?.({ group, request, response, outcome });
+        onTrial?.(trial);
       }
     };
     const workers = Array.from({ length: AT_ONCE }, () =>
@@ -174,8 +195,20 @@ export async function runComparison(
     signal.throwIfAborted();
   };
 
-  // First with the item: if the mistake does not come back, the rest is saved.
-  await repeat("with");
-  await repeat("without");
-  return { counts, verdict: judge(counts) };
+  try {
+    // First with the item: if the mistake does not come back, the rest is saved.
+    await repeat("with");
+    await repeat("without");
+  } catch (error) {
+    // The reason is that of the user only if nothing had failed before.
+    const byUser =
+      options.signal?.aborted === true && error === options.signal.reason;
+    log.completeComparison(comparison.id, {
+      status: byUser ? "cancelled" : "failed",
+    });
+    throw error;
+  }
+  const verdict = judge(counts);
+  log.completeComparison(comparison.id, { status: "done", verdict });
+  return { counts, verdict };
 }
