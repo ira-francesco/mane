@@ -38,10 +38,10 @@ import { STRINGS } from "./strings";
   `,
   styles: `
     .btn {
-      margin-top: 8px;
+      margin-top: var(--space-2);
     }
     [role="alert"] {
-      margin-top: 6px;
+      margin-top: var(--space-2);
     }
   `,
 })

@@ -83,8 +83,10 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 - [ ] **3.5b Sessione registrata:** "Try a recorded session" al primo avvio, con `RecordedBridge`, un progetto inventato e una sessione vera del modello, compreso il secondo ramo. La stessa registrazione servirà alla demo online. Il pulsante compare solo da qui in poi.
   Verifica: senza chiave e senza rete si va dalla riga al confronto dei rami; nessuna chiamata al modello.
 - [ ] **3.5c Marchio nell'app:** icona della finestra, simbolo e nome al primo avvio in chiaro e in scuro, simbolo piccolo nell'intestazione, `favicon.svg` nella pagina. I file sono in `brand/`, le regole in `brand/LEGGIMI.md`. Le icone dei pacchetti si collegano nel 3.6, il logo nel README nel 3.7.
-  L'arancione `#FF6A1A` resta solo nel logo: nell'interfaccia arriva con la fase 4, per l'elemento che la prova indica come causa. I fili restano gialli (`--saffron`).
+  L'arancione `#FF6A1A` resta solo nel logo: nell'interfaccia arriva con la fase 4, per l'elemento che la prova indica come causa. I fili sono blu (vedi 3.5d).
   Verifica: con `npm start` icona e simbolo si vedono in chiaro e in scuro; Francesco approva gli screenshot.
+- [ ] **3.5d Design system,** prima del 3.5b: colori, spazi, angoli, ombre e carattere di `docs/design.md` in tutta l'app, editor compreso. Le funzioni non cambiano.
+  Verifica: un test controlla i contrasti e che i componenti non abbiano colori propri; Francesco approva gli screenshot in chiaro, in scuro e con la finestra piccola.
 - [ ] **3.6 Pacchetti** per Windows, macOS e Linux con GitHub Actions. Le icone sono in `brand/`; su Linux va passata anche alla finestra, che ora la riceve solo quando l'app parte dal sorgente.
   Verifica: l'app installata su un computer pulito si apre e completa una modifica.
 - [ ] **3.7 Preparazione alla pubblicazione:** README in inglese con problema, video breve, installazione, avviso sull'app non firmata, avvio dal sorgente, limiti e ispirazioni; licenza; controllo che nella cronologia Git non ci siano segreti.
@@ -104,6 +106,8 @@ Da dettagliare quando ci arriviamo.
 
 - **Secondo esempio per la demo:** l'agente dichiara "loaded only once", ma due chiamate a `list()` prima della risposta fanno partire `load()` due volte, e una lista vuota si ricarica sempre. Da provare con il modello vero: serve sapere se il controllo `length === 0` arriva davvero da `orders-old.service.ts`.
 - **Creare, rinominare e cancellare file** dall'editor: per ora si scrive solo in quelli che ci sono.
+- **Tema fisso** chiaro o scuro, scelto dall'utente: per ora si segue il sistema.
+- **Colore delle funzioni nel codice** (`syn-function`): Monaco, senza servizi di linguaggio, in TypeScript non le distingue dagli altri nomi.
 - **Annulla che resta** passando da un file all'altro: oggi si perde cambiando scheda.
 - **Colori della sintassi nei blocchi da approvare.**
 - **Riprendere una sessione** riaprendo la stessa cartella (da decidere: modifiche non approvate e file cambiati nel frattempo).

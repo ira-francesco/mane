@@ -10,7 +10,8 @@ export default defineConfig({
       { test: { name: "@mane/shared", root: "packages/shared" } },
       { test: { name: "@mane/core", root: "packages/core" } },
       { test: { name: "@mane/desktop", root: "apps/desktop" } },
-      { test: { name: "@mane/ui", root: "apps/ui" } },
+      // The style sheet is read by a test: without `css` it would be empty.
+      { test: { name: "@mane/ui", root: "apps/ui", css: true } },
     ],
   },
 });

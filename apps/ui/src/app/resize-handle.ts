@@ -36,7 +36,7 @@ const STEP = 16;
     }
     :host(:hover),
     :host(:focus-visible) {
-      background: var(--edge);
+      background: var(--border-strong);
     }
   `,
 })

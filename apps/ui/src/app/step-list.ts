@@ -63,63 +63,65 @@ import { visibleText } from "./visible-text";
   `,
   styles: `
     .prompt {
-      padding: 10px 14px 6px;
-      font-weight: 600;
+      padding: var(--space-3) var(--space-4) var(--space-1);
+      font-weight: 700;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
     .empty {
-      padding: 10px 14px;
+      padding: var(--space-3) var(--space-4);
     }
     button {
       position: relative;
       display: flex;
-      gap: 8px;
-      width: 100%;
-      padding: 4px 14px 4px 36px;
+      gap: var(--space-2);
+      width: calc(100% - 2 * var(--space-2));
+      margin: 0 var(--space-2);
+      padding: var(--space-1) var(--space-2) var(--space-1) var(--space-6);
       border: 0;
+      border-radius: var(--radius-md);
       background: none;
       text-align: left;
       cursor: pointer;
     }
     button:hover {
-      background: var(--hover);
+      background: var(--sunken);
     }
     /* The thread that joins the steps of one message. */
     button::before {
       content: "";
       position: absolute;
-      left: 18px;
+      left: 11px;
       top: 0;
       bottom: 0;
       width: 2px;
-      background: var(--strand);
+      background: var(--border-strong);
     }
     button.first::before {
-      top: 13px;
+      top: 14px;
     }
     button.last::before {
-      bottom: calc(100% - 13px);
+      bottom: calc(100% - 14px);
     }
     button::after {
       content: "";
       position: absolute;
-      left: 15px;
-      top: 9px;
+      left: 8px;
+      top: 10px;
       width: 8px;
       height: 8px;
-      border-radius: 50%;
-      background: var(--edge);
+      border-radius: var(--radius-full);
+      background: var(--border-strong);
     }
     li[aria-current] button {
-      background: var(--thread-bg);
+      background: var(--selected-bg);
     }
     li[aria-current] button::after {
-      left: 13px;
-      top: 7px;
+      left: 6px;
+      top: 8px;
       width: 12px;
       height: 12px;
-      background: var(--saffron);
+      background: var(--focus);
     }
     .text {
       flex: 1;
@@ -134,8 +136,8 @@ import { visibleText } from "./visible-text";
       white-space: normal;
     }
     small {
-      color: var(--muted);
-      font-size: 12.5px;
+      color: var(--text-subtle);
+      font-size: 12px;
       font-variant-numeric: tabular-nums;
     }
   `,

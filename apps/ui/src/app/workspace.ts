@@ -484,6 +484,12 @@ const SAVE_EVERY_MS = 500;
       min-width: 0;
       min-height: 0;
     }
+    aside {
+      background: var(--surface);
+    }
+    .left-handle {
+      border-left: 1px solid var(--border);
+    }
     .grow {
       flex: 1;
       min-width: 0;
@@ -493,36 +499,33 @@ const SAVE_EVERY_MS = 500;
       display: flex;
       flex: none;
       align-items: center;
-      gap: 4px;
-      height: 36px;
-      padding: 0 6px 0 14px;
+      gap: var(--space-1);
+      height: 40px;
+      padding: 0 var(--space-2) 0 var(--space-4);
     }
     header img {
       flex: none;
-      margin-right: 3px;
+      margin-right: var(--space-1);
     }
     h1 {
-      margin-right: 4px;
-      font-size: 17px;
-      font-weight: 600;
+      font-size: 16px;
     }
     #settings {
-      inset: 40px auto auto 12px;
+      inset: 44px auto auto var(--space-3);
       width: 320px;
       margin: 0;
-      padding: 14px;
-      border: 1px solid var(--edge);
-      border-radius: 3px;
-      background: var(--panel);
-      color: var(--ink);
+      padding: var(--space-4);
+      border: 0;
+      border-radius: var(--radius-lg);
+      background: var(--raised);
+      box-shadow: var(--shadow-md);
+      color: var(--text);
     }
     h2 {
-      margin-bottom: 6px;
-      font-size: 14px;
-      font-weight: 600;
+      margin-bottom: var(--space-2);
     }
     app-key-settings + h2 {
-      margin-top: 16px;
+      margin-top: var(--space-4);
     }
     dl {
       display: grid;
@@ -534,14 +537,14 @@ const SAVE_EVERY_MS = 500;
     }
     .files {
       flex: 1;
-      padding-bottom: 8px;
+      padding-bottom: var(--space-2);
     }
     .talk {
       display: flex;
       flex: 1.35;
       flex-direction: column;
       min-height: 0;
-      border-top: 1px solid var(--rule);
+      border-top: 1px solid var(--border);
     }
     app-step-list {
       flex: 1;
@@ -550,25 +553,25 @@ const SAVE_EVERY_MS = 500;
       flex: none;
       max-height: 40%;
       overflow: auto;
-      border-top: 1px solid var(--rule);
+      border-top: 1px solid var(--border);
       border-bottom: 0;
       overflow-wrap: anywhere;
     }
     form {
       flex: none;
-      margin: 8px;
-      border: 1px solid var(--edge);
-      border-radius: 3px;
-      background: var(--raised);
+      margin: var(--space-2);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      background: var(--sunken);
     }
     form:focus-within {
-      outline: 2px solid var(--focus);
-      outline-offset: -1px;
+      outline: 2px solid transparent;
+      box-shadow: var(--shadow-focus);
     }
     textarea {
       display: block;
       width: 100%;
-      padding: 8px 10px 0;
+      padding: var(--space-2) var(--space-3) 0;
       border: 0;
       outline: 0;
       background: none;
@@ -577,23 +580,24 @@ const SAVE_EVERY_MS = 500;
     form div {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 4px 4px 10px;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
     }
 
     main {
-      background: var(--code);
+      background: var(--surface);
     }
     .tabs {
       display: flex;
       flex: none;
       align-items: center;
-      height: 36px;
-      background: var(--ground);
+      height: 40px;
+      border-bottom: 1px solid var(--border);
+      background: var(--sunken);
     }
     .side-button {
       display: none;
-      margin: 0 4px;
+      margin: 0 var(--space-1);
     }
     .tab-list {
       display: flex;
@@ -605,8 +609,8 @@ const SAVE_EVERY_MS = 500;
     .tab {
       display: flex;
       flex: none;
-      border-right: 1px solid var(--rule);
-      color: var(--muted);
+      border-right: 1px solid var(--border);
+      color: var(--text-muted);
     }
     .tab button {
       height: 100%;
@@ -616,23 +620,27 @@ const SAVE_EVERY_MS = 500;
       cursor: pointer;
     }
     .tab button:first-child {
-      padding: 0 4px 0 14px;
+      padding: 0 var(--space-1) 0 var(--space-3);
     }
     .tab button:last-child {
       width: 26px;
       padding: 0;
     }
     .tab button:hover {
-      color: var(--ink);
+      color: var(--text);
     }
     .tab.on {
-      background: var(--code);
-      box-shadow: inset 0 2px 0 var(--ink);
-      color: var(--ink);
+      background: var(--surface);
+      box-shadow: inset 0 2px 0 var(--text);
+      color: var(--text);
+    }
+    /* The bar is already of the colour of a hovered button. */
+    .tabs .btn:hover:enabled {
+      background: var(--raised);
     }
     .accept-all {
       flex: none;
-      margin: 0 10px;
+      margin: 0 var(--space-2);
     }
     .code {
       display: flex;
@@ -641,32 +649,32 @@ const SAVE_EVERY_MS = 500;
       min-height: 0;
     }
     .empty {
-      padding: 14px;
+      padding: var(--space-3);
     }
     footer {
       display: flex;
       flex: none;
       align-items: center;
-      gap: 18px;
+      gap: var(--space-4);
       height: 24px;
-      padding: 0 12px;
-      border-top: 1px solid var(--rule);
-      background: var(--ground);
-      color: var(--muted);
-      font-size: 12.5px;
+      padding: 0 var(--space-3);
+      border-top: 1px solid var(--border);
+      background: var(--sunken);
+      color: var(--text-muted);
+      font-size: 12px;
       white-space: nowrap;
     }
     .said {
-      color: var(--ink);
+      color: var(--text);
     }
     .agent.running::before {
       content: "";
       display: inline-block;
       width: 7px;
       height: 7px;
-      margin-right: 6px;
-      border-radius: 50%;
-      background: var(--add);
+      margin-right: var(--space-2);
+      border-radius: var(--radius-full);
+      background: var(--focus);
     }
 
     /* Files and conversation open over the code. */
@@ -685,11 +693,11 @@ const SAVE_EVERY_MS = 500;
       .left {
         display: none;
         position: absolute;
-        inset: 36px auto 0 0;
+        inset: 40px auto 0 0;
         z-index: 4;
         width: 280px;
-        border-right: 2px solid var(--edge);
-        background: var(--ground);
+        background: var(--raised);
+        box-shadow: var(--shadow-lg);
       }
       .left.shown {
         display: flex;

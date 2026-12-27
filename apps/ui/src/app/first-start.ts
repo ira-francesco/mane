@@ -76,49 +76,46 @@ const HEIGHT = 240;
     :host {
       display: grid;
       grid-template-columns: minmax(300px, 1fr) minmax(320px, 1fr);
-      gap: 56px;
+      gap: var(--space-12);
       align-items: center;
       min-height: 0;
-      padding: 20px 64px;
+      padding: var(--space-6) var(--space-12);
       overflow: auto;
-      background: var(--panel);
-      font-size: 14.5px;
-      line-height: 20px;
+      background: var(--surface);
     }
     h1 img {
       display: block;
     }
     h2 {
-      margin-top: 24px;
+      margin-top: var(--space-6);
       font-size: 32px;
       line-height: 36px;
-      font-weight: 600;
+      letter-spacing: -0.01em;
       text-wrap: balance;
     }
     h2 + p {
       max-width: 60ch;
-      margin: 8px 0 12px;
+      margin: var(--space-2) 0 var(--space-3);
     }
     h3 {
       font-size: 16px;
-      font-weight: 600;
     }
     section {
       max-width: 60ch;
-      padding: 10px 0;
+      padding: var(--space-3) 0;
     }
     section p {
       text-wrap: pretty;
     }
     section .btn {
-      margin-top: 10px;
+      margin-top: var(--space-2);
     }
     app-key-settings {
       display: block;
-      margin-top: 10px;
+      margin-top: var(--space-2);
     }
     [role="status"] {
-      margin-top: 8px;
+      margin-top: var(--space-2);
     }
     .example {
       display: grid;
@@ -126,8 +123,9 @@ const HEIGHT = 240;
       align-items: center;
     }
     code {
-      padding: 6px 10px;
-      background: var(--thread-bg);
+      padding: var(--space-2);
+      border-radius: var(--radius-sm);
+      background: var(--selected-bg);
       font: 13px/20px var(--mono);
       font-variant-ligatures: none;
     }
@@ -137,26 +135,26 @@ const HEIGHT = 240;
     }
     path {
       fill: none;
-      stroke: var(--strand);
+      stroke: var(--border-strong);
     }
     path.new {
-      stroke: var(--saffron);
+      stroke: var(--focus);
     }
     ul {
       display: flex;
       flex-direction: column;
       justify-content: space-around;
       height: 100%;
-      padding-left: 10px;
+      padding-left: var(--space-2);
     }
     .example p {
       grid-column: 1 / -1;
-      margin-top: 16px;
+      margin-top: var(--space-4);
     }
     @media (max-width: 960px) {
       :host {
         grid-template-columns: 1fr;
-        padding: 20px 32px;
+        padding: var(--space-6) var(--space-8);
       }
       .example {
         display: none;

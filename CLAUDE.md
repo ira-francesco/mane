@@ -11,6 +11,7 @@ Leggi quello che serve al compito, prima di scrivere codice:
 - `docs/prodotto.md`: cosa fa l'app, per chi, cosa resta fuori
 - `docs/architettura.md`: moduli, tipi, invarianti, sicurezza
 - `docs/piano.md`: compiti in ordine, con il criterio per chiuderli
+- `docs/design.md`: aspetto dell'app, significato di colori, spazi e angoli
 
 Se codice e documenti si contraddicono, fermati e chiedi. Se cambi una decisione d'accordo con me, aggiorna il documento nello stesso commit.
 

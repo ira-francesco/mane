@@ -282,6 +282,11 @@ test("the brand is shown in light and dark", async () => {
     await page.screenshot({
       path: test.info().outputPath(`open-${colorScheme}.png`),
     });
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.screenshot({
+      path: test.info().outputPath(`settings-${colorScheme}.png`),
+    });
+    await page.keyboard.press("Escape");
   }
 });
 
@@ -701,6 +706,9 @@ test("guide example: a change to two files goes from the prompt to disk", async 
     await expect
       .poll(async () => Math.abs((await windowSize()).width - size.width))
       .toBeLessThanOrEqual(1);
+    await page.screenshot({
+      path: test.info().outputPath(`width-${String(size.width)}.png`),
+    });
   }
 
   // What the model had in front of it there: the old service, as it was sent.

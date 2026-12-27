@@ -141,7 +141,7 @@ La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza dell
 
 La finestra elenca e legge i file della copia di lavoro con `listFiles` e `readProjectFile` di `core`, che passano dagli stessi controlli degli strumenti. L'editor mostra la copia, in sola lettura, con i caratteri nascosti scritti per esteso. I blocchi da decidere sono quelli di `core`: Monaco li disegna soltanto, e solo se corrispondono al testo sullo schermo. `acceptFile` riceve gli id dei blocchi mostrati: se nel frattempo sono cambiati, non scrive nulla.
 
-I colori stanno solo in `styles.css`, in chiaro e in scuro secondo il sistema; Monaco li legge da lì. Il carattere Barlow (licenza OFL) è incluso in `apps/ui/src/fonts`.
+Colori, spazi, angoli e ombre stanno solo in `styles.css`, in chiaro e in scuro secondo il sistema; Monaco li legge da lì. Il loro significato è in `docs/design.md`. Il carattere Schibsted Grotesk (licenza OFL) è incluso in `apps/ui/src/fonts`.
 
 Monaco: solo editor, funzioni e colorazione della sintassi, con il worker di base; niente servizi di linguaggio. Il suo CSS esce in `main.css`, che `index.html` collega a mano.
 

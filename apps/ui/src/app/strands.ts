@@ -56,10 +56,10 @@ const ROW = "[data-strand]";
     }
     path {
       fill: none;
-      stroke: var(--strand);
+      stroke: var(--border-strong);
     }
     path.new {
-      stroke: var(--saffron);
+      stroke: var(--focus);
     }
   `,
 })

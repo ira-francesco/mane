@@ -120,3 +120,7 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Nell'intestazione il simbolo ha il suo fondo scuro** (`favicon.svg`): sotto i 24 px serve la versione semplificata, che non ha una variante per il tema scuro. Scartato disegnarne una noi.
 - **La prova dell'esempio guida (3.5) ha trovato un difetto:** ripartendo da un passo il file aperto per un momento non esiste, e l'app ne chiudeva la scheda proprio quando arrivava la versione corretta. Ora durante un turno la scheda resta. Scartato riaprirla alla fine: bisognerebbe ricordare quali schede ha chiuso l'app e quali l'utente.
 - **L'esempio guida usa risposte scritte da noi,** quindi dimostra che il file spento sparisce davvero dalle richieste, non che il modello cambia idea: quello lo ha misurato la fase 0.
+- **Nuovo design system (3.5d),** scelto da Francesco. Va prima della sessione registrata, così la demo nasce con l'aspetto definitivo. Scartato applicarlo dopo: schermate e registrazione sarebbero da rifare.
+- **I fili diventano blu,** per scelta di Francesco: nel nuovo sistema il giallo vuol dire avviso, e l'arancione è riservato alla causa. Sostituisce la scelta dei fili gialli.
+- **I contrasti li controlla un test,** che legge `styles.css` e ricalcola ogni coppia. Scartato fidarsi della tabella: un colore ritoccato la renderebbe falsa senza che nessuno se ne accorga.
+- **Le ombre medie e grandi sono ricavate dalle immagini:** il documento ne dà il numero di livelli, non i valori. Da sostituire se arrivano quelli esatti.

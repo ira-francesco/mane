@@ -18,6 +18,7 @@ const KEYS_PAGE = "https://platform.claude.com/keys/api-keys";
   template: `
     <form (submit)="submit($event, input)">
       <input
+        class="field"
         #input
         type="password"
         autocomplete="off"
@@ -42,26 +43,20 @@ const KEYS_PAGE = "https://platform.claude.com/keys/api-keys";
   styles: `
     form {
       display: flex;
-      gap: 8px;
+      gap: var(--space-2);
     }
     input {
       flex: 1;
       min-width: 0;
-      height: 26px;
-      padding: 0 8px;
-      border: 1px solid var(--edge);
-      border-radius: 3px;
-      background: var(--raised);
+      height: 28px;
+      padding: 0 var(--space-2);
     }
     p {
-      margin-top: 8px;
+      margin-top: var(--space-2);
       text-wrap: pretty;
     }
     .problem {
-      color: var(--del);
-    }
-    a {
-      color: inherit;
+      color: var(--warning);
     }
   `,
 })

@@ -13,7 +13,7 @@ import {
 } from "@angular/core";
 import type { Decision } from "@mane/shared";
 import { splitByAuthor, type PlacedBlock } from "./line-text";
-import { followTheme, monaco } from "./monaco";
+import { followTheme, monaco, plainBrackets } from "./monaco";
 import { visibleLines } from "./request-text";
 import { STRINGS } from "./strings";
 import { hiddenRanges, visibleText } from "./visible-text";
@@ -103,12 +103,13 @@ interface ShownBlock extends PlacedBlock {
     }
     .decide {
       position: absolute;
-      right: 8px;
+      right: var(--space-2);
       display: flex;
       overflow: hidden;
-      border: 1px solid var(--edge);
-      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
       background: var(--raised);
+      box-shadow: var(--shadow-sm);
       opacity: 0;
     }
     .decide.on,
@@ -118,20 +119,20 @@ interface ShownBlock extends PlacedBlock {
     }
     button {
       height: 20px;
-      padding: 0 9px;
+      padding: 0 var(--space-2);
       border: 0;
       background: none;
-      font-size: 12.5px;
+      font-size: 12px;
       cursor: pointer;
     }
     button + button {
-      border-left: 1px solid var(--edge);
+      border-left: 1px solid var(--border-strong);
     }
     button:hover:enabled {
-      background: var(--hover);
+      background: var(--sunken);
     }
     button:disabled {
-      color: var(--muted);
+      color: var(--text-muted);
       cursor: default;
     }
   `,
@@ -418,14 +419,7 @@ export class CodeEditor implements OnInit, OnDestroy {
     );
     // On Windows a single line would make it `\r\n`.
     model.setEOL(monaco.editor.EndOfLineSequence.LF);
-    // Its yellow would look like the thread, and its green is too light.
-    model.updateOptions({
-      bracketColorizationOptions: {
-        enabled: false,
-        independentColorPoolPerBracketType: false,
-      },
-    });
-    editor.setModel(model);
+    editor.setModel(plainBrackets(model));
     if (view) editor.restoreViewState(view);
     this.#moveCaret(editor.getPosition() ?? { lineNumber: 1, column: 1 });
     const id = model.getLanguageId();

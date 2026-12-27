@@ -30,7 +30,7 @@ export const STRINGS = {
     "orders-old.service.ts",
     "Settings and tools",
   ],
-  exampleNote: "Thicker: longer text. Yellow: new at this step.",
+  exampleNote: "Thicker: longer text. Blue: new at this step.",
   gitMissing:
     "Git was not found. Install it from https://git-scm.com, then close the app and open it again.",
   apiKeyLabel: "Anthropic API key",

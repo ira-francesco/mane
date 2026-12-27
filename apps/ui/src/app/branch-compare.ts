@@ -12,7 +12,7 @@ import {
   viewChild,
 } from "@angular/core";
 import type { BranchDifference } from "@mane/shared";
-import { followTheme, monaco } from "./monaco";
+import { followTheme, monaco, plainBrackets } from "./monaco";
 import { visibleLines } from "./request-text";
 import { STRINGS } from "./strings";
 import { visibleText } from "./visible-text";
@@ -72,28 +72,28 @@ import { visibleText } from "./visible-text";
       display: flex;
       flex: none;
       flex-wrap: wrap;
-      gap: 4px;
-      padding: 6px 10px;
-      border-bottom: 1px solid var(--rule);
+      gap: var(--space-1);
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--border);
     }
     button {
-      padding: 2px 8px;
-      border: 1px solid var(--edge);
-      border-radius: 3px;
+      padding: var(--space-half) var(--space-2);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
       background: none;
       cursor: pointer;
     }
     button[aria-current] {
-      background: var(--hover);
-      font-weight: 600;
+      background: var(--selected-bg);
+      font-weight: 500;
     }
     .sides {
       display: grid;
       flex: none;
       grid-template-columns: 1fr 1fr;
-      padding: 4px 14px;
-      color: var(--muted);
-      font-size: 12.5px;
+      padding: var(--space-1) var(--space-3);
+      color: var(--text-muted);
+      font-size: 12px;
     }
     .sides span::first-letter {
       text-transform: uppercase;
@@ -103,7 +103,7 @@ import { visibleText } from "./visible-text";
       min-height: 0;
     }
     .empty {
-      padding: 14px;
+      padding: var(--space-3);
     }
   `,
 })
@@ -175,11 +175,13 @@ export class BranchCompare implements OnInit, OnDestroy {
     this.#dispose();
     if (!file || file.binary) return;
     const model = (side: "current" | "other") =>
-      monaco.editor.createModel(
-        // What is compared must look like what is in the file.
-        visibleLines((file[side] ?? "").replace(/^\uFEFF/, "")),
-        undefined,
-        monaco.Uri.from({ scheme: side, path: `/${file.path}` }),
+      plainBrackets(
+        monaco.editor.createModel(
+          // What is compared must look like what is in the file.
+          visibleLines((file[side] ?? "").replace(/^\uFEFF/, "")),
+          undefined,
+          monaco.Uri.from({ scheme: side, path: `/${file.path}` }),
+        ),
       );
     this.#editor.setModel({
       original: model("current"),

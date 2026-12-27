@@ -147,6 +147,7 @@ type Item = StepContext["items"][number];
           @if (editing()?.id === item.id) {
             <form (submit)="saveText($event, item)">
               <textarea
+                class="field"
                 rows="8"
                 [attr.aria-label]="strings.editedText"
                 [value]="editing()!.text"
@@ -255,59 +256,56 @@ type Item = StepContext["items"][number];
     header {
       display: flex;
       align-items: center;
-      height: 36px;
+      height: 40px;
       flex: none;
-      padding-right: 6px;
+      padding: 0 var(--space-1) 0 var(--space-3);
     }
     h2 {
       flex: 1;
-      font-size: 15px;
-      font-weight: 600;
     }
     .summary {
-      padding: 0 12px 10px 0;
+      padding: 0 var(--space-3) var(--space-3);
       text-wrap: pretty;
     }
     .link {
       padding: 0;
       border: 0;
       background: none;
-      color: var(--ink);
+      color: var(--focus);
       text-decoration: underline;
       cursor: pointer;
     }
     .link[aria-pressed="true"] {
-      font-weight: 600;
+      font-weight: 700;
     }
     ul {
       flex: 1;
     }
     li {
-      margin-bottom: 5px;
-      border-left: 4px solid var(--strand);
-      background: var(--panel);
+      margin-bottom: var(--space-1);
+      border-left: 4px solid var(--border-strong);
     }
     li.new {
-      border-color: var(--saffron);
+      border-color: var(--focus);
     }
     li.off {
       border-left-style: dotted;
-      border-color: var(--edge);
+      border-color: var(--border-strong);
     }
     .row {
       display: flex;
       align-items: center;
       min-height: 40px;
-      padding-right: 10px;
+      padding-right: var(--space-3);
     }
     .row:hover {
-      background: var(--hover);
+      background: var(--sunken);
     }
     .item {
       flex: 1;
       min-width: 0;
       align-self: stretch;
-      padding: 4px 6px 4px 10px;
+      padding: var(--space-1) var(--space-2);
       border: 0;
       background: none;
       text-align: left;
@@ -321,28 +319,34 @@ type Item = StepContext["items"][number];
       text-transform: uppercase;
     }
     .off .name {
-      color: var(--muted);
+      color: var(--text-muted);
       text-decoration: line-through;
     }
     small {
-      color: var(--muted);
-      font-size: 12.5px;
-      line-height: 15px;
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 16px;
     }
     .traces p {
-      padding: 0 10px 8px;
-      color: var(--thread-ink);
-      font-size: 12.5px;
-      line-height: 15px;
+      margin: var(--space-1) var(--space-3) var(--space-2) var(--space-2);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-md);
+      background: var(--warning-bg);
+      color: var(--warning);
+      font-size: 12px;
+      line-height: 16px;
     }
     small b {
-      color: var(--thread-ink);
-      font-weight: 600;
+      color: var(--text);
+      font-weight: 700;
+    }
+    .new:not(.off) small b {
+      color: var(--focus);
     }
     .controls {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--space-1);
       opacity: 0;
     }
     .row:hover .controls,
@@ -352,7 +356,7 @@ type Item = StepContext["items"][number];
     }
     .tokens {
       min-width: 40px;
-      color: var(--muted);
+      color: var(--text-subtle);
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
@@ -361,8 +365,8 @@ type Item = StepContext["items"][number];
       width: 28px;
       height: 16px;
       margin: 0;
-      border: 2px solid var(--muted);
-      border-radius: 8px;
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-full);
       appearance: none;
       cursor: pointer;
     }
@@ -373,41 +377,35 @@ type Item = StepContext["items"][number];
       top: 2px;
       width: 8px;
       height: 8px;
-      border-radius: 50%;
-      background: var(--muted);
+      border-radius: var(--radius-full);
+      background: var(--border-strong);
       transition: left 0.12s;
     }
     [role="switch"]:checked {
-      border-color: var(--ink);
-      background: var(--ink);
+      border-color: var(--focus);
+      background: var(--focus);
     }
     [role="switch"]:checked::after {
       left: 14px;
-      background: var(--panel);
-    }
-    [role="switch"]:focus-visible {
-      outline-offset: 2px;
+      background: var(--surface);
     }
     form {
-      padding: 0 10px 10px;
+      padding: 0 var(--space-3) var(--space-3) var(--space-2);
     }
     form .btn {
-      margin: 6px 6px 0 0;
+      margin: var(--space-2) var(--space-2) 0 0;
     }
     textarea {
       display: block;
       width: 100%;
-      padding: 6px 8px;
-      border: 1px solid var(--edge);
-      border-radius: 3px;
-      background: var(--raised);
+      padding: var(--space-2);
       resize: vertical;
       font: 12px/18px var(--mono);
       font-variant-ligatures: none;
     }
     .content {
       max-height: 260px;
-      padding: 2px 10px 10px;
+      padding: 0 var(--space-3) var(--space-3) var(--space-2);
       overflow: auto;
       font: 12px/18px var(--mono);
       font-variant-ligatures: none;
@@ -422,8 +420,9 @@ type Item = StepContext["items"][number];
       flex-wrap: wrap;
       align-items: center;
       justify-content: flex-end;
-      gap: 8px;
-      padding: 8px 8px 8px 0;
+      gap: var(--space-2);
+      padding: var(--space-3);
+      border-top: 1px solid var(--border);
     }
     .pending span {
       flex: 1;

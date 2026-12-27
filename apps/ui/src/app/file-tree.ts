@@ -61,36 +61,40 @@ import { visibleText } from "./visible-text";
     </ul>
   `,
   styles: `
+    :host {
+      display: block;
+      padding: 0 var(--space-2);
+    }
     button {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-2);
       width: 100%;
-      height: 22px;
-      padding: 0 12px 0 0;
+      height: 24px;
+      padding: 0 var(--space-2) 0 0;
       border: 0;
+      border-radius: var(--radius-md);
       background: none;
       text-align: left;
       cursor: pointer;
     }
     button:hover {
-      background: var(--hover);
+      background: var(--sunken);
     }
     button[aria-current="true"] {
-      background: var(--panel);
-      box-shadow: inset 2px 0 0 var(--ink);
+      background: var(--selected-bg);
     }
     svg {
       flex: none;
       width: 14px;
       height: 14px;
       fill: none;
-      stroke: var(--muted);
+      stroke: var(--text-muted);
       stroke-width: 1.4;
     }
     .arrow {
       width: 10px;
-      margin-right: -2px;
+      margin-right: calc(-1 * var(--space-1));
     }
     [aria-expanded="true"] .arrow {
       transform: rotate(90deg);
@@ -102,14 +106,14 @@ import { visibleText } from "./visible-text";
     }
     .counts {
       display: flex;
-      gap: 5px;
+      gap: var(--space-1);
       font-variant-numeric: tabular-nums;
     }
     .added {
-      color: var(--add);
+      color: var(--added);
     }
     .removed {
-      color: var(--del);
+      color: var(--removed);
     }
   `,
 })

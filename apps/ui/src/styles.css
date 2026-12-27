@@ -1,107 +1,169 @@
-/* Barlow, under the SIL Open Font License: see fonts/OFL.txt. */
+/* Schibsted Grotesk, under the SIL Open Font License: see fonts/OFL.txt. */
 @font-face {
-  font-family: Barlow;
+  font-family: "Schibsted Grotesk";
   font-weight: 400;
-  src: url("fonts/barlow-latin-400-normal.woff2") format("woff2");
+  src: url("fonts/schibsted-grotesk-latin-400-normal.woff2") format("woff2");
   unicode-range:
-    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA,
-    U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A,
-    U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC,
-    U+2122, U+2212, U+2215;
+    U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+1FA-1FB, U+2BB-2BC,
+    U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+30A, U+323, U+2013-2014,
+    U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
 }
 @font-face {
-  font-family: Barlow;
-  font-weight: 600;
-  src: url("fonts/barlow-latin-600-normal.woff2") format("woff2");
+  font-family: "Schibsted Grotesk";
+  font-weight: 500;
+  src: url("fonts/schibsted-grotesk-latin-500-normal.woff2") format("woff2");
   unicode-range:
-    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA,
-    U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A,
-    U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC,
-    U+2122, U+2212, U+2215;
+    U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+1FA-1FB, U+2BB-2BC,
+    U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+30A, U+323, U+2013-2014,
+    U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
 }
 @font-face {
-  font-family: Barlow;
+  font-family: "Schibsted Grotesk";
+  font-weight: 700;
+  src: url("fonts/schibsted-grotesk-latin-700-normal.woff2") format("woff2");
+  unicode-range:
+    U+D, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+1FA-1FB, U+2BB-2BC,
+    U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308, U+30A, U+323, U+2013-2014,
+    U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
   font-weight: 400;
-  src: url("fonts/barlow-latin-ext-400-normal.woff2") format("woff2");
+  src: url("fonts/schibsted-grotesk-latin-ext-400-normal.woff2") format("woff2");
   unicode-range:
-    U+0, U+D, U+20, U+A0, U+100-113, U+116-12B, U+12D-130, U+133-137, U+139-13E,
-    U+140-148, U+14A-14D, U+14F-151, U+154-17E, U+18F, U+192, U+1A0-1A1,
-    U+1AF-1B0, U+1CD-1CE, U+1D4, U+1E5, U+1E7, U+1E9, U+1EF, U+1FF, U+218-21B,
-    U+21F, U+228-229, U+237, U+259, U+292, U+2BC, U+2C7, U+2C9, U+2DD,
-    U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1EF2-1EF9, U+2020,
-    U+20A3, U+20BA, U+20BD, U+2113;
+    U+D, U+20, U+A0, U+100-130, U+132-151, U+154-17E, U+18F, U+192, U+19D,
+    U+1CD-1CE, U+1E6-1E7, U+1EA-1EB, U+1FA-1FF, U+218-21B, U+232-233, U+237,
+    U+259, U+272, U+2BC, U+2C7, U+2DD, U+300-301, U+303-304, U+308, U+323,
+    U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A9, U+20B9-20BA,
+    U+20BD, U+20BF, U+2113;
 }
 @font-face {
-  font-family: Barlow;
-  font-weight: 600;
-  src: url("fonts/barlow-latin-ext-600-normal.woff2") format("woff2");
+  font-family: "Schibsted Grotesk";
+  font-weight: 500;
+  src: url("fonts/schibsted-grotesk-latin-ext-500-normal.woff2") format("woff2");
   unicode-range:
-    U+0, U+D, U+20, U+A0, U+100-113, U+116-12B, U+12D-130, U+133-137, U+139-13E,
-    U+140-148, U+14A-14D, U+14F-151, U+154-17E, U+18F, U+192, U+1A0-1A1,
-    U+1AF-1B0, U+1CD-1CE, U+1D4, U+1E5, U+1E7, U+1E9, U+1EF, U+1FF, U+218-21B,
-    U+21F, U+228-229, U+237, U+259, U+292, U+2BC, U+2C7, U+2C9, U+2DD,
-    U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1EF2-1EF9, U+2020,
-    U+20A3, U+20BA, U+20BD, U+2113;
+    U+D, U+20, U+A0, U+100-130, U+132-151, U+154-17E, U+18F, U+192, U+19D,
+    U+1CD-1CE, U+1E6-1E7, U+1EA-1EB, U+1FA-1FF, U+218-21B, U+232-233, U+237,
+    U+259, U+272, U+2BC, U+2C7, U+2DD, U+300-301, U+303-304, U+308, U+323,
+    U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A9, U+20B9-20BA,
+    U+20BD, U+20BF, U+2113;
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-weight: 700;
+  src: url("fonts/schibsted-grotesk-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range:
+    U+D, U+20, U+A0, U+100-130, U+132-151, U+154-17E, U+18F, U+192, U+19D,
+    U+1CD-1CE, U+1E6-1E7, U+1EA-1EB, U+1FA-1FF, U+218-21B, U+232-233, U+237,
+    U+259, U+272, U+2BC, U+2C7, U+2DD, U+300-301, U+303-304, U+308, U+323,
+    U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A9, U+20B9-20BA,
+    U+20BD, U+20BF, U+2113;
 }
 
 /*
- * The colours of the whole app, the code editor included: it reads them from
- * here. Saffron belongs only to the thread: the chosen line, its step and what
- * was new in it.
+ * The colours, spaces, corners and shadows of the whole app, the code editor
+ * included: it reads them from here. What each one means is in docs/design.md.
  */
 :root {
   color-scheme: light;
-  --ui: Barlow, system-ui, sans-serif;
+  --ui: "Schibsted Grotesk", system-ui, sans-serif;
   --mono:
-    "Cascadia Code", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
-  --saffron: #f2b632;
-  --on-saffron: #241d33;
-  --ground: #e6e5ec;
-  --panel: #f3f2f6;
-  --code: #ffffff;
+    ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas,
+    "DejaVu Sans Mono", monospace;
+  --bg: #f6f7f8;
+  --surface: #ffffff;
   --raised: #ffffff;
-  --rule: #d3d0dd;
-  --edge: #857d99;
-  --ink: #241d33;
-  --muted: #5f5870;
-  --hover: #dad8e3;
-  --thread-bg: #fdeec4;
-  --thread-ink: #6f4e00;
-  --strand: #b3adc4;
-  --add: #1b6636;
-  --add-bg: #e5f4e9;
-  --del: #a3282c;
-  --del-bg: #fbe8ea;
-  --focus: #3b52c4;
-  --selection: #d5dcf8;
-  --keyword: #6a2bb0;
-  --string: #1b6636;
-  --type: #0f5a9c;
+  --sunken: #eceef1;
+  --border: #dde0e5;
+  --border-strong: #7f8693;
+  --text: #15171c;
+  --text-muted: #505763;
+  --text-subtle: #626977;
+  --primary: #15171c;
+  --primary-hover: #2f333c;
+  --on-primary: #ffffff;
+  --focus: #2257d6;
+  --selected-bg: #e4ebfc;
+  --added: #17713f;
+  --added-bg: #e0f4e8;
+  --removed: #bc2a36;
+  --removed-bg: #fce7e8;
+  --warning: #7a5900;
+  --warning-bg: #fbf1cf;
+  --branch: #7440be;
+  --branch-bg: #f0e8fb;
+  --syn-keyword: #7440be;
+  --syn-string: #17713f;
+  --syn-function: #2257d6;
+  --syn-type: #0b6e7d;
+  --syn-number: #a02c74;
+  --syn-comment: #626977;
+  /* Only for what the evidence shows to be the cause: from phase 4. */
+  --cause: #ee5a08;
+  --cause-text: #ad3f00;
+  --cause-bg: #ffebdf;
+  --on-cause: #15171c;
+  --shadow-sm: 0 1px 2px rgb(21 23 28 / 8%);
+  /* The first layer is the border of what floats. */
+  --shadow-md: 0 0 0 1px rgb(21 23 28 / 6%), 0 4px 12px rgb(21 23 28 / 10%);
+  --shadow-lg: 0 0 0 1px rgb(21 23 28 / 6%), 0 12px 32px rgb(21 23 28 / 18%);
+  --shadow-focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
+  --space-half: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 999px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --ground: #1b1626;
-    --panel: #272135;
-    --code: #201a2d;
-    --raised: #342c46;
-    --rule: #3b3351;
-    --edge: #81769f;
-    --ink: #ece8f4;
-    --muted: #aca4c0;
-    --hover: #322a45;
-    --thread-bg: #493919;
-    --thread-ink: #f6c65b;
-    --strand: #6a5f89;
-    --add: #86d6a0;
-    --add-bg: #1f3636;
-    --del: #ffa3a6;
-    --del-bg: #43222f;
-    --focus: #a9b6ff;
-    --selection: #343860;
-    --keyword: #c9a8f5;
-    --string: #9bd8a8;
-    --type: #8cc4f2;
+    --bg: #101216;
+    --surface: #15171c;
+    --raised: #1e2128;
+    --sunken: #0b0c0f;
+    --border: #2c303a;
+    --border-strong: #6d7584;
+    --text: #eceef1;
+    --text-muted: #a9b0bc;
+    --text-subtle: #8e96a4;
+    --primary: #eceef1;
+    --primary-hover: #ffffff;
+    --on-primary: #15171c;
+    --focus: #7fa6ff;
+    --selected-bg: #1d2a47;
+    --added: #63cc92;
+    --added-bg: #143021;
+    --removed: #ff8a90;
+    --removed-bg: #3b1c20;
+    --warning: #e3c257;
+    --warning-bg: #332b12;
+    --branch: #bf9dff;
+    --branch-bg: #2b2142;
+    --syn-keyword: #bf9dff;
+    --syn-string: #63cc92;
+    --syn-function: #7fa6ff;
+    --syn-type: #5cc8d6;
+    --syn-number: #f09bcb;
+    --syn-comment: #8e96a4;
+    /* Only for what the evidence shows to be the cause: from phase 4. */
+    --cause: #ff6a1a;
+    --cause-text: #ff9358;
+    --cause-bg: #3a2116;
+    --on-cause: #15171c;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-md: 0 0 0 1px #2c303a, 0 4px 12px rgb(0 0 0 / 50%);
+    --shadow-lg: 0 0 0 1px #2c303a, 0 12px 32px rgb(0 0 0 / 60%);
   }
 }
 
@@ -112,9 +174,9 @@
 }
 body {
   margin: 0;
-  color: var(--ink);
-  background: var(--ground);
-  font: 13.5px/18px var(--ui);
+  color: var(--text);
+  background: var(--bg);
+  font: 14px/20px var(--ui);
 }
 button,
 input,
@@ -132,52 +194,71 @@ pre {
   margin: 0;
   padding: 0;
 }
+h1,
+h2,
+h3 {
+  font-size: 14px;
+  font-weight: 700;
+}
 ul,
 ol {
   list-style: none;
 }
+a {
+  color: var(--focus);
+}
 ::placeholder {
-  color: var(--muted);
+  color: var(--text-muted);
   opacity: 1;
 }
+/* Inside, where the ring around would be cut: rows, tabs, the editor. */
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+/* The outline is not seen, but high contrast themes draw it. */
+.btn:focus-visible,
+.field:focus-visible,
+[role="switch"]:focus-visible {
+  outline-color: transparent;
+  box-shadow: var(--shadow-focus);
+}
 
 .btn {
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--edge);
-  border-radius: 3px;
-  background: var(--raised);
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text);
   white-space: nowrap;
   cursor: pointer;
 }
 .btn:hover:enabled {
-  background: var(--hover);
+  background: var(--sunken);
 }
-.btn.main,
+.btn.main {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 500;
+}
 .btn.main:hover:enabled {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--panel);
-}
-/* Dark on dark, the common ring would not be seen. */
-.btn.main:focus-visible {
-  outline-offset: 2px;
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
 }
 .btn.bare {
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border-color: transparent;
-  background: none;
-}
-.btn.bare:hover:enabled {
-  background: var(--hover);
 }
 .btn:disabled {
   opacity: 0.55;
   cursor: default;
+}
+.field {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--sunken);
 }
 .cut {
   overflow: hidden;
@@ -185,23 +266,30 @@ ol {
   white-space: nowrap;
 }
 .muted {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .scroll {
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--edge) transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 /* What the user must know before going on. */
 .notice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  padding: 8px 14px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--rule);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.notice[role="alert"] {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.notice .btn:not(.main):hover:enabled {
+  background: var(--raised);
 }
 .notice p {
   flex: 1 1 200px;
@@ -216,7 +304,7 @@ ol {
 
 /* Drawn by Monaco, out of reach of the styles of a component. */
 .monaco-editor .added-line {
-  background: var(--add-bg);
+  background: var(--added-bg);
 }
 /* Over the added lines, which would hide it, but still under the text. */
 .monaco-editor .view-overlays {
@@ -228,29 +316,35 @@ ol {
 .monaco-editor .added-bar {
   left: 0 !important;
   width: 3px !important;
-  background: var(--add);
+  background: var(--added);
 }
 /* Lines of the user: another shape too, not only another colour. */
 .monaco-editor .own-bar {
   left: 0 !important;
   width: 5px !important;
-  background: repeating-linear-gradient(var(--ink) 0 3px, transparent 3px 5px);
+  background: repeating-linear-gradient(var(--text) 0 3px, transparent 3px 5px);
 }
 .monaco-editor .chosen-line {
-  box-shadow: inset 0 0 0 1px var(--saffron);
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 .monaco-editor .line-numbers.chosen-number {
-  background: var(--saffron);
-  color: var(--on-saffron) !important;
+  /* The number ends where its box does: some room after it. */
+  box-shadow: 4px 0 0 var(--focus);
+  background: var(--focus);
+  color: var(--surface) !important;
 }
 .monaco-editor .removed-lines {
-  background: var(--del-bg);
-  color: var(--del);
+  background: var(--removed-bg);
+  color: var(--removed);
   white-space: pre;
   tab-size: 4;
 }
 .monaco-editor .removed-margin {
-  background: linear-gradient(to right, var(--del) 3px, var(--del-bg) 3px);
+  background: linear-gradient(
+    to right,
+    var(--removed) 3px,
+    var(--removed-bg) 3px
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {

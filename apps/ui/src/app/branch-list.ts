@@ -28,7 +28,7 @@ function nameOf({ kind, source }: Changed): string {
       @for (branch of rows(); track branch.id) {
         <li [attr.aria-current]="branch.active ? 'true' : null">
           <span class="text">
-            <span>{{ branch.name }}</span>
+            <span [class.born]="branch.born">{{ branch.name }}</span>
             <small>{{ branch.note }}</small>
           </span>
           @if (branch.active) {
@@ -62,35 +62,47 @@ function nameOf({ kind, source }: Changed): string {
       display: flex;
       flex: none;
       flex-direction: column;
-      max-height: 35%;
-      border-top: 1px solid var(--rule);
+      max-height: 40%;
+      border-top: 1px solid var(--border);
     }
     h2 {
-      padding: 6px 14px 2px;
-      font-size: 14px;
-      font-weight: 600;
+      padding: var(--space-2) var(--space-4) var(--space-1);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    ul {
+      padding: 0 var(--space-2) var(--space-2);
     }
     li {
       display: flex;
       align-items: center;
-      gap: 4px;
-      padding: 2px 8px 2px 14px;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-md);
     }
     li[aria-current] {
-      background: var(--hover);
+      background: var(--selected-bg);
     }
     .text {
       flex: 1;
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    .text > * {
+    .text small {
       display: block;
     }
+    /* Born from "Restart from here". */
+    .born {
+      padding: 0 var(--space-1);
+      border-radius: var(--radius-sm);
+      background: var(--branch-bg);
+      color: var(--branch);
+    }
     small {
-      color: var(--muted);
-      font-size: 12.5px;
-      line-height: 15px;
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 16px;
     }
   `,
 })
@@ -118,6 +130,7 @@ export class BranchList {
       return {
         id: branch.id,
         active: branch.active,
+        born: branch.fromStep !== null,
         name: `${STRINGS.branch} ${String(index + 1)}`,
         note: note.filter((part) => part !== null).join(", "),
       };
