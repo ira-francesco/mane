@@ -14,9 +14,10 @@ import {
   runProof,
 } from "./proof.js";
 
+// The first attempt, when each repetition was a single request, is next to it.
 const REPORT = join(
   import.meta.dirname,
-  "../../../prova/risultati-confronto.md",
+  "../../../prova/risultati-confronto-2.md",
 );
 
 async function main(args: string[]): Promise<number> {

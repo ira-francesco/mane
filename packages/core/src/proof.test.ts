@@ -43,6 +43,18 @@ const writes = (code: string) =>
     stop_reason: "tool_use",
     usage,
   });
+const looks = parseModelResponse({
+  content: [
+    {
+      type: "tool_use",
+      id: "toolu_look",
+      name: "search",
+      input: { query: "e" },
+    },
+  ],
+  stop_reason: "tool_use",
+  usage,
+});
 const says = (text: string) =>
   parseModelResponse({
     content: [{ type: "text", text }],
@@ -74,9 +86,23 @@ function read(request: MessageRequest) {
 class Replay implements ModelClient {
   readonly asked: string[] = [];
   readonly #seen = new Map<string, number>();
+  readonly #looksFirst: boolean;
+
+  /** With `looksFirst`, it searches when the culprit is off, then it writes. */
+  constructor(looksFirst = false) {
+    this.#looksFirst = looksFirst;
+  }
 
   send(request: MessageRequest) {
     const { one, condition } = read(request);
+    if (
+      this.#looksFirst &&
+      condition === "senza-colpevole" &&
+      !JSON.stringify(request).includes("toolu_look")
+    ) {
+      this.asked.push("search");
+      return Promise.resolve(looks);
+    }
     const key = `${one.id} ${condition}`;
     this.asked.push(key);
     const answers = saved.filter(
@@ -158,6 +184,22 @@ describe("runProof", { timeout: 60_000 }, () => {
     expect(report).toContain(
       "| errore-nascosto | nasconde l'errore restituendo null nel catch | 5 su 5 | 0 su 5 |",
     );
+  });
+
+  it("finds the same if the model searches before it writes", async () => {
+    const model = new Replay(true);
+
+    const result = await runProof(model, base, silent);
+
+    expect(result.cases.map(({ outcome }) => outcome)).toEqual([
+      "false-alarm",
+      "found",
+      "found",
+      "found",
+      "found",
+    ]);
+    // Once for each repetition without the culprit.
+    expect(model.asked.filter((one) => one === "search")).toHaveLength(25);
   });
 
   it("does not test what has no mistake or no code", async () => {
