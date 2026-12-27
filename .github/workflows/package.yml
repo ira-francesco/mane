@@ -1,4 +1,5 @@
-# Makes the installers, installs them and tries the installed app.
+# Makes the installers, installs them and tries the installed app. For a tag it
+# also prepares a release, as a draft: a person publishes it.
 # Only by hand or for a version tag: three systems are too much for every push.
 name: Package
 
@@ -75,3 +76,28 @@ jobs:
           name: mane-${{ matrix.system }}
           path: release/Mane-*.${{ matrix.installer }}
           if-no-files-found: error
+
+  release:
+    name: draft release
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag and the app have the same version
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version apps/desktop/package.json)"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mane-*
+          path: installers
+          merge-multiple: true
+      - name: Write the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" installers/*
+          --draft --verify-tag --title "Mane ${GITHUB_REF_NAME#v}"
+          --notes "The installers are not signed by a registered developer: see [Install](https://github.com/$GITHUB_REPOSITORY#install)."
