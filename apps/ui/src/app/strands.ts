@@ -14,6 +14,8 @@ interface Strand {
   path: string;
   width: number;
   isNew: boolean;
+  /** Shown by a test, never by its width. */
+  isCause: boolean;
   isOff: boolean;
 }
 
@@ -33,6 +35,7 @@ const ROW = "[data-strand]";
       @for (strand of strands(); track $index) {
         <path
           [class.new]="strand.isNew"
+          [class.cause]="strand.isCause"
           [attr.d]="strand.path"
           [attr.stroke-width]="strand.width"
           [attr.pathLength]="strand.isOff ? 100 : null"
@@ -60,6 +63,9 @@ const ROW = "[data-strand]";
     }
     path.new {
       stroke: var(--focus);
+    }
+    path.cause {
+      stroke: var(--cause);
     }
   `,
 })
@@ -140,6 +146,7 @@ export class Strands implements OnDestroy {
         width,
         path: strandPath(center, end - box.top, box.width + 5),
         isNew: states.includes("new"),
+        isCause: states.includes("cause"),
         isOff: states.includes("off"),
       };
     });

@@ -101,7 +101,7 @@
   --syn-type: #0b6e7d;
   --syn-number: #a02c74;
   --syn-comment: #626977;
-  /* Only for what the evidence shows to be the cause: from phase 4. */
+  /* Only for what a test shows to be the probable cause. */
   --cause: #ee5a08;
   --cause-text: #ad3f00;
   --cause-bg: #ffebdf;
@@ -156,7 +156,7 @@
     --syn-type: #5cc8d6;
     --syn-number: #f09bcb;
     --syn-comment: #8e96a4;
-    /* Only for what the evidence shows to be the cause: from phase 4. */
+    /* Only for what a test shows to be the probable cause. */
     --cause: #ff6a1a;
     --cause-text: #ff9358;
     --cause-bg: #3a2116;

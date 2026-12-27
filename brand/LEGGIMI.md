@@ -7,5 +7,5 @@
 
 Colori: inchiostro `#15171C`, arancione `#FF6A1A`, bianco `#FFFFFF`.
 L'arancione indica una cosa sola: l'elemento che ha causato la modifica. Usalo così anche nell'interfaccia.
-Fino alla fase 4 la causa non è dimostrata: l'arancione resta solo nel logo.
+Nell'app compare solo quando una prova indica la causa probabile: vedi `docs/design.md`.
 Carattere: Schibsted Grotesk Bold (licenza SIL OFL 1.1).

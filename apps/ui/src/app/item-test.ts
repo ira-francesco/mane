@@ -33,7 +33,9 @@ import { visibleText } from "./visible-text";
   template: `
     @if (test(); as last) {
       <div class="result" role="status">
-        <p class="title">{{ title(last) }}</p>
+        <p class="title" [class.cause]="last.verdict === 'probable-cause'">
+          {{ title(last) }}
+        </p>
         @if (last.message !== "") {
           <p>{{ last.message }}</p>
         }
@@ -166,6 +168,13 @@ import { visibleText } from "./visible-text";
       font-size: 14px;
       font-weight: 700;
       line-height: 20px;
+    }
+    .title.cause {
+      width: fit-content;
+      padding: 0 var(--space-2);
+      border-radius: var(--radius-sm);
+      background: var(--cause-bg);
+      color: var(--cause-text);
     }
     dl {
       display: grid;

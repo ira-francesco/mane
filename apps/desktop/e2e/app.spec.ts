@@ -1114,6 +1114,73 @@ const answers = (id: string, service: string) =>
     edit(`${id}-${String(index)}`, "src/app/users.service.ts", "", service),
   );
 
+interface PageElement {
+  tagName: string;
+  parentElement: PageElement | null;
+  style: { color: string };
+  remove(): void;
+}
+
+/** What is orange in the window. The logo is an image, so it does not count. */
+function orange(): Promise<string[]> {
+  return page.evaluate(() => {
+    const { document, getComputedStyle } = globalThis as unknown as {
+      document: {
+        body: { append(element: PageElement): void };
+        createElement(name: string): PageElement;
+        querySelectorAll(selector: string): Iterable<PageElement>;
+      };
+      getComputedStyle: (
+        element: PageElement,
+      ) => Record<
+        "color" | "backgroundColor" | "borderLeftColor" | "stroke",
+        string
+      >;
+    };
+    const probe = document.createElement("i");
+    document.body.append(probe);
+    const colors = ["--cause", "--cause-text", "--cause-bg"].map((name) => {
+      probe.style.color = `var(${name})`;
+      return getComputedStyle(probe).color;
+    });
+    probe.remove();
+    const found = [...document.querySelectorAll("body *")].filter((one) => {
+      const style = getComputedStyle(one);
+      // The text colour goes down to what is inside: only where it starts.
+      const parent = one.parentElement;
+      const inherited =
+        parent !== null && getComputedStyle(parent).color === style.color;
+      return (
+        (!inherited && colors.includes(style.color)) ||
+        [style.backgroundColor, style.borderLeftColor, style.stroke].some(
+          (color) => colors.includes(color),
+        )
+      );
+    });
+    return found.map((one) => one.tagName.toLowerCase()).sort();
+  });
+}
+
+for (const { outcome, service } of [
+  { outcome: "Inconclusive", service: WRONG_SERVICE },
+  { outcome: "The mistake did not come back", service: RIGHT_SERVICE },
+]) {
+  test(`nothing is orange when a test says: ${outcome}`, async () => {
+    await openGuideExample([
+      ...FIRST_BRANCH,
+      ...answers("with", service),
+      ...answers("without", service),
+    ]);
+    const culprit = await switchOffCulprit();
+    expect(await orange()).toEqual([]);
+    await culprit.getByRole("button", { name: "Test this item" }).click();
+    await culprit.getByRole("button", { name: "Run test" }).click();
+    await expect(culprit).toContainText(outcome);
+    await expect(page.locator("app-strands path")).not.toHaveCount(0);
+    expect(await orange()).toEqual([]);
+  });
+}
+
 // Point 8 of the guide example.
 test("an item is put to the test, from the wrong line to the counts", async () => {
   const sources = await openGuideExample([
@@ -1156,6 +1223,8 @@ test("an item is put to the test, from the wrong line to the counts", async () =
   await expect(culprit).toContainText("Probable cause");
   await expect(culprit).toContainText("With the item5 of 5 had the mistake");
   await expect(culprit).toContainText("Without the item0 of 5 had the mistake");
+  // The item, its strand and the verdict: nothing else.
+  await expect.poll(orange).toEqual(["li", "p", "path"]);
   await shot("2-result");
   expect(savedTests()).toEqual([{ status: "done", trials: 10 }]);
 
@@ -1165,8 +1234,11 @@ test("an item is put to the test, from the wrong line to the counts", async () =
   await expect(page.locator("app-branch-list li")).toHaveCount(0);
   await culprit.getByRole("switch").click();
   await expect(culprit).toContainText("Probable cause");
+  await expect.poll(orange).toEqual(["li", "p", "path"]);
+  await shot("3-on-again");
   await steps().first().getByRole("button").first().click();
   await expect(page.getByText("Probable cause")).toHaveCount(0);
+  await expect.poll(orange).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -1194,6 +1266,7 @@ test("a test that makes no sense is refused, and one can be cancelled", async ()
   await expect(culprit).toContainText("Testing…");
   await expect(culprit.getByRole("alert")).toHaveCount(0);
   await expect(culprit).toContainText(/With the item[1-4] of [1-4]/);
+  expect(await orange()).toEqual([]);
   // One thing at a time, but the files can be written.
   await expect(
     context.getByRole("button", { name: "Restart from here" }),
@@ -1203,6 +1276,7 @@ test("a test that makes no sense is refused, and one can be cancelled", async ()
   await culprit.getByRole("button", { name: "Cancel test" }).click();
   await expect(culprit).toContainText("Test cancelled");
   expect(savedTests()).toMatchObject([{ status: "cancelled" }]);
+  expect(await orange()).toEqual([]);
   await expect(
     culprit.getByRole("button", { name: "Test again" }),
   ).toBeEnabled();

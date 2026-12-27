@@ -73,11 +73,19 @@ type Item = StepContext["items"][number];
     </p>
     <ul class="scroll">
       @for (item of items(); track item.id) {
-        <li [class.new]="item.isNew" [class.off]="item.state === 'off'">
+        <li
+          [class.new]="item.isNew"
+          [class.off]="item.state === 'off'"
+          [class.cause]="item.isCause"
+        >
           <div
             class="row"
             [attr.data-strand]="item.tokens ?? ''"
-            [attr.data-state]="(item.isNew ? 'new ' : '') + item.state"
+            [attr.data-state]="
+              (item.isNew ? 'new ' : '') +
+              (item.isCause ? 'cause ' : '') +
+              item.state
+            "
           >
             <button
               type="button"
@@ -316,6 +324,9 @@ type Item = StepContext["items"][number];
       border-left-style: dotted;
       border-color: var(--border-strong);
     }
+    li.cause {
+      border-color: var(--cause);
+    }
     .row {
       display: flex;
       align-items: center;
@@ -324,6 +335,10 @@ type Item = StepContext["items"][number];
     }
     .row:hover {
       background: var(--sunken);
+    }
+    /* Next to the other grey, orange would have too little contrast. */
+    .cause .row:hover {
+      background: none;
     }
     .item {
       flex: 1;
@@ -513,6 +528,11 @@ export class ContextPanel {
   protected readonly open = signal<ReadonlySet<string>>(new Set());
   protected readonly items = computed(() =>
     this.context().items.map((item) => {
+      const test =
+        this.tests().findLast(
+          ({ stepId, itemId }) =>
+            stepId === this.context().stepId && itemId === item.id,
+        ) ?? null;
       // The names of these are ours: they say nothing to the user.
       const named = !["instruction", "user", "assistant"].includes(item.kind);
       const isNotice = item.source === "rejected-changes" && !named;
@@ -539,11 +559,9 @@ export class ContextPanel {
           !this.recorded() &&
           item.id === this.#changeId(item) &&
           this.changes().get(item.id)?.state === "off",
-        test:
-          this.tests().findLast(
-            ({ stepId, itemId }) =>
-              stepId === this.context().stepId && itemId === item.id,
-          ) ?? null,
+        test,
+        /** Shown by its last test: a new one starts from nothing. */
+        isCause: test?.verdict === "probable-cause",
         /** What is left of it, shown once it is off. */
         left: this.#stateOf(item) === "off" ? this.#tracesOf(item) : null,
       };

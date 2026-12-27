@@ -4,9 +4,11 @@ Regole del design system di Francesco (2026-12-27). I valori stanno solo in `app
 
 ## La regola dell'arancione
 
-L'arancione significa una cosa sola: **questa è la causa**. `cause`, `cause-text` e `cause-bg` servono solo per l'elemento che ha prodotto la modifica, mai per pulsanti, link, avvisi o decorazione. Se nulla è stato identificato come causa, non c'è arancione.
+L'arancione significa una cosa sola: **questa è la causa**. `cause`, `cause-text` e `cause-bg` servono solo per l'elemento che ha prodotto l'errore, mai per pulsanti, link, avvisi o decorazione. Se nulla è stato identificato come causa, non c'è arancione.
 
-Fino alla fase 4 la causa non è dimostrata: nell'app i token non si usano. L'arancione sta solo nel logo e nel disegno della schermata iniziale, che è un esempio con la causa già nota. Un test lo controlla.
+Nell'app compare solo quando l'ultima prova di un elemento dà "Probable cause", in tre punti: il bordo dell'elemento, il suo filo e il titolo dell'esito. Con ogni altro esito, durante la prova o dopo averla annullata, non c'è. Il colore non è mai l'unico segno: l'esito è sempre scritto. Il filo di un elemento spento resta interrotto: il colore dice la causa, la forma dice che non verrà inviato.
+
+Fuori da lì sta solo nel logo e nel disegno della schermata iniziale, che è un esempio con la causa già nota. Due test lo controllano, uno sul codice e uno nella finestra.
 
 ## Colori
 
@@ -30,7 +32,7 @@ Si sceglie il token per il suo significato, non per l'aspetto.
 
 I nomi sono gli stessi nei due temi, cambiano i valori. Il tema segue il sistema operativo.
 
-**Contrasto:** testi almeno 4,5:1; bordi dei controlli e indicatori almeno 3:1, in entrambi i temi. Nel tema chiaro `cause` è sotto 3:1 su `sunken` e `selected-bg` (2,96 e 2,88): lì non va usato come indicatore.
+**Contrasto:** testi almeno 4,5:1; bordi dei controlli e indicatori almeno 3:1, in entrambi i temi. Nel tema chiaro `cause` è sotto 3:1 su `sunken` e `selected-bg` (2,96 e 2,88): lì non va usato come indicatore, e per questo la riga della causa non cambia fondo al passaggio del mouse.
 
 ## Spazi, angoli e ombre
 

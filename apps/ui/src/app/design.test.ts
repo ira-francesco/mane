@@ -98,15 +98,31 @@ it("takes every colour from styles.css, by a name that is there", () => {
   }
 });
 
-it("keeps orange out of the app, but for the example at the start", () => {
-  for (const [file, text] of [
-    ...Object.entries(sources),
-    ["styles.css", styles],
-  ]) {
-    if (file === "./first-start.ts") continue;
-    expect([file, /var\(--(on-)?cause|"cause/.test(text ?? "")]).toEqual([
-      file,
-      false,
-    ]);
+it("uses orange only for a cause", () => {
+  const orange = /var\(--(?:on-)?cause/;
+  const files = Object.entries(sources).filter(([, text]) => orange.test(text));
+  expect(files.map(([file]) => file).sort()).toEqual([
+    "./context-panel.ts",
+    // An example, where the cause is known.
+    "./first-start.ts",
+    "./item-test.ts",
+    "./strands.ts",
+  ]);
+  expect(styles).not.toMatch(orange);
+  for (const [file, text] of files) {
+    const rules = [...text.matchAll(/([^{};]*)\{([^{}]*)\}/g)].filter(
+      ([, , body = ""]) => orange.test(body),
+    );
+    expect(rules.length).toBeGreaterThan(0);
+    for (const [, selector] of rules) {
+      expect([file, selector]).toEqual([
+        file,
+        expect.stringMatching(/\.cause\s*$/),
+      ]);
+    }
+    // No use outside the rules just looked at.
+    const inRules = rules.map(([, , body]) => body).join("");
+    const count = (one: string) => one.split(/var\(--(?:on-)?cause/).length;
+    expect([file, count(text)]).toEqual([file, count(inRules)]);
   }
 });

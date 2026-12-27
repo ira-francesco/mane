@@ -148,3 +148,4 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **La regola deve riconoscere l'errore nella risposta salvata** (4.3), altrimenti la prova non parte. Scartato avvisare e basta: con un testo sbagliato si pagherebbero risposte inutili.
 - **Il riquadro con il costo è la conferma** (4.3). Scartata una seconda finestra: ripeterebbe le stesse parole.
 - **La finestra tiene i risultati, il registro le prove** (4.3): dopo un riavvio dell'agente i conteggi sono già lì. Scartato rileggerli dal registro: ogni apertura di una cartella crea una sessione nuova, quindi non c'è nulla da rileggere.
+- **L'arancione segue l'ultima prova dell'elemento** (4.4): se la si ripete, sparisce finché non c'è un nuovo esito. Scartato tenere il migliore tra gli esiti: ripetendo abbastanza volte, prima o poi una causa uscirebbe per caso.

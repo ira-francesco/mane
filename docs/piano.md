@@ -108,7 +108,7 @@ La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e se
   Verifica: la richiesta salvata è identica a quella inviata; dopo una prova rami e file sono quelli di prima.
 - [x] **4.3 Interfaccia:** "Test this item" su un elemento spento, regola che parte dalla riga scelta, costo stimato con conferma, avanzamento, annulla, risultato con i conteggi.
   Verifica: il percorso completo passa in Playwright, senza rete.
-- [ ] **4.4 Arancione** su elemento e filo, solo con esito "causa probabile".
+- [x] **4.4 Arancione** su elemento e filo, solo con esito "causa probabile".
   Verifica: un test controlla che con gli altri esiti non compaia; Francesco approva gli screenshot in chiaro e in scuro.
 - [ ] **4.5 Prova vera** sui 5 casi della fase 0. **A pagamento:** la lancia Francesco o serve il suo ok.
   Verifica: il colpevole emerge in almeno 4 casi su 5. Poi si decide sulla prova completa.
