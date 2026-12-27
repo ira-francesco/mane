@@ -295,6 +295,35 @@ export async function acceptBlock(
   await writeAtomic(baseFile, content);
 }
 
+/**
+ * Accepts every change of a file with one write. `blockIds` are the blocks the
+ * user was shown: if they are not exactly those there now, nothing is written.
+ */
+export async function acceptFile(
+  folders: ReviewFolders,
+  path: string,
+  blockIds: readonly string[],
+): Promise<void> {
+  const { baseFile, copyFile, base, before, after } = await textsOf(
+    folders,
+    path,
+  );
+  const current = changeBlocks(before, after).map((block) => block.id);
+  if (
+    current.length === 0 ||
+    current.length !== blockIds.length ||
+    current.some((id, index) => id !== blockIds[index])
+  ) {
+    throw new BlockNotFoundError(path);
+  }
+  const target = await originalPath(folders.original, path);
+  if (!sameBytes(await readBytes(target), base)) throw new ConflictError(path);
+  const content = await readFile(copyFile);
+  if (decodeText(content) !== after) throw new BlockNotFoundError(path);
+  await writeAtomic(target, content);
+  await writeAtomic(baseFile, content);
+}
+
 /** Takes the block out of the working copy. Returns the lines taken out. */
 export async function rejectBlock(
   folders: ReviewFolders,

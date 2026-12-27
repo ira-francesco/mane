@@ -96,6 +96,12 @@ export class ElectronBridge implements AppBridge {
     );
   }
 
+  async acceptFile(path: string, blockIds: string[]): Promise<CommandResult> {
+    return commandResultSchema.parse(
+      await this.#api.acceptFile(path, blockIds),
+    );
+  }
+
   async useDiskFile(path: string): Promise<CommandResult> {
     return commandResultSchema.parse(await this.#api.useDiskFile(path));
   }

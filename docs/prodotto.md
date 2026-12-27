@@ -23,15 +23,15 @@ Usalo per i test, la demo e i dati di esempio.
 
 ## Schermata
 
-App desktop con una finestra. Al primo avvio chiede la chiave API e una cartella; poi mostra tre pannelli affiancati:
+App desktop con una finestra, che deve sembrare prima di tutto un editor. Al primo avvio si apre una cartella; la chiave API si può aggiungere subito o al primo messaggio. Poi ci sono fino a tre pannelli:
 
 | Pannello | Contenuto |
 | --- | --- |
-| Sinistra: file e passi | In alto l'albero dei file; in basso l'elenco dei passi, ramo attivo, altri rami |
-| Centro: codice | Editor con le differenze; pulsanti Accetta e Rifiuta per ogni blocco |
-| Destra: contesto | Elementi inviati al modello in quel passo, con interruttore e dimensione in token; pulsante "Riparti da qui" |
+| Sinistra: file e conversazione | In alto l'albero dei file, con le righe aggiunte e tolte accanto ai nomi; in basso messaggi e passi, ramo attivo, altri rami, campo per scrivere all'agente |
+| Centro: codice | Il file intero, con le modifiche dell'agente evidenziate dentro; "Accetta tutto" per il file, Accetta e Rifiuta per ogni blocco |
+| Destra: contesto | Si apre solo da una riga scritta dall'agente o da un passo. Elementi inviati al modello in quel passo, con interruttore e dimensione in token; pulsante "Riparti da qui" |
 
-In basso al centro c'è il campo per scrivere all'agente. La chat non è la protagonista: l'utente parte dal codice sbagliato, non dalla conversazione.
+I fili tra la riga e il contesto dicono quanto è lungo ogni testo e quali sono nuovi in quel passo, mai quanto ha influito: non lo sappiamo. La chat non è la protagonista: l'utente parte dal codice sbagliato, non dalla conversazione.
 
 ## Fasi
 

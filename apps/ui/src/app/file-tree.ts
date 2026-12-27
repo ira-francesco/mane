@@ -2,12 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   input,
   output,
   signal,
+  untracked,
 } from "@angular/core";
-import { fileRows, type FileRow } from "./file-rows";
+import type { FileChange } from "@mane/shared";
+import { countLines, fileRows, foldersOf, type FileRow } from "./file-rows";
+import { STRINGS } from "./strings";
+import { visibleText } from "./visible-text";
 
+/** The files of the project. What the agent changed is read beside the names. */
 @Component({
   selector: "app-file-tree",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,44 +23,127 @@ import { fileRows, type FileRow } from "./file-rows";
         <li>
           <button
             type="button"
-            [style.padding-left.rem]="0.5 + row.depth"
+            [style.padding-left.px]="10 + row.depth * 14"
+            [title]="visible(row.path)"
             [attr.aria-expanded]="row.folder ? open().has(row.path) : null"
             [attr.aria-current]="row.path === selected() ? 'true' : null"
             (click)="choose(row)"
           >
-            {{ row.folder ? (open().has(row.path) ? "▾" : "▸") : "" }}
-            {{ row.name }}
+            <svg class="arrow" viewBox="0 0 10 14" aria-hidden="true">
+              @if (row.folder) {
+                <path d="M3 3l4 4-4 4" />
+              }
+            </svg>
+            <svg viewBox="0 0 14 14" aria-hidden="true">
+              @if (row.folder) {
+                <path d="M1.5 11.5v-9h4l1.5 2h5.5v7z" />
+              } @else {
+                <path d="M3 1.5h5l3 3v8H3zM8 1.5v3h3" />
+              }
+            </svg>
+            <span class="name cut">{{ visible(row.name) }}</span>
+            @if (counts().get(row.path); as count) {
+              <span class="counts" [attr.aria-label]="describe(count)">
+                @if (count.added > 0) {
+                  <span class="added">+{{ count.added }}</span>
+                }
+                @if (count.removed > 0) {
+                  <span class="removed">−{{ count.removed }}</span>
+                }
+                @if (count.added + count.removed === 0) {
+                  <span class="added">{{ strings.newFileMark }}</span>
+                }
+              </span>
+            }
           </button>
         </li>
       }
     </ul>
   `,
   styles: `
-    ul {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
     button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       width: 100%;
+      height: 22px;
+      padding: 0 12px 0 0;
       border: 0;
       background: none;
-      font: inherit;
       text-align: left;
-      white-space: nowrap;
       cursor: pointer;
     }
+    button:hover {
+      background: var(--hover);
+    }
     button[aria-current="true"] {
-      background: #dbe7ff;
+      background: var(--panel);
+      box-shadow: inset 2px 0 0 var(--ink);
+    }
+    svg {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: var(--muted);
+      stroke-width: 1.4;
+    }
+    .arrow {
+      width: 10px;
+      margin-right: -2px;
+    }
+    [aria-expanded="true"] .arrow {
+      transform: rotate(90deg);
+    }
+    .name {
+      flex: 1;
+      min-width: 0;
+      white-space: pre;
+    }
+    .counts {
+      display: flex;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .added {
+      color: var(--add);
+    }
+    .removed {
+      color: var(--del);
     }
   `,
 })
 export class FileTree {
   readonly files = input.required<readonly string[]>();
+  readonly changes = input<readonly FileChange[]>([]);
   readonly selected = input<string | null>(null);
   readonly openFile = output<string>();
+  protected readonly strings = STRINGS;
+  protected readonly visible = visibleText;
   protected readonly open = signal<ReadonlySet<string>>(new Set());
   protected readonly rows = computed(() => fileRows(this.files(), this.open()));
+  protected readonly counts = computed(
+    () => new Map(this.changes().map((one) => [one.path, countLines(one)])),
+  );
+  #shown = new Set<string>();
+
+  constructor() {
+    // A change must be seen when it arrives. A folder closed after that stays
+    // closed.
+    effect(() => {
+      const changed = this.changes().map(({ path }) => path);
+      const arrived = changed.filter((path) => !this.#shown.has(path));
+      this.#shown = new Set(changed);
+      if (arrived.length === 0) return;
+      const open = new Set(untracked(this.open));
+      for (const folder of arrived.flatMap(foldersOf)) open.add(folder);
+      this.open.set(open);
+    });
+  }
+
+  protected describe(count: { added: number; removed: number }): string {
+    return `${String(count.added)} ${STRINGS.linesAdded}, ${String(count.removed)} ${STRINGS.linesRemoved}`;
+  }
 
   protected choose(row: FileRow): void {
     if (!row.folder) {

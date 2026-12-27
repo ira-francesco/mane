@@ -68,13 +68,19 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
 
 - [x] **3.1 Interruttori e modifica del testo** per gli elementi che lo permettono.
   Verifica: la richiesta risultante è valida per ogni tipo di elemento.
+- [x] **3.1b Interfaccia:** aspetto e layout, prima di aggiungere i comandi del 3.2. Colori, spazi e pulsanti comuni in CSS, tema chiaro e scuro, pannelli ridimensionabili, primo avvio, "Accetta tutto" per file, cartella apribile senza chiave (si chiede al primo messaggio). Senza librerie.
+  Verifica: Francesco approva gli screenshot in chiaro, scuro e con la finestra piccola; i contrasti rispettano WCAG AA e tutto si usa da tastiera.
 - [ ] **3.2 "Riparti da qui"** con ramo nuovo.
   Verifica: file identici a `filesBefore`, ramo originale invariato.
 - [ ] **3.3 Esclusione nel ramo e avviso sulle tracce.**
   Verifica: un file spento non torna con `read_file` né con `search`.
 - [ ] **3.4 Vista dei rami** e confronto affiancato.
   Verifica: si passa da un ramo all'altro e si vedono le differenze.
+- [ ] **3.4b Scrivere nel file:** l'utente modifica la copia di lavoro nell'editor, non durante un turno. Le sue modifiche si distinguono da quelle dell'agente e arrivano all'originale solo con Accetta.
+  Verifica: invarianti 3 e 4 ancora valide, e l'origine delle righe scritte dall'utente è giusta.
 - [ ] **3.5 Esempio guida completo con Playwright**, dalla riga al nuovo ramo.
+- [ ] **3.5b Sessione registrata:** "Try a recorded session" al primo avvio, con `RecordedBridge`, un progetto inventato e una sessione vera del modello, compreso il secondo ramo. La stessa registrazione servirà alla demo online. Il pulsante compare solo da qui in poi.
+  Verifica: senza chiave e senza rete si va dalla riga al confronto dei rami; nessuna chiamata al modello.
 - [ ] **3.6 Pacchetti** per Windows, macOS e Linux con GitHub Actions.
   Verifica: l'app installata su un computer pulito si apre e completa una modifica.
 - [ ] **3.7 Preparazione alla pubblicazione:** README in inglese con problema, video breve, installazione, avviso sull'app non firmata, avvio dal sorgente, limiti e ispirazioni; licenza; controllo che nella cronologia Git non ci siano segreti.
@@ -92,6 +98,7 @@ Da dettagliare quando ci arriviamo.
 
 ## Idee rimandate
 
+- **Secondo esempio per la demo:** l'agente dichiara "loaded only once", ma due chiamate a `list()` prima della risposta fanno partire `load()` due volte, e una lista vuota si ricarica sempre. Da provare con il modello vero: serve sapere se il controllo `length === 0` arriva davvero da `orders-old.service.ts`.
 - **Colori della sintassi nei blocchi da approvare.**
 - **Riprendere una sessione** riaprendo la stessa cartella (da decidere: modifiche non approvate e file cambiati nel frattempo).
 - **Pulizia delle vecchie copie di lavoro:** ogni apertura ne crea una e nessuna viene cancellata.

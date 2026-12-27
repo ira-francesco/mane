@@ -1,4 +1,257 @@
+/* Barlow, under the SIL Open Font License: see fonts/OFL.txt. */
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  src: url("fonts/barlow-latin-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA,
+    U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A,
+    U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC,
+    U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 600;
+  src: url("fonts/barlow-latin-600-normal.woff2") format("woff2");
+  unicode-range:
+    U+0, U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA,
+    U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2013-2014, U+2018-201A,
+    U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC,
+    U+2122, U+2212, U+2215;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  src: url("fonts/barlow-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0, U+D, U+20, U+A0, U+100-113, U+116-12B, U+12D-130, U+133-137, U+139-13E,
+    U+140-148, U+14A-14D, U+14F-151, U+154-17E, U+18F, U+192, U+1A0-1A1,
+    U+1AF-1B0, U+1CD-1CE, U+1D4, U+1E5, U+1E7, U+1E9, U+1EF, U+1FF, U+218-21B,
+    U+21F, U+228-229, U+237, U+259, U+292, U+2BC, U+2C7, U+2C9, U+2DD,
+    U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1EF2-1EF9, U+2020,
+    U+20A3, U+20BA, U+20BD, U+2113;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 600;
+  src: url("fonts/barlow-latin-ext-600-normal.woff2") format("woff2");
+  unicode-range:
+    U+0, U+D, U+20, U+A0, U+100-113, U+116-12B, U+12D-130, U+133-137, U+139-13E,
+    U+140-148, U+14A-14D, U+14F-151, U+154-17E, U+18F, U+192, U+1A0-1A1,
+    U+1AF-1B0, U+1CD-1CE, U+1D4, U+1E5, U+1E7, U+1E9, U+1EF, U+1FF, U+218-21B,
+    U+21F, U+228-229, U+237, U+259, U+292, U+2BC, U+2C7, U+2C9, U+2DD,
+    U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1EF2-1EF9, U+2020,
+    U+20A3, U+20BA, U+20BD, U+2113;
+}
+
+/*
+ * The colours of the whole app, the code editor included: it reads them from
+ * here. Saffron belongs only to the thread: the chosen line, its step and what
+ * was new in it.
+ */
+:root {
+  color-scheme: light;
+  --ui: Barlow, system-ui, sans-serif;
+  --mono:
+    "Cascadia Code", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --saffron: #f2b632;
+  --on-saffron: #241d33;
+  --ground: #e6e5ec;
+  --panel: #f3f2f6;
+  --code: #ffffff;
+  --raised: #ffffff;
+  --rule: #d3d0dd;
+  --edge: #857d99;
+  --ink: #241d33;
+  --muted: #5f5870;
+  --hover: #dad8e3;
+  --thread-bg: #fdeec4;
+  --thread-ink: #6f4e00;
+  --strand: #b3adc4;
+  --add: #1b6636;
+  --add-bg: #e5f4e9;
+  --del: #a3282c;
+  --del-bg: #fbe8ea;
+  --focus: #3b52c4;
+  --selection: #d5dcf8;
+  --keyword: #6a2bb0;
+  --string: #1b6636;
+  --type: #0f5a9c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ground: #1b1626;
+    --panel: #272135;
+    --code: #201a2d;
+    --raised: #342c46;
+    --rule: #3b3351;
+    --edge: #81769f;
+    --ink: #ece8f4;
+    --muted: #aca4c0;
+    --hover: #322a45;
+    --thread-bg: #493919;
+    --thread-ink: #f6c65b;
+    --strand: #6a5f89;
+    --add: #86d6a0;
+    --add-bg: #1f3636;
+    --del: #ffa3a6;
+    --del-bg: #43222f;
+    --focus: #a9b6ff;
+    --selection: #343860;
+    --keyword: #c9a8f5;
+    --string: #9bd8a8;
+    --type: #8cc4f2;
+  }
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+  font: 13.5px/18px var(--ui);
+}
+button,
+input,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+pre {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: var(--raised);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:hover:enabled {
+  background: var(--hover);
+}
+.btn.main,
+.btn.main:hover:enabled {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+/* Dark on dark, the common ring would not be seen. */
+.btn.main:focus-visible {
+  outline-offset: 2px;
+}
+.btn.bare {
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
+}
+.btn.bare:hover:enabled {
+  background: var(--hover);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.muted {
+  color: var(--muted);
+}
+.scroll {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+/* What the user must know before going on. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+}
+.notice p {
+  flex: 1 1 200px;
+}
+.hidden-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Drawn by Monaco, out of reach of the styles of a component. */
+.monaco-editor .added-line {
+  background: var(--add-bg);
+}
+/* Over the added lines, which would hide it, but still under the text. */
+.monaco-editor .view-overlays {
+  isolation: isolate;
+}
+.monaco-editor .selected-text {
+  z-index: 1;
+}
+.monaco-editor .added-bar {
+  left: 0 !important;
+  width: 3px !important;
+  background: var(--add);
+}
+.monaco-editor .chosen-line {
+  box-shadow: inset 0 0 0 1px var(--saffron);
+}
+.monaco-editor .line-numbers.chosen-number {
+  background: var(--saffron);
+  color: var(--on-saffron) !important;
+}
+.monaco-editor .removed-lines {
+  background: var(--del-bg);
+  color: var(--del);
+  white-space: pre;
+  tab-size: 4;
+}
+.monaco-editor .removed-margin {
+  background: linear-gradient(to right, var(--del) 3px, var(--del-bg) 3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

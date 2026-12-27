@@ -85,3 +85,11 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Cambiamenti agli elementi tenuti come bozza nella finestra.** Scartato il database: aggiungerebbe dati senza un passo a cui appartenere.
 - **Anteprima costruita dal nucleo, con la stessa funzione della richiesta vera.** Scartato il calcolo nella finestra: potrebbe differire da ciò che verrà inviato.
 - **Le istruzioni si possono anche modificare,** non solo togliere. I file letti no: l'agente potrebbe rileggere quello vero e trovare un testo diverso.
+- **Interfaccia rifatta partendo dall'editor** (3.1b), dopo un bozzetto approvato. La prima versione metteva davanti la revisione e sembrava un visualizzatore di differenze.
+- **Accetta e Rifiuta dentro il file intero, al posto dell'elenco dei blocchi.** Cambia la decisione di prima: il rischio era che i blocchi di Monaco non coincidessero con i nostri, quindi si usano solo i nostri. Se non corrispondono al testo sullo schermo non compaiono. I pulsanti stanno sopra Monaco, non dentro, così si raggiungono anche da tastiera. Scartata una riga di pulsanti sotto ogni blocco: spezzava la lettura.
+- **"Accetta tutto" in una sola scrittura, con gli id dei blocchi mostrati.** Scartata una decisione per blocco ripetuta: a metà lascerebbe un file che non compila.
+- **La chiave si prova al salvataggio,** chiedendo l'elenco dei modelli. Cambia la decisione di prima, che temeva un costo: questa richiesta non genera testo, anche se la documentazione non dice esplicitamente che è gratuita. Scartato il blocco senza rete: la chiave si salva con un avviso.
+- **La cartella si apre senza chiave,** chiesta al primo messaggio: chi vuole solo guardare non deve fermarsi lì.
+- **Barlow incluso nell'app,** in quattro file senza pacchetto npm. Scartato il carattere di sistema, diverso su ogni computer.
+- **Lo spessore dei fili è solo la lunghezza del testo.** Scartato un filo più grosso per il file sospetto: sembrerebbe una prova di influenza.
+- **L'editor prende tutti i colori da `styles.css`,** senza ereditare quelli di Monaco e senza parentesi colorate: alcune tinte non erano abbastanza leggibili e il giallo si confondeva con quello del filo. Scartato un tema pronto.

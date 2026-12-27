@@ -2,6 +2,8 @@
 import * as z from "zod";
 import {
   apiKeySchema,
+  blockIdSchema,
+  blockIdsSchema,
   decisionSchema,
   itemChangesSchema,
   fileChangeSchema,
@@ -17,6 +19,11 @@ import {
 
 export const toAgentMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("set-api-key"), apiKey: apiKeySchema }),
+  z.strictObject({
+    type: z.literal("check-api-key"),
+    requestId: z.string(),
+    apiKey: apiKeySchema,
+  }),
   z.strictObject({
     type: z.literal("open-folder"),
     requestId: z.string(),
@@ -62,8 +69,15 @@ export const toAgentMessageSchema = z.discriminatedUnion("type", [
     requestId: z.string(),
     sessionId: z.uuid(),
     path: relativePathSchema,
-    blockId: z.string().min(1).max(64),
+    blockId: blockIdSchema,
     decision: decisionSchema,
+  }),
+  z.strictObject({
+    type: z.literal("accept-file"),
+    requestId: z.string(),
+    sessionId: z.uuid(),
+    path: relativePathSchema,
+    blockIds: blockIdsSchema,
   }),
   z.strictObject({
     type: z.literal("use-disk-file"),
@@ -76,6 +90,11 @@ export type ToAgentMessage = z.infer<typeof toAgentMessageSchema>;
 
 export const fromAgentMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("ready"), git: z.boolean() }),
+  z.strictObject({
+    type: z.literal("api-key-checked"),
+    requestId: z.string(),
+    result: z.enum(["valid", "rejected", "unknown"]),
+  }),
   z.strictObject({
     type: z.literal("folder-opened"),
     requestId: z.string(),

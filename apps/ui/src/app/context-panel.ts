@@ -16,6 +16,7 @@ import {
   type StepSummary,
 } from "@mane/shared";
 import { partText, settingsText, visibleLines } from "./request-text";
+import { formatCost } from "./format-cost";
 import { STRINGS } from "./strings";
 import { visibleText } from "./visible-text";
 
@@ -34,74 +35,70 @@ type Item = StepContext["items"][number];
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
-      <h3>{{ strings.step }} {{ numberOf(context().stepId) }}</h3>
+      <h2 class="cut">
+        {{ strings.givenAt }} {{ numberOf(context().stepId) }}
+      </h2>
       <button
+        class="btn bare"
+        type="button"
+        [attr.aria-label]="strings.closeContext"
+        (click)="closed.emit()"
+      >
+        ×
+      </button>
+    </header>
+    <p class="summary muted">
+      @if (context().inputTokens; as tokens) {
+        {{ format(tokens) }} {{ strings.inputTokens }}
+        {{ strings.tokensNote }}
+      } @else {
+        {{ strings.noTokens }}
+      }
+      @if (cost(); as text) {
+        {{ strings.stepCost }} {{ text }}.
+      }
+      <button
+        class="link"
         type="button"
         [attr.aria-pressed]="rawOpen()"
         (click)="toggleRaw.emit()"
       >
         {{ strings.rawRequest }}
       </button>
-    </header>
-    <p>
-      @if (context().inputTokens; as tokens) {
-        {{ strings.inputTokens }}: {{ format(tokens) }}.
-        {{ strings.tokensNote }}
-      } @else {
-        {{ strings.noTokens }}
-      }
     </p>
-    @if (changes().size > 0) {
-      <p class="pending">
-        {{ strings.pendingChanges }}: {{ changes().size }}
-        <button type="button" (click)="resetChanges.emit()">
-          {{ strings.resetChanges }}
-        </button>
-      </p>
-    }
-    <ul>
+    <ul class="scroll">
       @for (item of items(); track item.id) {
-        <li>
-          <button
-            type="button"
-            class="item"
-            [attr.aria-expanded]="open().has(item.id)"
-            (click)="toggle(item.id)"
+        <li [class.new]="item.isNew" [class.off]="item.change?.state === 'off'">
+          <div
+            class="row"
+            [attr.data-strand]="item.tokens ?? ''"
+            [attr.data-state]="
+              (item.isNew ? 'new ' : '') + (item.change?.state ?? '')
+            "
           >
-            <strong>{{ item.label }}</strong>
-            @if (item.source) {
-              <span>{{ item.source }}</span>
-            }
-            <small>
-              @if (item.change; as change) {
-                <mark>{{ strings.itemStates[change.state] }}</mark>
-              }
-              @if (item.enteredAtStep === context().stepId) {
-                <mark>{{ strings.newItem }}</mark>
-              } @else if (item.enteredAtStep !== null) {
-                {{ strings.sinceStep }} {{ numberOf(item.enteredAtStep) }}
-              }
-              @if (item.tokens !== null && !item.change) {
-                ~{{ format(item.tokens) }}
-              }
-            </small>
-          </button>
-          @if (item.controls.canTurnOff || item.controls.canEdit) {
-            <div class="controls">
-              @if (item.controls.canTurnOff) {
-                <label>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    [attr.aria-description]="item.label + ' ' + item.source"
-                    [checked]="item.change?.state !== 'off'"
-                    (change)="toggleGiven(item)"
-                  />
-                  {{ strings.giveToModel }}
-                </label>
-              }
+            <button
+              type="button"
+              class="item"
+              [title]="item.source"
+              [attr.aria-expanded]="open().has(item.id)"
+              (click)="toggle(item.id)"
+            >
+              <span class="name cut">{{ item.name }}</span>
+              <small class="cut">
+                {{ item.note }}
+                @if (item.change; as change) {
+                  <b>{{ strings.itemStates[change.state] }}</b>
+                } @else if (item.isNew) {
+                  <b>{{ strings.newItem }}</b>
+                } @else if (item.enteredAtStep !== null) {
+                  {{ strings.sinceStep }} {{ numberOf(item.enteredAtStep) }}
+                }
+              </small>
+            </button>
+            <span class="controls" [class.stay]="item.change">
               @if (item.controls.canEdit && editing()?.id !== item.id) {
                 <button
+                  class="btn bare"
                   type="button"
                   [attr.aria-description]="item.label"
                   (click)="startEditing(item)"
@@ -111,6 +108,7 @@ type Item = StepContext["items"][number];
               }
               @if (item.change) {
                 <button
+                  class="btn bare"
                   type="button"
                   [attr.aria-description]="item.label + ' ' + item.source"
                   (click)="undo(item.id)"
@@ -118,8 +116,22 @@ type Item = StepContext["items"][number];
                   {{ strings.undoItem }}
                 </button>
               }
-            </div>
-          }
+              @if (item.controls.canTurnOff) {
+                <input
+                  type="checkbox"
+                  role="switch"
+                  [attr.aria-label]="strings.giveToModel"
+                  [title]="strings.giveToModel"
+                  [attr.aria-description]="item.label + ' ' + item.source"
+                  [checked]="item.change?.state !== 'off'"
+                  (change)="toggleGiven(item)"
+                />
+              }
+            </span>
+            @if (item.tokens !== null && !item.change) {
+              <span class="tokens">~{{ format(item.tokens) }}</span>
+            }
+          </div>
           @if (editing()?.id === item.id) {
             <form (submit)="saveText($event, item)">
               <textarea
@@ -130,10 +142,14 @@ type Item = StepContext["items"][number];
                   editing.set({ id: item.id, text: $any($event.target).value })
                 "
               ></textarea>
-              <button type="submit" [disabled]="isBlank(editing()!.text)">
+              <button
+                class="btn main"
+                type="submit"
+                [disabled]="isBlank(editing()!.text)"
+              >
                 {{ strings.saveItem }}
               </button>
-              <button type="button" (click)="editing.set(null)">
+              <button class="btn" type="button" (click)="editing.set(null)">
                 {{ strings.cancel }}
               </button>
             </form>
@@ -148,19 +164,24 @@ type Item = StepContext["items"][number];
         </li>
       }
       <li>
-        <button
-          type="button"
-          class="item"
-          [attr.aria-expanded]="open().has(settings)"
-          (click)="toggle(settings)"
+        <div
+          class="row"
+          [attr.data-strand]="context().settingsTokens ?? ''"
+          data-state=""
         >
-          <strong>{{ strings.settings }}</strong>
-          <small>
-            @if (context().settingsTokens !== null) {
-              ~{{ format(context().settingsTokens!) }}
-            }
-          </small>
-        </button>
+          <button
+            type="button"
+            class="item"
+            [attr.aria-expanded]="open().has(settings)"
+            (click)="toggle(settings)"
+          >
+            <span class="name cut">{{ strings.settings }}</span>
+            <small>{{ strings.sameInEveryStep }}</small>
+          </button>
+          @if (context().settingsTokens !== null) {
+            <span class="tokens">~{{ format(context().settingsTokens!) }}</span>
+          }
+        </div>
         @if (open().has(settings)) {
           <ng-container
             *ngTemplateOutlet="content; context: { $implicit: settingsText() }"
@@ -168,9 +189,17 @@ type Item = StepContext["items"][number];
         }
       </li>
     </ul>
+    @if (changes().size > 0) {
+      <p class="pending">
+        <span>{{ strings.pendingChanges }}: {{ changes().size }}</span>
+        <button class="btn" type="button" (click)="resetChanges.emit()">
+          {{ strings.resetChanges }}
+        </button>
+      </p>
+    }
     <ng-template #content let-text>
       @if (text === "") {
-        <p>{{ strings.emptyItem }}</p>
+        <p class="content">{{ strings.emptyItem }}</p>
       } @else {
         <div class="content"><span [textContent]="text"></span></div>
       }
@@ -178,91 +207,177 @@ type Item = StepContext["items"][number];
   `,
   styles: `
     :host {
+      display: flex;
       flex: 1;
+      flex-direction: column;
       min-height: 0;
-      overflow: auto;
     }
     header {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0 0.5rem;
+      height: 36px;
+      flex: none;
+      padding-right: 6px;
     }
-    h3 {
+    h2 {
       flex: 1;
-      margin: 0;
-      font-size: 0.85rem;
+      font-size: 15px;
+      font-weight: 600;
     }
-    p {
-      margin: 0.25rem 0;
-      padding: 0 0.5rem;
-      font-size: 0.8rem;
+    .summary {
+      padding: 0 12px 10px 0;
+      text-wrap: pretty;
     }
-    ul {
-      margin: 0;
+    .link {
       padding: 0;
-      list-style: none;
-    }
-    li {
-      border-top: 1px solid #eee;
-    }
-    .item {
-      width: 100%;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 0.5rem;
-      padding: 0.35rem 0.5rem;
       border: 0;
       background: none;
-      font: inherit;
-      font-size: 0.85rem;
-      text-align: left;
-      overflow-wrap: anywhere;
+      color: var(--ink);
+      text-decoration: underline;
       cursor: pointer;
     }
+    .link[aria-pressed="true"] {
+      font-weight: 600;
+    }
+    ul {
+      flex: 1;
+    }
+    li {
+      margin-bottom: 5px;
+      border-left: 4px solid var(--strand);
+      background: var(--panel);
+    }
+    li.new {
+      border-color: var(--saffron);
+    }
+    li.off {
+      border-left-style: dotted;
+      border-color: var(--edge);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+      padding-right: 10px;
+    }
+    .row:hover {
+      background: var(--hover);
+    }
+    .item {
+      flex: 1;
+      min-width: 0;
+      align-self: stretch;
+      padding: 4px 6px 4px 10px;
+      border: 0;
+      background: none;
+      text-align: left;
+      cursor: pointer;
+    }
+    .name,
     small {
-      margin-left: auto;
-      color: #555;
+      display: block;
     }
-    mark {
-      margin-right: 0.25rem;
-      padding: 0 0.2rem;
+    small::first-letter {
+      text-transform: uppercase;
     }
-    button[aria-pressed="true"],
-    button[aria-expanded="true"] {
-      background: #dbe7ff;
+    .off .name {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+    small {
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 15px;
+    }
+    small b {
+      color: var(--thread-ink);
+      font-weight: 600;
     }
     .controls {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0 0.5rem 0.35rem;
-      font-size: 0.8rem;
+      gap: 4px;
+      opacity: 0;
     }
-    .pending {
-      background: #fff6d6;
+    .row:hover .controls,
+    .row:focus-within .controls,
+    .controls.stay {
+      opacity: 1;
+    }
+    .tokens {
+      min-width: 40px;
+      color: var(--muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    [role="switch"] {
+      position: relative;
+      width: 28px;
+      height: 16px;
+      margin: 0;
+      border: 2px solid var(--muted);
+      border-radius: 8px;
+      appearance: none;
+      cursor: pointer;
+    }
+    [role="switch"]::after {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: left 0.12s;
+    }
+    [role="switch"]:checked {
+      border-color: var(--ink);
+      background: var(--ink);
+    }
+    [role="switch"]:checked::after {
+      left: 14px;
+      background: var(--panel);
+    }
+    [role="switch"]:focus-visible {
+      outline-offset: 2px;
     }
     form {
-      padding: 0 0.5rem 0.5rem;
+      padding: 0 10px 10px;
+    }
+    form .btn {
+      margin: 6px 6px 0 0;
     }
     textarea {
-      box-sizing: border-box;
+      display: block;
       width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--edge);
+      border-radius: 3px;
+      background: var(--raised);
       resize: vertical;
-      font-family: ui-monospace, Consolas, monospace;
-      font-size: 0.8rem;
+      font: 12px/18px var(--mono);
+      font-variant-ligatures: none;
     }
     .content {
-      max-height: 24rem;
+      max-height: 260px;
+      padding: 2px 10px 10px;
       overflow: auto;
-      padding: 0.35rem 0.5rem;
-      background: #f8f8f8;
-      font-family: ui-monospace, Consolas, monospace;
-      font-size: 0.8rem;
+      font: 12px/18px var(--mono);
+      font-variant-ligatures: none;
     }
     .content span {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
+    }
+    .pending {
+      display: flex;
+      flex: none;
+      align-items: center;
+      padding: 8px 8px 8px 0;
+    }
+    .pending span {
+      flex: 1;
     }
   `,
 })
@@ -272,6 +387,7 @@ export class ContextPanel {
   /** True while the whole request is shown elsewhere. */
   readonly rawOpen = input.required<boolean>();
   readonly toggleRaw = output();
+  readonly closed = output();
   /** What the user changed in this step, by item id. */
   readonly changes = input.required<ReadonlyMap<string, ItemChange>>();
   /** `null` takes the item back to how it was sent. */
@@ -292,15 +408,28 @@ export class ContextPanel {
       // The names of these are ours: they say nothing to the user.
       const named = !["instruction", "user", "assistant"].includes(item.kind);
       const isNotice = item.source === "rejected-changes" && !named;
+      const label = isNotice ? STRINGS.appNotice : STRINGS.itemKinds[item.kind];
+      const source = named ? visibleText(item.source) : "";
+      // The words of a search are not a path.
+      const name =
+        item.kind === "search" ? source : (source.split("/").at(-1) ?? "");
       return {
         ...item,
-        label: isNotice ? STRINGS.appNotice : STRINGS.itemKinds[item.kind],
-        source: named ? visibleText(item.source) : "",
+        label,
+        source,
+        name: name || label,
+        note: named ? `${label},` : "",
+        isNew: item.enteredAtStep === this.context().stepId,
         controls: ITEM_CONTROLS[item.kind],
         change: this.changes().get(item.id),
       };
     }),
   );
+  protected readonly cost = computed(() => {
+    const { stepId } = this.context();
+    const step = this.steps().find(({ id }) => id === stepId);
+    return step && step.costUsd !== null ? formatCost(step.costUsd) : null;
+  });
   protected readonly settingsText = computed(() =>
     visibleLines(settingsText(this.context().request)),
   );

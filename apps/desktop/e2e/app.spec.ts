@@ -28,9 +28,16 @@ let output: string;
 
 /** Starts the app with a data folder of its own, never the real one. */
 async function launch(env: Record<string, string> = {}): Promise<void> {
+  // Without a script the app would ask the network about the key.
+  const script = join(base, "no-answers.json");
+  await writeFile(script, JSON.stringify({ delayMs: 0, responses: [] }));
   app = await electron.launch({
     args: [join(import.meta.dirname, ".."), `--user-data-dir=${userData}`],
-    env: { ...(process.env as Record<string, string>), ...env },
+    env: {
+      ...(process.env as Record<string, string>),
+      MANE_FAKE_MODEL: script,
+      ...env,
+    },
   });
   app.process().stdout?.on("data", (data) => (output += String(data)));
   app.process().stderr?.on("data", (data) => (output += String(data)));
@@ -38,7 +45,7 @@ async function launch(env: Record<string, string> = {}): Promise<void> {
     userData,
   );
   page = await app.firstWindow();
-  await expect(page.getByRole("status")).toHaveText("The agent is running.");
+  await expect(page.getByRole("status")).toHaveText("Agent ready");
 }
 
 async function saveKey(): Promise<void> {
@@ -89,6 +96,7 @@ test("the window can only call the named functions", async () => {
     Object.keys((globalThis as { agentApi?: object }).agentApi ?? {}).sort(),
   );
   expect(names).toEqual([
+    "acceptFile",
     "answerClose",
     "cancelTurn",
     "decideBlock",
@@ -116,11 +124,11 @@ test("a stopped agent is reported and can be started again", async () => {
     if (!agent) throw new Error("No agent process.");
     process.kill(agent.pid);
   });
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(page.getByRole("alert")).toContainText(
     "The agent stopped unexpectedly.",
   );
   await page.getByRole("button", { name: "Restart agent" }).click();
-  await expect(page.getByRole("status")).toHaveText("The agent is running.");
+  await expect(page.getByRole("status")).toHaveText("Agent ready");
 });
 
 test("first start: the key is kept secret and a folder is opened", async () => {
@@ -143,10 +151,14 @@ test("first start: the key is kept secret and a folder is opened", async () => {
     };
   });
 
+  await page.getByLabel("Anthropic API key").fill("short");
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByRole("alert")).toContainText("does not look like");
   await saveKey();
   await chooseFolder(project);
   await page.getByRole("button", { name: "Open folder" }).click();
-  await expect(page.locator("dd")).toHaveText(["my-project", "1", "1"]);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.locator("dd")).toHaveText(["1", "1"]);
 
   const sent = await app.evaluate(() =>
     JSON.stringify((globalThis as { sent?: unknown[] }).sent),
@@ -178,6 +190,33 @@ test("first start: the key is kept secret and a folder is opened", async () => {
       expect(content.includes(Buffer.from(KEY, encoding)), file).toBe(false);
     }
   }
+});
+
+test("a folder is opened without a key, asked at the first message", async () => {
+  const project = join(base, "my-project");
+  await mkdir(project);
+  await writeFile(join(project, "a.ts"), "export {};\n");
+  await launch();
+  await chooseFolder(project);
+  await page.getByRole("button", { name: "Open folder" }).click();
+  await page.getByRole("button", { name: "a.ts" }).click();
+  await expect(editorLine()).toContainText("export");
+
+  await ask("Change the value");
+  // Monaco has alerts of its own, always empty.
+  await expect(
+    page.getByRole("region", { name: "Conversation" }).getByRole("alert"),
+  ).toContainText("add your Anthropic API key");
+  await page.getByRole("button", { name: "Add key" }).click();
+  await expect(page.getByLabel("Anthropic API key")).toBeFocused();
+  await saveKey();
+  await page.keyboard.press("Escape");
+  // The message was kept.
+  await expect(page.getByLabel("Message to the agent")).toHaveValue(
+    "Change the value",
+  );
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(steps()).toHaveCount(1);
 });
 
 test("a missing Git is explained", async () => {
@@ -334,6 +373,17 @@ function savedRequest(step: number): {
 
 const steps = () => page.locator("app-step-list > ol > li");
 const editorLine = () => page.locator(".monaco-editor .view-line").first();
+const removed = () => page.locator(".removed-lines");
+/** The buttons of a block, seen with the mouse on it or the caret in it. */
+const block = (line: number) =>
+  page.getByRole("group", {
+    name: `Change at line ${String(line)}`,
+    exact: true,
+  });
+const inTree = (name: string) =>
+  page
+    .getByRole("region", { name: "Files" })
+    .getByRole("button", { name, exact: false });
 
 test("the steps of a turn appear one at a time", async () => {
   const project = await openWithModel(700);
@@ -356,7 +406,7 @@ test("the steps of a turn appear one at a time", async () => {
   await expect(steps().first()).toContainText("Change the value");
   await expect(steps()).toHaveCount(2);
   await expect(steps()).toHaveCount(3);
-  await expect(page.getByText("The agent has finished.")).toBeVisible();
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
   await expect(steps().nth(0)).toContainText("Read a.ts");
   await expect(steps().nth(1)).toContainText("Edited a.ts");
   await expect(steps().nth(2)).toContainText("I changed the value.");
@@ -366,10 +416,7 @@ test("the steps of a turn appear one at a time", async () => {
   );
   expect([...new Set(counts)]).toEqual([0, 1, 2, 3]);
   // The change is shown to be decided; the original is untouched.
-  await expect(page.getByRole("main")).toContainText(
-    "+ export const a = 'two';",
-  );
-  await page.getByRole("button", { name: "Whole file" }).click();
+  await expect(removed()).toHaveText("export const a = 'one';");
   await expect(editorLine()).toContainText("two");
   expect(await readFile(join(project, "a.ts"), "utf8")).toContain("one");
 });
@@ -409,9 +456,11 @@ test("a turn stopped by a crash is recovered at the restart", async () => {
     if (!agent) throw new Error("No agent process.");
     process.kill(agent.pid);
   });
-  await expect(page.getByText("The turn failed.")).toBeVisible();
+  await expect(
+    page.getByText("The turn failed", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Restart agent" }).click();
-  await expect(page.getByText("The agent is running.")).toBeVisible();
+  await expect(page.getByText("Agent ready")).toBeVisible();
 
   await expect(steps().first()).toContainText("failed");
   expect(await readFile(await copiedFile(), "utf8")).toBe(
@@ -450,43 +499,67 @@ test("changes to two files are decided block by block", async () => {
   await chooseFolder(project);
   await page.getByRole("button", { name: "Open folder" }).click();
   await ask("Change the files");
-  await expect(page.getByText("The agent has finished.")).toBeVisible();
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
 
   const original = (name: string) => readFile(join(project, name), "utf8");
-  const toReview = page.getByRole("list", { name: "To review" });
-  await expect(toReview.getByRole("button")).toHaveText(["a.txt", "b.txt"]);
+  const counts = page.locator("app-file-tree .counts");
+  await expect(counts).toHaveText(["+2−2", "+1−1"]);
   expect(await original("a.txt")).toBe(NUMBERS);
 
-  await toReview.getByRole("button", { name: "a.txt" }).click();
-  const first = page.getByRole("region", { name: "Line 1" });
-  await first.getByRole("button", { name: "Accept" }).click();
-  await expect(first).toHaveCount(0);
+  await inTree("a.txt").click();
+  // The selection is seen on an added line: nothing is drawn over it.
+  await editorLine().click();
+  await page.keyboard.press("Control+a");
+  await expect(page.locator(".selected-text").first()).toHaveCSS(
+    "z-index",
+    "1",
+  );
+  // Searching moves the lines down, and the buttons with them.
+  const gap = async () => {
+    const line = await editorLine().boundingBox();
+    const buttons = await block(1).boundingBox();
+    return Math.round((line?.y ?? NaN) - (buttons?.y ?? NaN));
+  };
+  const gapBefore = await gap();
+  const lineBefore = await editorLine().boundingBox();
+  await page.keyboard.press("Control+f");
+  await expect
+    .poll(async () => (await editorLine().boundingBox())?.y)
+    .not.toBe(lineBefore?.y);
+  await expect.poll(gap).toBe(gapBefore);
+  await page.keyboard.press("Escape");
+  await block(1).getByRole("button", { name: "Accept" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(block(1)).toHaveCount(0);
   expect(await original("a.txt")).toBe(NUMBERS.replace("1", "one"));
 
-  const last = page.getByRole("region", { name: "Line 8" });
-  await last.getByRole("button", { name: "Reject" }).click();
-  await expect(last).toHaveCount(0);
+  await page.locator(".view-line", { hasText: "eight" }).hover();
+  await block(8).getByRole("button", { name: "Reject" }).click();
+  await expect(block(8)).toHaveCount(0);
   expect(await original("a.txt")).toBe(NUMBERS.replace("1", "one"));
-  await expect(toReview.getByRole("button")).toHaveText(["b.txt"]);
+  await expect(counts).toHaveCount(1);
 
   // Another program changes the second file: nothing is written over it.
   await writeFile(join(project, "b.txt"), "mine\n");
-  await toReview.getByRole("button", { name: "b.txt" }).click();
+  await inTree("b.txt").click();
   // A character that would reorder the line is spelled out and announced.
-  await expect(page.getByRole("main")).toContainText("+ beta⟨U+202E⟩");
+  await expect(editorLine()).toHaveText("beta⟨U+202E⟩");
   await expect(page.getByText("hidden characters")).toBeVisible();
-  await page.getByRole("button", { name: "Accept" }).click();
+  await page.getByRole("button", { name: "Accept all" }).click();
   await expect(page.getByText("Nothing was written.")).toBeVisible();
   expect(await original("b.txt")).toBe("mine\n");
+  // Known now: it is not offered again.
+  await expect(page.getByRole("button", { name: "Accept all" })).toHaveCount(0);
+  await expect(block(1).getByRole("button", { name: "Accept" })).toBeDisabled();
 
   // A change waiting for a decision is not left behind without asking.
-  await page.getByRole("button", { name: "Open folder" }).click();
+  await page.getByRole("button", { name: "open another folder" }).click();
   await expect(page.getByText("you will not see them again")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Use the file on disk" }).click();
   await page.getByRole("button", { name: "Drop them" }).click();
-  await expect(toReview).toHaveCount(0);
+  await expect(counts).toHaveCount(0);
   expect(await original("b.txt")).toBe("mine\n");
 });
 
@@ -551,7 +624,7 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   await page.getByRole("button", { name: "Open folder" }).click();
   await ask("Create a UsersService that keeps a list of users in memory");
 
-  await expect(page.getByText("The agent has finished.")).toBeVisible();
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
   await expect(steps()).toHaveCount(4);
   await expect(steps().first()).toContainText(
     "Read src/app/orders-old.service.ts",
@@ -564,31 +637,51 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   ]);
   expect(await readFile(join(sources, "index.ts"), "utf8")).toBe(index);
 
-  const toReview = page.getByRole("list", { name: "To review" });
-  await expect(toReview.getByRole("button")).toHaveText([
-    "src/app/index.ts",
-    "src/app/users.service.ts",
-  ]);
+  // The folders of the changed files open by themselves.
+  await expect(page.locator("app-file-tree .counts")).toHaveText(["+1", "+5"]);
 
   // From the line to the step that wrote it: the second one, after the reading.
   const main = page.getByRole("main");
   const current = page.locator("app-step-list li[aria-current]");
+  const codeLine = page.locator(".monaco-editor .view-line");
+  const context = page.getByRole("complementary", { name: "Context" });
   const written = "Line 4: written at step 2";
-  await toReview.getByRole("button", { name: "users.service.ts" }).click();
-  const wrong = main.getByRole("button", { name: "new BehaviorSubject" });
-  // With the spaces of the code, and no other.
-  expect(await wrong.textContent()).toBe(`+ ${service.split("\n")[3] ?? ""}`);
-  await wrong.click();
+  await inTree("users.service.ts").click();
+  await expect(context).toBeHidden();
+  await codeLine.filter({ hasText: "BehaviorSubject<string" }).click();
   await expect(main).toContainText(written);
   await expect(current).toHaveCount(1);
   await expect(current).toContainText("Edited src/app/users.service.ts");
+  // One strand for each thing given, from that line.
+  await expect(page.locator("app-strands path")).toHaveCount(
+    await context.locator("[data-strand]").count(),
+  );
+
+  // A window made smaller must not scroll the page, not even for a moment:
+  // the browser would report it as an error, checked at the end.
+  const windowSize = () =>
+    page.evaluate(() => {
+      const { innerWidth, innerHeight } = globalThis as unknown as {
+        innerWidth: number;
+        innerHeight: number;
+      };
+      return { width: innerWidth, height: innerHeight };
+    });
+  for (const size of [{ width: 900, height: 600 }, await windowSize()]) {
+    await app.evaluate(({ BrowserWindow }, { width, height }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(width, height);
+    }, size);
+    // On a scaled screen the size can be rounded by a pixel.
+    await expect
+      .poll(async () => Math.abs((await windowSize()).width - size.width))
+      .toBeLessThanOrEqual(1);
+  }
 
   // What the model had in front of it there: the old service, as it was sent.
   const saved = savedRequest(2);
-  const context = page.getByRole("complementary", { name: "Context" });
-  await expect(context).toContainText("Input tokens: 100");
+  await expect(context).toContainText("100 input tokens");
   const culprit = context.getByRole("button", { name: "orders-old" });
-  await expect(culprit).toContainText("new");
+  await expect(culprit).toContainText("new here");
   await culprit.click();
   const sent = saved.messages[2]?.content as { content: string }[];
   expect(sent[0]?.content).toContain("new BehaviorSubject");
@@ -596,6 +689,9 @@ test("guide example: a change to two files goes from the prompt to disk", async 
     sent[0]?.content.replaceAll("\r\n", "\n"),
   );
   await page.screenshot({ path: test.info().outputPath("context.png") });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: test.info().outputPath("dark.png") });
+  await page.emulateMedia({ colorScheme: "light" });
   // The whole request: the window gets the saved one, and shows it.
   const read = await page.evaluate(async () => {
     const { agentApi } = globalThis as unknown as {
@@ -625,6 +721,9 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   await expect(given).toBeChecked();
   await given.click();
   await expect(culprit).toContainText("off");
+  await expect(page.locator("app-strands path[stroke-dasharray]")).toHaveCount(
+    1,
+  );
   const message = context
     .getByRole("listitem")
     .filter({ hasText: "Your message" });
@@ -672,20 +771,16 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   expect(savedRequest(2)).toEqual(saved);
 
   // The draft is found again after looking at another step.
-  await steps().first().click();
+  await steps().first().getByRole("button").click();
   await expect(main).toContainText("Request of step 1");
   await expect(context).not.toContainText("Changes not sent yet");
-  await steps().nth(1).click();
+  await steps().nth(1).getByRole("button").click();
   await message.getByRole("button", { name: "Undo" }).click();
   await expect(context).toContainText("Changes not sent yet: 1");
   await context.getByRole("button", { name: "Reset all" }).click();
   await expect(given).toBeChecked();
   await expect(main).toContainText("Request of step 2");
   await page.getByRole("button", { name: "Close request" }).click();
-  await main.getByRole("button", { name: "new BehaviorSubject" }).click();
-  // The same in the whole file, where a line of another block is no trap.
-  await page.getByRole("button", { name: "Whole file" }).click();
-  const codeLine = page.locator(".monaco-editor .view-line");
   await codeLine.filter({ hasText: "export class" }).click();
   await expect(main).toContainText("Line 3: written at step 2");
   await codeLine.filter({ hasText: "BehaviorSubject<string" }).click();
@@ -694,25 +789,30 @@ test("guide example: a change to two files goes from the prompt to disk", async 
   await page.keyboard.press("Enter");
   await expect(main).toContainText("Line 3: written at step 2");
   // The other file: one line was already there, one is of the third step.
-  await toReview.getByRole("button", { name: "index.ts" }).click();
+  await inTree("index.ts").click();
   // The step stays on the screen while looking at other files.
   await expect(current).toContainText("Edited src/app/users.service.ts");
-  await main.getByRole("button", { name: "orders-old" }).click();
+  await codeLine.filter({ hasText: "orders-old" }).click();
   await expect(main).toContainText("Line 1: never changed by the agent");
   await expect(current).toHaveCount(0);
-  await main.getByRole("button", { name: "users.service" }).press("Enter");
+  // A line of the user has no context: its place goes back to the code.
+  await expect(context).toBeHidden();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await expect(main).toContainText("Line 2: written at step 3");
   await expect(current).toContainText("Edited src/app/index.ts");
   // A step can also be chosen in the list, without a line.
-  await steps().first().click();
+  await steps().first().getByRole("button").click();
   await expect(current).toContainText("Read src/app/orders-old.service.ts");
-  await expect(main).not.toContainText("Line 2: written");
   await expect(culprit).toHaveCount(0);
 
-  for (const path of ["src/app/index.ts", "src/app/users.service.ts"]) {
-    await toReview.getByRole("button", { name: path }).click();
-    await page.getByRole("button", { name: "Accept" }).click();
-    await expect(toReview.getByRole("button", { name: path })).toHaveCount(0);
+  await context.getByRole("button", { name: "Close context" }).click();
+  await expect(context).toBeHidden();
+
+  for (const name of ["index.ts", "users.service.ts"]) {
+    await inTree(name).click();
+    await page.getByRole("button", { name: "Accept all" }).click();
+    await expect(inTree(name).locator(".counts")).toHaveCount(0);
   }
 
   // Byte for byte, and nothing else changed or left behind.
@@ -746,7 +846,7 @@ const isMinimized = () =>
 test("closing with a change left to decide asks first", async () => {
   await openWithModel(0);
   await ask("Change the value");
-  await expect(page.getByText("The agent has finished.")).toBeVisible();
+  await expect(page.getByText(/^Finished, /)).toBeVisible();
   const question = page.getByRole("alertdialog");
 
   // Minimized: the question must bring the window back.

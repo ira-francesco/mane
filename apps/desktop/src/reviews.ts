@@ -3,6 +3,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   acceptBlock,
+  acceptFile,
   listChanges,
   rejectBlock,
   useOriginal,
@@ -101,6 +102,16 @@ export async function decideBlock(
       ? `Rejected in ${path}:\n${shown}${more}`
       : `Rejected a change in ${path}: the lines you removed are back.`,
   );
+}
+
+export function acceptWholeFile(
+  dataDir: string,
+  log: StepLog,
+  sessionId: string,
+  path: string,
+  blockIds: readonly string[],
+): Promise<void> {
+  return acceptFile(foldersOf(dataDir, log, sessionId), path, blockIds);
 }
 
 export async function useDiskFile(

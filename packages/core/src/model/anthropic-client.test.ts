@@ -123,6 +123,36 @@ describe("AnthropicModelClient", () => {
     await expect(model.send(request)).rejects.toThrow("could not be read");
   });
 
+  it.each([
+    [
+      200,
+      { data: [], has_more: false, first_id: null, last_id: null },
+      "valid",
+    ],
+    [
+      401,
+      { type: "error", error: { type: "authentication_error" } },
+      "rejected",
+    ],
+    [403, { type: "error", error: { type: "permission_error" } }, "unknown"],
+    [500, {}, "unknown"],
+  ])(
+    "checks a key without asking for text: %i",
+    async (status, body, result) => {
+      const network = fakeNetwork(status, body);
+      expect(await client(network.fetch).checkKey()).toBe(result);
+      expect(network.calls).toHaveLength(1);
+      expect(network.calls[0]?.url).toBe(
+        "https://api.anthropic.com/v1/models?limit=1",
+      );
+    },
+  );
+
+  it("cannot say if a key is valid without the network", async () => {
+    const offline = () => Promise.reject(new TypeError("fetch failed"));
+    expect(await client(offline).checkKey()).toBe("unknown");
+  });
+
   it("requires a key", () => {
     expect(() => new AnthropicModelClient("  ")).toThrow("missing");
   });

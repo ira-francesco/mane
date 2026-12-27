@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { describeOrigin, firstAddedLines, stepOf } from "./line-text";
+import {
+  describeOrigin,
+  firstAddedLines,
+  lineEndings,
+  linesOf,
+  placeBlocks,
+  stepOf,
+} from "./line-text";
 
 describe("firstAddedLines", () => {
   it("counts what the earlier blocks added and removed", () => {
@@ -32,4 +39,35 @@ describe("describeOrigin", () => {
     expect(describeOrigin(line, steps)).toBe(text);
     expect(stepOf(line)).toBe(step);
   });
+});
+
+describe("placeBlocks", () => {
+  const block = (startLine: number, removed: string[], added: string[]) => ({
+    id: String(startLine),
+    startLine,
+    removed,
+    added,
+    before: [],
+    after: [],
+  });
+  const blocks = [block(1, ["1"], ["one"]), block(3, [], ["new", "lines"])];
+
+  it("finds every block in the text", () => {
+    const lines = linesOf("\uFEFFone\r\n2\r\nnew\r\nlines\r\n3\r\n");
+    expect(placeBlocks(blocks, lines)?.map(({ line }) => line)).toEqual([1, 3]);
+  });
+
+  it("gives nothing if the text is another one", () => {
+    expect(placeBlocks(blocks, linesOf("one\n2\nnew\nother\n3\n"))).toBeNull();
+    expect(placeBlocks(blocks, linesOf("one"))).toBeNull();
+  });
+});
+
+it.each([
+  ["a", "LF"],
+  ["a\nb\n", "LF"],
+  ["a\r\nb\r\n", "CRLF"],
+  ["a\r\nb\n", "LF, CRLF"],
+])("names the line endings of %j", (content, name) => {
+  expect(lineEndings(content)).toBe(name);
 });

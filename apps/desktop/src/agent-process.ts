@@ -22,7 +22,12 @@ import {
   type ToAgentMessage,
 } from "@mane/shared";
 import { openProject, workingCopyDir } from "./projects.js";
-import { decideBlock, sessionChanges, useDiskFile } from "./reviews.js";
+import {
+  acceptWholeFile,
+  decideBlock,
+  sessionChanges,
+  useDiskFile,
+} from "./reviews.js";
 import { loadScriptedModel } from "./scripted-model.js";
 import {
   recoverSessions,
@@ -50,7 +55,11 @@ function send(message: FromAgentMessage): void {
   process.parentPort.postMessage(message);
 }
 
-type Request = Extract<ToAgentMessage, { requestId: string }>;
+type KeyCheckRequest = Extract<ToAgentMessage, { type: "check-api-key" }>;
+type Request = Exclude<
+  Extract<ToAgentMessage, { requestId: string }>,
+  KeyCheckRequest
+>;
 
 const logError = (message: string): void => {
   console.error(message);
@@ -135,6 +144,11 @@ async function answer(
       await decideBlock(data, log, sessionId, path, blockId, decision);
       return { type: "decided", requestId };
     }
+    case "accept-file": {
+      const { sessionId, path, blockIds } = request;
+      await acceptWholeFile(data, log, sessionId, path, blockIds);
+      return { type: "decided", requestId };
+    }
     case "use-disk-file":
       await useDiskFile(data, log, request.sessionId, request.path);
       return { type: "decided", requestId };
@@ -149,6 +163,7 @@ const FAILURES = {
   "preview-step": "step-failed",
   "list-changes": "review-failed",
   "decide-block": "review-failed",
+  "accept-file": "review-failed",
   "use-disk-file": "review-failed",
 } as const;
 
@@ -175,6 +190,15 @@ async function reply(request: Request, data: string): Promise<void> {
   }
 }
 
+/** Not in the queue: a slow network must not hold back the files. */
+async function checkKey({ requestId, apiKey }: KeyCheckRequest): Promise<void> {
+  // With a script the network is never used, whatever the key.
+  const result = fakeScript
+    ? "valid"
+    : await new AnthropicModelClient(apiKey).checkKey();
+  send({ type: "api-key-checked", requestId, result });
+}
+
 process.parentPort.on("message", ({ data }: { data: unknown }) => {
   const message = toAgentMessageSchema.safeParse(data);
   if (!message.success) {
@@ -188,6 +212,9 @@ process.parentPort.on("message", ({ data }: { data: unknown }) => {
       if (!fakeScript) {
         agent.model = new AnthropicModelClient(message.data.apiKey);
       }
+      break;
+    case "check-api-key":
+      void checkKey(message.data);
       break;
     case "send-message":
       void startTurn(message.data.sessionId, message.data.message, dataDir);

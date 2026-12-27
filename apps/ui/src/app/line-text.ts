@@ -45,3 +45,43 @@ export function describeOrigin(
   }
   return parts.join(", ");
 }
+
+/** Where a block is in the working copy. */
+export interface PlacedBlock {
+  block: ChangeBlock;
+  /** The line of its first added line, or where the removed ones were. */
+  line: number;
+}
+
+/**
+ * Finds the blocks in the text of the working copy. `null` if they do not
+ * describe that text: the two are read one after the other, and a file may
+ * change in between. A decision must never sit beside other lines.
+ */
+export function placeBlocks(
+  blocks: readonly ChangeBlock[],
+  lines: readonly string[],
+): PlacedBlock[] | null {
+  const first = firstAddedLines(blocks);
+  const placed = blocks.map((block, index) => ({
+    block,
+    line: first[index] ?? 1,
+  }));
+  const isThere = placed.every(({ block, line }) =>
+    block.added.every((text, index) => lines[line - 1 + index] === text),
+  );
+  return isThere ? placed : null;
+}
+
+/** The lines of a file, as the blocks count them. */
+export function linesOf(content: string): string[] {
+  return content.replace(/^\uFEFF/, "").split(/\r?\n/);
+}
+
+/** The line endings of a file, as shown in the status bar. */
+export function lineEndings(content: string): "LF" | "CRLF" | "LF, CRLF" {
+  const all = content.match(/\r?\n/g) ?? [];
+  const windows = all.filter((ending) => ending === "\r\n").length;
+  if (windows === 0) return "LF";
+  return windows === all.length ? "CRLF" : "LF, CRLF";
+}

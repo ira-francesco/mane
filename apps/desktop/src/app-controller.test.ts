@@ -24,8 +24,21 @@ const crypto: KeyCrypto = {
 
 class FakeChild extends EventEmitter implements AgentChild {
   readonly sent: unknown[] = [];
+  /** What the API says of a key. */
+  keyCheck = "valid";
   postMessage(message: unknown): void {
-    this.sent.push(message);
+    const data = toAgentMessageSchema.parse(message);
+    if (data.type !== "check-api-key") {
+      this.sent.push(message);
+      return;
+    }
+    setImmediate(() => {
+      this.emit("message", {
+        type: "api-key-checked",
+        requestId: data.requestId,
+        result: this.keyCheck,
+      });
+    });
   }
   kill(): void {
     this.sent.length = 0;
@@ -115,7 +128,9 @@ describe("the API key", () => {
 
   it("stays in memory only where it cannot be protected", async () => {
     await writeFile(file, "an older key");
-    const { controller } = setup({ isPlainText: true });
+    const { controller, ready } = setup({ isPlainText: true });
+    await controller.start();
+    ready();
     expect(await controller.setApiKey(KEY)).toEqual({ error: null });
     expect(controller.state.apiKey).toBe("memory");
     await expect(readFile(file)).rejects.toThrow();
@@ -132,6 +147,33 @@ describe("the API key", () => {
     expect(await controller.setApiKey(KEY)).toEqual({ error: "key-not-saved" });
     expect(controller.state.apiKey).toBe("memory");
     expect(visible()).not.toContain(KEY);
+  });
+
+  it("is not kept if the API rejects it, and the old one stays", async () => {
+    const { controller, keys, children, ready, visible } = setup();
+    await controller.start();
+    ready();
+    await controller.setApiKey(KEY);
+    const child = children[0];
+    if (child) child.keyCheck = "rejected";
+    expect(await controller.setApiKey("sk-test-WRONG-0123")).toEqual({
+      error: "key-rejected",
+    });
+    expect(keys.key).toBe(KEY);
+    expect(child?.sent).toEqual([keyMessage]);
+    expect(visible()).not.toContain("WRONG");
+  });
+
+  it("is kept if it cannot be checked, and the user is told", async () => {
+    const { controller, children, ready } = setup();
+    await controller.start();
+    ready();
+    const child = children[0];
+    if (child) child.keyCheck = "unknown";
+    expect(await controller.setApiKey(KEY)).toEqual({
+      error: "key-not-checked",
+    });
+    expect(controller.state.apiKey).toBe("saved");
   });
 
   it("is asked again if the saved one cannot be decrypted", async () => {

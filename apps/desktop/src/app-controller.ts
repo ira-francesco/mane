@@ -98,10 +98,19 @@ export class AppController {
   }
 
   async setApiKey(key: string): Promise<CommandResult> {
+    const check = await this.#agent.request({
+      type: "check-api-key",
+      apiKey: key,
+    });
+    const result = check.type === "api-key-checked" ? check.result : "unknown";
+    // The key already there, if any, stays.
+    if (result === "rejected") return { error: "key-rejected" };
     const saved = await this.#options.keys.set(key);
     this.#sendKey();
     this.#publish();
-    return { error: saved ? null : "key-not-saved" };
+    if (!saved) return { error: "key-not-saved" };
+    // Without the network the key is kept, but the user is told.
+    return { error: result === "valid" ? null : "key-not-checked" };
   }
 
   async openFolder(discardChanges: boolean): Promise<CommandResult> {
@@ -319,6 +328,15 @@ export class AppController {
       path,
       blockId,
       decision,
+    }));
+  }
+
+  acceptFile(path: string, blockIds: string[]): Promise<CommandResult> {
+    return this.#review((sessionId) => ({
+      type: "accept-file",
+      sessionId,
+      path,
+      blockIds,
     }));
   }
 

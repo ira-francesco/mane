@@ -63,6 +63,7 @@ export {
   AnthropicModelClient,
   ModelError,
   type AnthropicClientOptions,
+  type KeyCheck,
 } from "./model/anthropic-client.js";
 export {
   listFiles,
@@ -71,6 +72,7 @@ export {
 } from "./project-files.js";
 export {
   acceptBlock,
+  acceptFile,
   BlockNotFoundError,
   ConflictError,
   listChanges,

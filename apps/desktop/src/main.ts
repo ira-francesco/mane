@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import {
+  acceptFileArgumentsSchema,
   answerCloseArgumentsSchema,
   APP_NAME,
   decideBlockArgumentsSchema,
@@ -258,6 +259,9 @@ async function start(): Promise<void> {
     decideBlockArgumentsSchema,
     (path, blockId, decision) =>
       controller.decideBlock(path, blockId, decision),
+  );
+  handle(IPC.acceptFile, acceptFileArgumentsSchema, (path, blockIds) =>
+    controller.acceptFile(path, blockIds),
   );
   handle(IPC.useDiskFile, useDiskFileArgumentsSchema, (path) =>
     controller.useDiskFile(path),

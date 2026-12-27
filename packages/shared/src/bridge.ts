@@ -9,10 +9,7 @@ import {
 export const agentStatusSchema = z.enum(["starting", "running", "crashed"]);
 export type AgentStatus = z.infer<typeof agentStatusSchema>;
 
-/**
- * An API key as typed by the user. Only its shape is checked: trying it would
- * need a paid request to the model.
- */
+/** An API key as typed by the user. Only its shape is checked here. */
 export const apiKeySchema = z.string().trim().min(10).max(500).regex(/^\S+$/);
 
 export const projectSchema = z.strictObject({
@@ -87,6 +84,8 @@ export const commandErrorSchema = z.enum([
   "folder-overlaps",
   "folder-failed",
   "key-not-saved",
+  "key-rejected",
+  "key-not-checked",
   "no-project",
   "files-failed",
   "file-failed",
@@ -201,6 +200,9 @@ export type ChangeList = z.infer<typeof changeListSchema>;
 export const decisionSchema = z.enum(["accept", "reject"]);
 export type Decision = z.infer<typeof decisionSchema>;
 
+export const blockIdSchema = z.string().min(1).max(64);
+export const blockIdsSchema = z.array(blockIdSchema).min(1).max(100_000);
+
 /** A path inside the opened folder. Whether it is allowed is checked later. */
 export const relativePathSchema = z.string().min(1).max(4096);
 
@@ -218,6 +220,7 @@ export const IPC = {
   cancelTurn: "app:cancel-turn",
   listChanges: "app:list-changes",
   decideBlock: "app:decide-block",
+  acceptFile: "app:accept-file",
   useDiskFile: "app:use-disk-file",
   answerClose: "app:answer-close",
   state: "app:state",
@@ -237,8 +240,12 @@ export const answerCloseArgumentsSchema = z.tuple([z.boolean()]);
 export const openFolderArgumentsSchema = z.tuple([z.boolean()]);
 export const decideBlockArgumentsSchema = z.tuple([
   relativePathSchema,
-  z.string().min(1).max(64),
+  blockIdSchema,
   decisionSchema,
+]);
+export const acceptFileArgumentsSchema = z.tuple([
+  relativePathSchema,
+  blockIdsSchema,
 ]);
 export const useDiskFileArgumentsSchema = z.tuple([relativePathSchema]);
 
@@ -264,6 +271,7 @@ export interface PreloadApi {
     blockId: string,
     decision: Decision,
   ): Promise<unknown>;
+  acceptFile(path: string, blockIds: string[]): Promise<unknown>;
   useDiskFile(path: string): Promise<unknown>;
   answerClose(close: boolean): Promise<unknown>;
   /** Returns a function that removes the listener. */
@@ -274,6 +282,7 @@ export interface PreloadApi {
 export interface AppBridge {
   getState(): Promise<AppState>;
   restartAgent(): Promise<void>;
+  /** Asks the API about the key: a rejected one is not kept. */
   setApiKey(apiKey: string): Promise<CommandResult>;
   /**
    * Refused with `unreviewed-changes` if some are waiting, unless the user
@@ -301,6 +310,8 @@ export interface AppBridge {
     blockId: string,
     decision: Decision,
   ): Promise<CommandResult>;
+  /** Accepts a whole file, if its blocks are still those the user was shown. */
+  acceptFile(path: string, blockIds: string[]): Promise<CommandResult>;
   /** Drops the changes of the agent to a file changed outside the app. */
   useDiskFile(path: string): Promise<CommandResult>;
   /** The answer of the user to the question asked before closing. */

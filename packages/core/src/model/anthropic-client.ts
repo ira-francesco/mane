@@ -13,6 +13,11 @@ export class ModelError extends Error {
   override readonly name = "ModelError";
 }
 
+/** `unknown`: the API could not be asked, or it gave another answer. */
+export type KeyCheck = "valid" | "rejected" | "unknown";
+
+const KEY_CHECK_MS = 10_000;
+
 export interface AnthropicClientOptions {
   /** Replaces the network in the tests. */
   fetch?: typeof fetch;
@@ -58,6 +63,21 @@ export class AnthropicModelClient implements ModelClient {
       return parseModelResponse(response);
     } catch {
       throw new ModelError("The model sent a response that could not be read.");
+    }
+  }
+
+  /** Asks for the list of models: a request that generates no text. */
+  async checkKey(): Promise<KeyCheck> {
+    try {
+      await this.#client.models.list(
+        { limit: 1 },
+        { maxRetries: 0, timeout: KEY_CHECK_MS },
+      );
+      return "valid";
+    } catch (error) {
+      return error instanceof Anthropic.AuthenticationError
+        ? "rejected"
+        : "unknown";
     }
   }
 

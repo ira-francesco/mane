@@ -3,32 +3,45 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
+  output,
   signal,
   untracked,
+  viewChild,
 } from "@angular/core";
-import type {
-  CommandError,
-  CommandResult,
-  Decision,
-  FileChange,
-  FileContentResult,
-  ItemChange,
-  Project,
-  StepContextResult,
-  StepPreviewResult,
-  StepSummary,
-  Turn,
+import {
+  APP_NAME,
+  type AppState,
+  type CommandError,
+  type CommandResult,
+  type Decision,
+  type FileChange,
+  type FileContentResult,
+  type ItemChange,
+  type Project,
+  type StepContextResult,
+  type StepPreviewResult,
 } from "@mane/shared";
 import { APP_BRIDGE } from "./app-bridge";
-import { ChangeView } from "./change-view";
-import { CodeEditor } from "./code-editor";
+import { ChangeNotices } from "./change-notices";
+import { CodeEditor, type Caret } from "./code-editor";
 import { ContextPanel } from "./context-panel";
 import { FileTree } from "./file-tree";
-import { describeOrigin, stepOf } from "./line-text";
+import { formatCost } from "./format-cost";
+import { KeySettings } from "./key-settings";
+import {
+  describeOrigin,
+  lineEndings,
+  linesOf,
+  placeBlocks,
+  stepOf,
+} from "./line-text";
 import { requestText } from "./request-text";
+import { ResizeHandle } from "./resize-handle";
 import { StepList } from "./step-list";
+import { Strands } from "./strands";
 import { STRINGS } from "./strings";
 import { visibleText } from "./visible-text";
 
@@ -37,158 +50,278 @@ interface OpenedFile {
   result: FileContentResult;
 }
 
-/** The three panels of an opened folder. */
+/**
+ * An opened folder: files and conversation, the code, and what the model was
+ * given. The last one takes space only for a line of the agent, or a step.
+ */
 @Component({
   selector: "app-workspace",
-  imports: [ChangeView, CodeEditor, ContextPanel, FileTree, StepList],
+  imports: [
+    ChangeNotices,
+    CodeEditor,
+    ContextPanel,
+    FileTree,
+    KeySettings,
+    ResizeHandle,
+    StepList,
+    Strands,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    "[class.open]": "selectedStep() !== null",
+    "[style.--left.px]": "leftWidth()",
+    "[style.--right.px]": "rightWidth()",
+  },
   template: `
-    <aside>
-      <section [attr.aria-label]="strings.files">
-        <h2>{{ strings.files }}</h2>
+    <aside class="left" id="side" [class.shown]="sideShown()">
+      <header>
+        <h1>{{ appName }}</h1>
+        <button
+          class="btn bare cut"
+          type="button"
+          [title]="strings.openAnother"
+          [attr.aria-label]="
+            visible(project().name) + ', ' + strings.openAnother
+          "
+          [disabled]="!canOpen()"
+          (click)="openFolder.emit()"
+        >
+          {{ opening() ? strings.opening : visible(project().name) }}
+        </button>
+        <span class="grow"></span>
+        <button class="btn bare" type="button" popovertarget="settings">
+          {{ strings.appSettings }}
+        </button>
+      </header>
+      <div
+        #settings
+        id="settings"
+        popover
+        [attr.aria-label]="strings.appSettings"
+      >
+        <h2>{{ strings.apiKeyLabel }}</h2>
+        <app-key-settings
+          [apiKey]="state().apiKey"
+          (saved)="sendError.set(null)"
+        />
+        <h2>{{ strings.openedFolder }}</h2>
+        <dl>
+          <dt>{{ strings.copiedFiles }}</dt>
+          <dd>{{ project().copiedFiles }}</dd>
+          <dt>{{ strings.skippedItems }}</dt>
+          <dd>{{ project().skippedItems }}</dd>
+        </dl>
+      </div>
+      <section class="files scroll" [attr.aria-label]="strings.files">
         @if (listError(); as code) {
-          <p role="alert">{{ strings.errors[code] }}</p>
-        }
-        @if (changes().length > 0) {
-          <h3>{{ strings.toReview }} ({{ changes().length }})</h3>
-          <ul [attr.aria-label]="strings.toReview">
-            @for (change of changes(); track change.path) {
-              <li>
-                <button type="button" (click)="openFile(change.path)">
-                  {{ visible(change.path) }}
-                </button>
-              </li>
-            }
-          </ul>
+          <p class="notice" role="alert">{{ strings.errors[code] }}</p>
         }
         @for (id of [projectId()]; track id) {
           <app-file-tree
             [files]="files()"
+            [changes]="changes()"
             [selected]="selected()"
             (openFile)="openFile($event)"
           />
         }
       </section>
-      <section [attr.aria-label]="strings.steps">
-        <h2>{{ strings.steps }}</h2>
+      <section class="talk" [attr.aria-label]="strings.conversation">
         <app-step-list
+          class="scroll"
           [steps]="steps()"
           [selected]="selectedStep()"
           (choose)="chooseStep($event)"
         />
+        @if (turnProblem(); as text) {
+          <p class="notice" role="alert">{{ text }}</p>
+        }
+        @if (sendError(); as code) {
+          <div class="notice" role="alert">
+            <p>{{ strings.errors[code] }}</p>
+            @if (code === "key-missing") {
+              <button class="btn" type="button" (click)="askKey()">
+                {{ strings.addKey }}
+              </button>
+            }
+          </div>
+        }
+        <form (submit)="send($event, message)">
+          <textarea
+            #message
+            rows="2"
+            [attr.aria-label]="strings.messageLabel"
+            [placeholder]="strings.messagePlaceholder"
+          ></textarea>
+          <div>
+            <span class="grow muted cut" role="log">{{ turnText() }}</span>
+            @if (turn()?.status === "running") {
+              <button class="btn" type="button" (click)="cancel()">
+                {{ strings.cancelTurn }}
+              </button>
+            } @else {
+              <button class="btn main" type="submit" [disabled]="!canSend()">
+                {{ strings.send }}
+              </button>
+            }
+          </div>
+        </form>
       </section>
     </aside>
+    <app-resize-handle
+      class="left-handle"
+      panel="left"
+      [label]="strings.resizeFiles"
+      [(size)]="leftWidth"
+    />
 
     <main>
+      <div class="tabs">
+        <button
+          class="btn bare side-button"
+          type="button"
+          aria-controls="side"
+          [attr.aria-expanded]="sideShown()"
+          (click)="sideShown.set(!sideShown())"
+        >
+          {{ strings.files }}
+        </button>
+        <div class="tab-list scroll">
+          @for (path of tabs(); track path) {
+            <div class="tab" [class.on]="!rawRequest() && path === selected()">
+              <button
+                type="button"
+                [title]="visible(path)"
+                [attr.aria-current]="
+                  !rawRequest() && path === selected() ? 'true' : null
+                "
+                (click)="openFile(path)"
+              >
+                {{ tabName(path) }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-label]="strings.close + ' ' + visible(path)"
+                (click)="closeTab(path)"
+              >
+                ×
+              </button>
+            </div>
+          }
+          @if (rawRequest(); as raw) {
+            <div class="tab on">
+              <button type="button" aria-current="true">
+                {{ raw.isPreview ? strings.previewOf : strings.rawRequestOf }}
+                {{ raw.step }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-label]="strings.closeRequest"
+                (click)="rawOpen.set(false)"
+              >
+                ×
+              </button>
+            </div>
+          }
+        </div>
+        @if (!rawRequest() && placed().length > 0 && !change()?.conflict) {
+          <button
+            class="btn accept-all"
+            type="button"
+            [disabled]="busy()"
+            (click)="acceptAll()"
+          >
+            {{ strings.acceptAll }}
+          </button>
+        }
+      </div>
       <div class="code">
         @if (rawRequest(); as raw) {
-          <header>
-            <h2>
-              {{ raw.isPreview ? strings.previewOf : strings.rawRequestOf }}
-              {{ raw.step }}
-            </h2>
-            <button type="button" (click)="rawOpen.set(false)">
-              {{ strings.closeRequest }}
-            </button>
-          </header>
           @if (raw.error; as code) {
-            <p role="alert">{{ strings.errors[code] }}</p>
+            <p class="notice" role="alert">{{ strings.errors[code] }}</p>
           } @else if (raw.text !== null) {
             <app-code-editor
               path="request.txt"
               [content]="raw.text"
               [wrap]="true"
+              (caretMoved)="caret.set($event)"
+              (language)="language.set($event)"
             />
           }
-        } @else if (selected(); as path) {
-          <header>
-            <h2>{{ visible(path) }}</h2>
-            @if (change()) {
-              <button
-                type="button"
-                [attr.aria-pressed]="!wholeFile()"
-                (click)="wholeFile.set(false)"
-              >
-                {{ strings.changesView }}
-              </button>
-              <button
-                type="button"
-                [attr.aria-pressed]="wholeFile()"
-                (click)="wholeFile.set(true)"
-              >
-                {{ strings.fileView }}
-              </button>
-            }
-          </header>
+        } @else if (selected() !== null) {
           @if (reviewError(); as code) {
-            <p role="alert">{{ strings.errors[code] }}</p>
+            <p class="notice" role="alert">{{ strings.errors[code] }}</p>
           }
-          @if (originText(); as text) {
-            <p class="origin" aria-live="polite">
-              {{ strings.line }} {{ chosenLine() }}: {{ text }}
-            </p>
-          }
-          @if (change() && !wholeFile()) {
-            @for (current of [change()!]; track current.path) {
-              <app-change-view
-                [change]="current"
-                [disabled]="deciding() || turn()?.status === 'running'"
-                (decide)="decide(current.path, $event.blockId, $event.decision)"
-                (useDisk)="useDisk(current.path)"
-                [chosenLine]="chosenLine()"
-                (chooseLine)="chosenLine.set($event)"
+          @if (change(); as current) {
+            @for (one of [current]; track one.path) {
+              <app-change-notices
+                [change]="one"
+                [disabled]="busy()"
+                (useDisk)="useDisk(one.path)"
               />
             }
-          } @else if (opened(); as file) {
+          }
+          @if (opened(); as file) {
             @switch (file.result.kind) {
               @case ("text") {
                 <app-code-editor
                   [path]="file.path"
                   [content]="file.result.content"
+                  [blocks]="placed()"
+                  [disabled]="busy()"
+                  [canAccept]="!change()?.conflict"
+                  [chosenLine]="chosenLine()"
                   (chooseLine)="chosenLine.set($event)"
+                  (caretMoved)="caret.set($event)"
+                  (language)="language.set($event)"
+                  (chosenAt)="chosenAt.set($event)"
+                  (decide)="decide(file.path, $event.blockId, $event.decision)"
                 />
               }
               @case ("binary") {
-                <p>{{ strings.binaryFile }}</p>
+                <p class="empty">{{ strings.binaryFile }}</p>
               }
               @case ("error") {
-                <p role="alert">{{ strings.errors[file.result.error] }}</p>
+                <p class="notice" role="alert">
+                  {{ strings.errors[file.result.error] }}
+                </p>
               }
             }
           }
         } @else {
-          <p>{{ strings.chooseFile }}</p>
+          <p class="empty muted">{{ strings.chooseFile }}</p>
         }
       </div>
-      @if (turn(); as current) {
-        <p class="turn" role="log">
-          {{ strings.turn[current.status] }} {{ current.message }}
-        </p>
-      }
-      @if (sendError(); as code) {
-        <p role="alert">{{ strings.errors[code] }}</p>
-      }
-      <form (submit)="send($event, message)">
-        <textarea
-          #message
-          rows="3"
-          [attr.aria-label]="strings.messageLabel"
-          [placeholder]="strings.messagePlaceholder"
-        ></textarea>
-        @if (turn()?.status === "running") {
-          <button type="button" (click)="cancel()">
-            {{ strings.cancelTurn }}
-          </button>
-        } @else {
-          <button type="submit" [disabled]="!canSend()">
-            {{ strings.send }}
-          </button>
+      <footer>
+        <span class="grow cut said" aria-live="polite">{{ caretText() }}</span>
+        @if (fileInfo(); as info) {
+          <span
+            >{{ strings.lineShort }} {{ caret().line }},
+            {{ strings.columnShort }} {{ caret().column }}</span
+          >
+          @if (info.endings) {
+            <span class="wide">{{ info.endings }}</span>
+          }
+          <span class="wide">{{ language() }}</span>
         }
-      </form>
+        <span
+          class="agent"
+          role="status"
+          [class.running]="state().agent === 'running'"
+          >{{ strings.agentStatus[state().agent] }}</span
+        >
+      </footer>
     </main>
 
-    <aside [attr.aria-label]="strings.context">
-      <h2>{{ strings.context }}</h2>
+    @if (selectedStep() !== null) {
+      <app-strands [from]="rawRequest() ? null : chosenAt()" [panel]="panel" />
+    }
+    <app-resize-handle
+      class="right-handle"
+      panel="right"
+      [label]="strings.resizeContext"
+      [(size)]="rightWidth"
+    />
+    <aside #panel class="given" [attr.aria-label]="strings.context">
       @if (context(); as result) {
         @if (result.kind === "context") {
           <app-context-panel
@@ -196,115 +329,275 @@ interface OpenedFile {
             [steps]="steps()"
             [rawOpen]="rawOpen()"
             (toggleRaw)="rawOpen.set(!rawOpen())"
+            (closed)="closeContext()"
             [changes]="itemChanges()"
             (changeItem)="changeItem($event.itemId, $event.change)"
             (resetChanges)="setItemChanges(noChanges)"
           />
         } @else {
-          <p role="alert">{{ strings.errors[result.error] }}</p>
+          <p class="notice" role="alert">{{ strings.errors[result.error] }}</p>
         }
-      } @else if (selectedStep() === null) {
-        <p>{{ strings.noContext }}</p>
       }
     </aside>
   `,
   styles: `
     :host {
+      position: relative;
       display: grid;
-      grid-template-columns: 20rem minmax(0, 1fr) 22rem;
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: var(--left) 5px minmax(0, 1fr);
       min-height: 0;
-      border-top: 1px solid #ccc;
     }
-    h2 {
-      margin: 0;
-      padding: 0.5rem;
-      font-size: 0.85rem;
+    :host(.open) {
+      grid-template-columns:
+        var(--left) 5px minmax(0, 1fr) 72px
+        5px var(--right);
     }
-    p {
-      padding: 0 0.5rem;
+    :host(:not(.open)) :is(.right-handle, .given) {
+      display: none;
     }
     aside,
     main {
       display: flex;
       flex-direction: column;
+      min-width: 0;
       min-height: 0;
     }
-    aside:first-child {
-      border-right: 1px solid #ccc;
-    }
-    aside:last-child {
-      border-left: 1px solid #ccc;
-    }
-    section:first-child {
+    .grow {
       flex: 1;
-      min-height: 0;
-      overflow: auto;
+      min-width: 0;
     }
-    section:last-child {
-      flex: 1;
-      min-height: 0;
-      overflow: auto;
-      border-top: 1px solid #ccc;
-    }
-    h3 {
-      margin: 0;
-      padding: 0.25rem 0.5rem;
-      font-size: 0.8rem;
-    }
-    ul {
-      margin: 0 0 0.5rem;
-      padding: 0 0 0.5rem;
-      list-style: none;
-      border-bottom: 1px solid #ccc;
-    }
-    li button {
-      width: 100%;
-      border: 0;
-      background: none;
-      font: inherit;
-      text-align: left;
-      overflow-wrap: anywhere;
-      cursor: pointer;
-    }
-    .origin {
-      margin: 0;
-      padding: 0.25rem 0.5rem;
-      background: #f4f4f4;
-      font-size: 0.85rem;
-    }
-    header {
+
+    .left > header {
       display: flex;
+      flex: none;
       align-items: center;
-      gap: 0.5rem;
+      gap: 4px;
+      height: 36px;
+      padding: 0 6px 0 14px;
     }
-    button[aria-pressed="true"] {
-      background: #dbe7ff;
+    h1 {
+      margin-right: 4px;
+      font-size: 17px;
+      font-weight: 600;
     }
-    .code {
+    #settings {
+      inset: 40px auto auto 12px;
+      width: 320px;
+      margin: 0;
+      padding: 14px;
+      border: 1px solid var(--edge);
+      border-radius: 3px;
+      background: var(--panel);
+      color: var(--ink);
+    }
+    h2 {
+      margin-bottom: 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    app-key-settings + h2 {
+      margin-top: 16px;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      margin: 0;
+    }
+    dd {
+      margin: 0;
+    }
+    .files {
       flex: 1;
-      min-height: 0;
+      padding-bottom: 8px;
+    }
+    .talk {
       display: flex;
+      flex: 1.35;
       flex-direction: column;
+      min-height: 0;
+      border-top: 1px solid var(--rule);
+    }
+    app-step-list {
+      flex: 1;
+    }
+    .talk .notice {
+      flex: none;
+      max-height: 40%;
+      overflow: auto;
+      border-top: 1px solid var(--rule);
+      border-bottom: 0;
+      overflow-wrap: anywhere;
     }
     form {
-      display: flex;
-      gap: 0.5rem;
-      padding: 0.5rem;
-      border-top: 1px solid #ccc;
+      flex: none;
+      margin: 8px;
+      border: 1px solid var(--edge);
+      border-radius: 3px;
+      background: var(--raised);
+    }
+    form:focus-within {
+      outline: 2px solid var(--focus);
+      outline-offset: -1px;
     }
     textarea {
-      flex: 1;
+      display: block;
+      width: 100%;
+      padding: 8px 10px 0;
+      border: 0;
+      outline: 0;
+      background: none;
       resize: none;
-      font: inherit;
+    }
+    form div {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 4px 4px 10px;
+    }
+
+    main {
+      background: var(--code);
+    }
+    .tabs {
+      display: flex;
+      flex: none;
+      align-items: center;
+      height: 36px;
+      background: var(--ground);
+    }
+    .side-button {
+      display: none;
+      margin: 0 4px;
+    }
+    .tab-list {
+      display: flex;
+      flex: 1;
+      align-self: stretch;
+      min-width: 0;
+      overflow-y: hidden;
+    }
+    .tab {
+      display: flex;
+      flex: none;
+      border-right: 1px solid var(--rule);
+      color: var(--muted);
+    }
+    .tab button {
+      height: 100%;
+      border: 0;
+      background: none;
+      white-space: pre;
+      cursor: pointer;
+    }
+    .tab button:first-child {
+      padding: 0 4px 0 14px;
+    }
+    .tab button:last-child {
+      width: 26px;
+      padding: 0;
+    }
+    .tab button:hover {
+      color: var(--ink);
+    }
+    .tab.on {
+      background: var(--code);
+      box-shadow: inset 0 2px 0 var(--ink);
+      color: var(--ink);
+    }
+    .accept-all {
+      flex: none;
+      margin: 0 10px;
+    }
+    .code {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .empty {
+      padding: 14px;
+    }
+    footer {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 18px;
+      height: 24px;
+      padding: 0 12px;
+      border-top: 1px solid var(--rule);
+      background: var(--ground);
+      color: var(--muted);
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+    .said {
+      color: var(--ink);
+    }
+    .agent.running::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--add);
+    }
+
+    /* Files and conversation open over the code. */
+    @media (max-width: 960px) {
+      :host {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      :host(.open) {
+        grid-template-columns:
+          minmax(0, 1fr) 44px
+          5px min(var(--right), 45vw);
+      }
+      .side-button {
+        display: block;
+      }
+      .left {
+        display: none;
+        position: absolute;
+        inset: 36px auto 0 0;
+        z-index: 4;
+        width: 280px;
+        border-right: 2px solid var(--edge);
+        background: var(--ground);
+      }
+      .left.shown {
+        display: flex;
+      }
+      .left-handle,
+      .wide {
+        display: none;
+      }
     }
   `,
 })
 export class Workspace {
   readonly project = input.required<Project>();
-  readonly steps = input.required<StepSummary[]>();
-  readonly turn = input.required<Turn | null>();
-  /** False while the agent cannot take a message. */
-  readonly canSend = input.required<boolean>();
+  readonly state = input.required<AppState>();
+  readonly opening = input.required<boolean>();
+  readonly canOpen = input.required<boolean>();
+  /** Another folder. */
+  readonly openFolder = output();
+  protected readonly appName = APP_NAME;
+  protected readonly steps = computed(() => this.state().steps);
+  protected readonly turn = computed(() => this.state().turn);
+  /** Without a key it can be tried: the answer says what is missing. */
+  protected readonly canSend = computed(() => this.state().agent === "running");
+  protected readonly leftWidth = signal(272);
+  protected readonly rightWidth = signal(304);
+  /** Only for a small window, where the left panel is over the code. */
+  protected readonly sideShown = signal(false);
+  protected readonly caret = signal<Caret>({ line: 1, column: 1 });
+  protected readonly language = signal("");
+  /** Where the chosen line is on the screen. */
+  protected readonly chosenAt = signal<number | null>(null);
+  /** The open files, in the order they were opened. */
+  protected readonly tabs = signal<string[]>([]);
   protected readonly sendError = signal<CommandError | null>(null);
   /** Changes when the agent may have changed some files. */
   protected readonly revision = computed(
@@ -324,20 +617,47 @@ export class Workspace {
   protected readonly change = computed(() =>
     this.changes().find((change) => change.path === this.selected()),
   );
-  protected readonly wholeFile = signal(false);
+  /** Its blocks, once the text on the screen is the one they describe. */
+  protected readonly placed = computed(() => {
+    const file = this.opened();
+    const change = this.change();
+    if (!change || file?.path !== change.path || file.result.kind !== "text") {
+      return [];
+    }
+    return placeBlocks(change.blocks, linesOf(file.result.content)) ?? [];
+  });
   /** The line of the selected file whose origin is shown, from 1. */
   protected readonly chosenLine = signal<number | null>(null);
-  readonly #origin = computed(() => {
-    const line = this.chosenLine();
-    const file = this.opened();
-    if (line === null || file?.result.kind !== "text") return null;
-    // The empty line after the last one has no origin.
-    return file.result.origins[line - 1] ?? null;
+  readonly #origin = computed(() => this.#originOf(this.chosenLine()));
+  /** Who wrote the line of the caret. */
+  protected readonly caretText = computed(() => {
+    if (this.rawOpen()) return "";
+    const { line } = this.caret();
+    const origin = this.#originOf(line);
+    if (!origin) return "";
+    const text = describeOrigin(origin, this.steps());
+    return `${STRINGS.line} ${String(line)}: ${text}`;
   });
-  protected readonly originText = computed(() => {
-    const origin = this.#origin();
-    return origin && describeOrigin(origin, this.steps());
+  protected readonly fileInfo = computed(() => {
+    if (this.rawRequest()) return { endings: "" };
+    const result = this.opened()?.result;
+    return result?.kind === "text"
+      ? { endings: lineEndings(result.content) }
+      : null;
   });
+  /** How the last turn went, with what it cost. */
+  protected readonly turnText = computed(() => {
+    const turn = this.turn();
+    if (!turn) return "";
+    const steps = this.steps();
+    const first = steps.findLastIndex((step) => step.prompt !== null);
+    const cost = steps
+      .slice(Math.max(0, first))
+      .reduce((sum, step) => sum + (step.costUsd ?? 0), 0);
+    const text = STRINGS.turn[turn.status];
+    return cost > 0 ? `${text}, ${formatCost(cost)}` : text;
+  });
+  protected readonly turnProblem = computed(() => this.turn()?.message ?? "");
   /** The step chosen in the list, or left from the last line chosen. */
   readonly #pickedStep = signal<string | null>(null);
   protected readonly selectedStep = computed(() => {
@@ -382,6 +702,11 @@ export class Workspace {
     return id === null ? null : `${id} ${status ?? ""}`;
   });
   protected readonly deciding = signal(false);
+  protected readonly busy = computed(
+    () => this.deciding() || this.turn()?.status === "running",
+  );
+  protected readonly settings =
+    viewChild.required<ElementRef<HTMLElement>>("settings");
   protected readonly reviewError = signal<CommandError | null>(null);
   readonly #bridge = inject(APP_BRIDGE);
 
@@ -409,6 +734,48 @@ export class Workspace {
         if (revision > 0) void this.#refresh(this.projectId());
       });
     });
+  }
+
+  #originOf(line: number | null) {
+    const result = this.opened()?.result;
+    if (line === null || result?.kind !== "text") return null;
+    // The empty line after the last one has no origin.
+    return result.origins[line - 1] ?? null;
+  }
+
+  /** The name of the file, or its whole path if two tabs would look alike. */
+  protected tabName(path: string): string {
+    const nameOf = (one: string) => one.split("/").at(-1) ?? one;
+    const alike = this.tabs().filter((one) => nameOf(one) === nameOf(path));
+    return visibleText(alike.length > 1 ? path : nameOf(path));
+  }
+
+  protected closeTab(path: string): void {
+    const index = this.tabs().indexOf(path);
+    const left = this.tabs().filter((one) => one !== path);
+    this.tabs.set(left);
+    if (path !== this.selected()) return;
+    const next = left[Math.min(index, left.length - 1)];
+    if (next !== undefined) {
+      this.openFile(next);
+      return;
+    }
+    this.#leaveLine();
+    this.selected.set(null);
+    this.opened.set(null);
+  }
+
+  protected closeContext(): void {
+    this.rawOpen.set(false);
+    this.chosenLine.set(null);
+    this.#pickedStep.set(null);
+  }
+
+  /** Opens the settings on the field of the key. */
+  protected askKey(): void {
+    const settings = this.settings().nativeElement;
+    settings.showPopover();
+    settings.querySelector("input")?.focus();
   }
 
   protected chooseStep(id: string): void {
@@ -440,9 +807,10 @@ export class Workspace {
     if (path !== this.selected()) {
       this.#leaveLine();
       this.opened.set(null);
-      this.wholeFile.set(false);
       this.reviewError.set(null);
     }
+    this.sideShown.set(false);
+    if (!this.tabs().includes(path)) this.tabs.set([...this.tabs(), path]);
     this.selected.set(path);
     void this.#read(path, this.projectId());
   }
@@ -475,6 +843,14 @@ export class Workspace {
 
   protected decide(path: string, blockId: string, decision: Decision): void {
     void this.#review(() => this.#bridge.decideBlock(path, blockId, decision));
+  }
+
+  /** Exactly the blocks on the screen: if there are others, none is taken. */
+  protected acceptAll(): void {
+    const path = this.selected();
+    const ids = this.placed().map(({ block }) => block.id);
+    if (path === null || ids.length === 0) return;
+    void this.#review(() => this.#bridge.acceptFile(path, ids));
   }
 
   protected useDisk(path: string): void {
@@ -528,8 +904,10 @@ export class Workspace {
   async #load(id: string): Promise<void> {
     this.files.set([]);
     this.listError.set(null);
+    this.tabs.set([]);
     this.selected.set(null);
     this.opened.set(null);
+    this.sendError.set(null);
     this.chosenLine.set(null);
     this.#pickedStep.set(null);
     this.#drafts.set(new Map());

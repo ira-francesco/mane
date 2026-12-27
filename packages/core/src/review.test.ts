@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   acceptBlock,
+  acceptFile,
   BlockNotFoundError,
   changeBlocks,
   ConflictError,
@@ -165,6 +166,81 @@ describe("acceptBlock", () => {
     await expect(acceptBlock(folders, "src/a.ts", id)).rejects.toThrow(
       ConflictError,
     );
+  });
+});
+
+describe("acceptFile", () => {
+  it("writes every block at once, byte for byte", async () => {
+    await acceptFile(folders, "src/a.ts", await blockIds());
+    expect(await read("original")).toBe(AFTER);
+    expect(await listChanges(folders)).toEqual([]);
+  });
+
+  it("writes nothing that the user was not shown", async () => {
+    const shown = await blockIds();
+    await writeFile(
+      join(folders.copy, "src/a.ts"),
+      AFTER.replace("four", "FOUR"),
+    );
+    for (const ids of [shown, shown.slice(1), []]) {
+      await expect(acceptFile(folders, "src/a.ts", ids)).rejects.toThrow(
+        BlockNotFoundError,
+      );
+    }
+    expect(await read("original")).toBe(BEFORE);
+  });
+
+  it("writes nothing if the file changed outside the app", async () => {
+    const shown = await blockIds();
+    await writeFile(join(folders.original, "src/a.ts"), "mine");
+    await expect(acceptFile(folders, "src/a.ts", shown)).rejects.toThrow(
+      ConflictError,
+    );
+    expect(await read("original")).toBe("mine");
+  });
+});
+
+// The example of the interface: a line that uses a new name is new too.
+describe("the example of the shop", () => {
+  const before = [
+    "export class UsersService {",
+    "  private readonly http = inject(HttpClient);",
+    "",
+    "  list() {",
+    "    return this.http.get<User[]>('/api/users');",
+    "  }",
+    "}",
+    "",
+  ];
+  const after = [
+    "export class UsersService {",
+    "  private readonly http = inject(HttpClient);",
+    "  private readonly users$ = new BehaviorSubject<User[]>([]);",
+    "",
+    "  list() {",
+    "    if (this.users$.value.length === 0) {",
+    "      this.load();",
+    "    }",
+    "    return this.users$;",
+    "  }",
+    "",
+    "  private load() {",
+    "    this.http",
+    "      .get<User[]>('/api/users')",
+    "      .subscribe((users) => this.users$.next(users));",
+    "  }",
+    "}",
+    "",
+  ];
+
+  it("marks every line that was not there", () => {
+    const blocks = changeBlocks(before.join("\n"), after.join("\n"));
+    const added = blocks.flatMap((block) => block.added);
+    const using = after.filter((line) => line.includes("users$"));
+    expect(using).toHaveLength(4);
+    expect(added).toEqual(expect.arrayContaining(using));
+    expect(added).toHaveLength(11);
+    expect(blocks.flatMap((block) => block.removed)).toEqual([before[4]]);
   });
 });
 

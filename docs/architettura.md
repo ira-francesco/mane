@@ -137,7 +137,9 @@ sessions/<id>/rejected.json  rifiuti da segnalare al modello
 
 La finestra riceve un unico stato (`AppState`): stato dell'agente, presenza della chiave, presenza di Git, cartella aperta, riassunto dei passi e ultimo turno. Un riassunto contiene ciò che il modello ha detto e gli strumenti usati, mai la richiesta né il contenuto dei file. Ogni cambiamento lo rimanda per intero. La richiesta di un passo si chiede a parte con `readStep`, solo per i passi della cartella aperta. I comandi che possono fallire restituiscono un codice di errore, e il testo sta nell'interfaccia.
 
-La finestra elenca e legge i file della copia di lavoro con `listFiles` e `readProjectFile` di `core`, che passano dagli stessi controlli degli strumenti. L'editor mostra la copia, in sola lettura.
+La finestra elenca e legge i file della copia di lavoro con `listFiles` e `readProjectFile` di `core`, che passano dagli stessi controlli degli strumenti. L'editor mostra la copia, in sola lettura, con i caratteri nascosti scritti per esteso. I blocchi da decidere sono quelli di `core`: Monaco li disegna soltanto, e solo se corrispondono al testo sullo schermo. `acceptFile` riceve gli id dei blocchi mostrati: se nel frattempo sono cambiati, non scrive nulla.
+
+I colori stanno solo in `styles.css`, in chiaro e in scuro secondo il sistema; Monaco li legge da lì. Il carattere Barlow (licenza OFL) è incluso in `apps/ui/src/fonts`.
 
 Monaco: solo editor, funzioni e colorazione della sintassi, con il worker di base; niente servizi di linguaggio. Il suo CSS esce in `main.css`, che `index.html` collega a mano.
 
@@ -275,6 +277,7 @@ Chiave API:
 
 - Si inserisce nell'app e si salva cifrata con `safeStorage`, usando le funzioni **asincrone**: quelle sincrone sono deprecate.
 - Su Linux, se `getSelectedStorageBackend()` restituisce `basic_text`, la cifratura non protegge: non salvarla e chiedila a ogni avvio.
+- Al salvataggio l'agente chiede all'API l'elenco dei modelli, una richiesta che non genera testo. Una chiave rifiutata non si salva; se l'API non risponde si salva e lo si dice.
 - Dopo l'inserimento non torna mai alla finestra: l'interfaccia sa solo se è presente. Il processo principale la passa all'agente.
 
 File e contenuti:
