@@ -138,4 +138,6 @@ Da dettagliare quando ci arriviamo.
 - **Da errore a test:** salvare un caso sbagliato e rilanciarlo quando cambiano istruzioni o modello.
 - **Esportare l'origine delle righe** nel formato [Agent Trace](https://github.com/cursor/agent-trace), per leggerla fuori da Mane.
 - **Più fornitori di modelli,** per vedere se lo stesso contesto inganna anche gli altri.
+- **Importare sessioni di Claude Code,** in sola lettura, per chi lavora con l'abbonamento. Da verificare quanto contesto contengono quei file: dove manca la richiesta esatta, Mane lo dice e disattiva le funzioni che ne hanno bisogno.
+- **Modalità con Claude Code e abbonamento,** nella stessa app e solo se l'importazione mostra che i dati bastano. Claude Code si avvia così com'è, l'accesso lo fa l'utente al suo interno e Mane non tocca le credenziali. Niente richiesta esatta, elementi da spegnere né prova della causa: funzioni disattivate, con il motivo. Prima servono la conferma di Anthropic sulle [regole](https://code.claude.com/docs/en/legal-and-compliance) e invarianti riscritti per modalità.
 - **Comandi in un ambiente isolato,** per far eseguire i test all'agente senza perdere il ripristino esatto.
