@@ -9,7 +9,7 @@
 
 <p align="center">
   Click a line the agent wrote. See everything the model had in front of it.<br>
-  Change it, and start again from there.
+  Test what caused it, and start again from there.
 </p>
 
 <p align="center">
@@ -26,18 +26,18 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/mane.gif" width="960" alt="A wrong line is clicked, the file that misled the model is switched off, and a second branch comes out right">
+  <img src="docs/media/mane.gif" width="960" alt="A wrong line is clicked, the file that misled the model is switched off and tested as the cause, and a second branch comes out right">
 </p>
 
 <p align="center">
-  <sub>The session you find in the app: an invented project, real answers of the model from a single attempt.</sub>
+  <sub>The session you find in the app: an invented project and real answers of the model. The turn is a single attempt; the test was recorded later, once.</sub>
 </p>
 
 ## Why
 
 When a coding agent gets something wrong, you usually reword the prompt and hope. You cannot tell which file or instruction led it astray.
 
-Above, the agent is asked for a service that loads an invoice. It reads an old service in the project, copies its habits, and hides every error behind `return null`. Mane takes you from that line back to the old service, and lets you try again without it.
+Above, the agent is asked for a service that loads an invoice. It reads an old service in the project, copies its habits, and hides every error behind `return null`. Mane takes you from that line back to the old service, tests whether it is the cause, and lets you try again without it.
 
 ## Features
 
@@ -51,6 +51,16 @@ Click a line to open the step that wrote it, with every message, file and search
 
 </td>
 <td width="58%"><img src="docs/media/trace.png" alt="The line return null, linked to the items the model had in front of it"></td>
+</tr>
+<tr>
+<td width="42%" valign="middle">
+
+### Test the cause
+
+Switch off an item and say what the mistake looks like. Mane repeats the request up to five times with it and five without, and counts. You see the highest cost before it starts.
+
+</td>
+<td width="58%"><img src="docs/media/test.png" alt="Probable cause: with the old service 4 answers of 5 had the mistake, without it none of 5"></td>
 </tr>
 <tr>
 <td width="42%" valign="middle">
@@ -126,31 +136,36 @@ npm start
 
 ## Limits
 
-This is a first version.
+This is an early version.
 
-- **It does not tell you which item caused a mistake.** It shows what the model had in front of it and lets you test your own guess. The strands between a line and its context show how long each text is, not how much it mattered.
-- A model can answer differently each time: one restart that comes out right is a clue, not a proof.
+- **It says "probable cause", never "cause".** Five answers on each side are few, and a model can answer differently each time. You choose the item to test: Mane does not look for it.
+- A test recognises the mistake by a piece of text in the code, and looks only at the first code the model writes. A mistake that comes later in the turn cannot be tested.
+- Until you test an item, the strands between a line and its context show how long each text is, not how much it mattered.
 - It uses one model, Claude Haiku 5.5, and one agent.
 - There are no terminal, extensions, MCP servers or autocomplete.
 - In the editor you can change the files that are there, but not create, rename or delete them.
 - Opening a folder starts a new session: earlier ones cannot be reopened yet, and their copies are not deleted.
 
 <details>
-<summary><b>Is the cause really in the context? A small experiment</b></summary>
+<summary><b>Does it find the cause? Two small trials</b></summary>
 
 <br>
 
-Before building the app I tried five invented cases, each with a file or instruction planted to cause a known mistake. I sent every request five times: as it was, without the planted item, and without a harmless one. The numbers say how often the mistake appeared.
+I made up five cases, each with a file or instruction planted to cause a known mistake, and let the app test the planted item with the real model. The threshold, four cases out of five, was set before the first trial.
 
-| Mistake                              | Everything | Without the planted item | Without a harmless item |
-| ------------------------------------ | :--------: | :----------------------: | :---------------------: |
-| Old state library instead of Signals |    5/5     |           0/5            |           0/5           |
-| Amount cut to whole euros            |    5/5     |           0/5            |           5/5           |
-| Call to a retired endpoint           |    5/5     |           0/5            |           5/5           |
-| Error hidden behind `null`           |    5/5     |           0/5            |           5/5           |
-| Admin given to users without a role  |    5/5     |           0/5            |           5/5           |
+| Mistake                              | First trial    | Second trial   | With the item | Without it |
+| ------------------------------------ | -------------- | -------------- | :-----------: | :--------: |
+| Old state library instead of Signals | Not repeated   | Not repeated   |      1/4      |     –      |
+| Amount cut to whole euros            | Probable cause | Probable cause |      5/5      |    0/5     |
+| Call to a retired endpoint           | Inconclusive   | Probable cause |      5/5      |    0/5     |
+| Error hidden behind `null`           | Inconclusive   | Probable cause |      5/5      |    0/5     |
+| Admin given to users without a role  | Probable cause | Probable cause |      5/5      |    0/5     |
 
-In the first case the harmless item mattered too, so I count four cases out of five. They are few and made up by me: enough to go on, not to conclude. Showing this comparison inside the app is the next step.
+The last two columns are the second trial, and say how often the mistake appeared.
+
+**The first trial found two causes out of five, and missed the threshold.** With a file taken away, the model often went back to searching instead of writing, and the test stopped there. Now each repetition goes on until the model writes. **The second trial, on the same cases, found four.**
+
+The fix came from these very cases, so the second result is worth less than one on cases never seen before. In the cases found, I also tested a harmless item: it was never called a cause. Every answer is in [the first](prova/risultati-confronto.md) and [the second](prova/risultati-confronto-2.md) report, in Italian.
 
 </details>
 
