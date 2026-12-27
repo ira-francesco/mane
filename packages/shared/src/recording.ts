@@ -4,6 +4,7 @@ import {
   branchDifferenceSchema,
   changeListSchema,
   itemChangesSchema,
+  itemTestSchema,
   readableFileSchema,
   stepContextSchema,
   stepIdSchema,
@@ -40,5 +41,10 @@ export const recordingSchema = z.strictObject({
   contexts: z.record(z.string(), stepContextSchema),
   /** From the other branch to the one with this id. */
   comparisons: z.record(z.string(), z.array(branchDifferenceSchema)),
+  /**
+   * The item left out by `restart`, put to the test: one entry for each change
+   * of its counts, the last one with the outcome. Empty if it was not recorded.
+   */
+  testing: z.array(itemTestSchema),
 });
 export type Recording = z.infer<typeof recordingSchema>;

@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { Recording } from "@mane/shared";
 import {
   _electron as electron,
   expect,
@@ -33,6 +34,10 @@ import {
 } from "./guide-example.js";
 
 const KEY = "sk-test-FAKE-0123456789";
+const RECORDED_SESSION = join(
+  import.meta.dirname,
+  "../../ui/src/recorded/session.json",
+);
 
 let base: string;
 let userData: string;
@@ -1390,6 +1395,46 @@ test("a recorded session is followed without a key and without the network", asy
   await context.getByRole("button", { name: "Raw request" }).click();
   await expect(codeLine.first()).toBeVisible();
   await page.getByRole("button", { name: "Close request" }).click();
+
+  // The test, if it was recorded: its rule cannot be changed.
+  const recording = JSON.parse(
+    await readFile(RECORDED_SESSION, "utf8"),
+  ) as Recording;
+  const outcome = recording.testing.at(-1);
+  const testButton = culprit.getByRole("button", { name: "Test this item" });
+  if (!outcome) {
+    await expect(testButton).toHaveCount(0);
+  } else {
+    await testButton.click();
+    await expect(culprit).toContainText("nothing is sent now");
+    await expect(culprit).not.toContainText("Up to");
+    const text = culprit.getByLabel("Text to look for");
+    await expect(text).toHaveValue(outcome.rule.text);
+    await expect(text).not.toBeEditable();
+    await shot("2-test-form");
+    await culprit.getByRole("button", { name: "Run test" }).click();
+    await expect(restart).toBeDisabled();
+    const { with: on, without: off } = outcome.counts;
+    const all = (counts: typeof on) =>
+      counts.mistake + counts["no-mistake"] + counts.unusable;
+    for (const counts of [on, off]) {
+      if (all(counts) === 0) continue;
+      await expect(culprit.locator("dl")).toContainText(
+        `${String(counts.mistake)} of ${String(all(counts))} had the mistake`,
+        { timeout: 30_000 },
+      );
+    }
+    // It can be started again only once the test is over.
+    await expect(restart).toBeEnabled({ timeout: 15_000 });
+    await expect(culprit).toContainText("Nothing was spent now");
+    await expect(
+      culprit.getByRole("button", { name: /Test (this item|again)/ }),
+    ).toHaveCount(0);
+    await shot("2-tested");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await shot("2-tested-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+  }
   await restart.click();
 
   // The other branch grows, and does not hide the errors.
@@ -1424,6 +1469,48 @@ test("a recorded session is followed without a key and without the network", asy
     n: 0,
   });
   log.close();
+});
+
+test("the recorded test can also be played after starting again", async () => {
+  const recording = JSON.parse(
+    await readFile(RECORDED_SESSION, "utf8"),
+  ) as Recording;
+  test.skip(recording.testing.length === 0, "No test was recorded yet.");
+  await launch();
+  const context = page.getByRole("complementary", { name: "Context" });
+  const branches = page.locator("app-branch-list li");
+  const restart = context.getByRole("button", { name: "Restart from here" });
+  const culprit = context
+    .getByRole("listitem")
+    .filter({ hasText: "orders-old.service.ts" });
+  const mistake = page
+    .locator("app-code-editor .view-line")
+    .filter({ hasText: "return null" });
+  await page.getByRole("button", { name: "Try a recorded session" }).click();
+  await inTree("invoices.service.ts").click();
+  await mistake.click();
+  await culprit.getByRole("switch").click();
+  await restart.click();
+  await expect(branches).toHaveCount(2, { timeout: 15_000 });
+  const back = branches.nth(0).getByRole("button", { name: "Switch" });
+  await expect(back).toBeEnabled({ timeout: 15_000 });
+  await back.click();
+
+  // What was prepared is still there: the item is already off.
+  await mistake.click();
+  await expect(culprit.getByRole("switch")).not.toBeChecked();
+  await expect(restart).toBeDisabled();
+  await culprit.getByRole("button", { name: "Test this item" }).click();
+  await culprit.getByRole("button", { name: "Run test" }).click();
+  await expect(
+    culprit.getByRole("button", { name: "Cancel test" }),
+  ).toBeVisible();
+  await expect(
+    culprit.getByRole("button", { name: "Cancel test" }),
+  ).toHaveCount(0, { timeout: 30_000 });
+  await expect(culprit).toContainText("Nothing was spent now");
+  await expect(restart).toBeDisabled();
+  await expect(branches).toHaveCount(2);
 });
 
 test("starting again from a step makes a new branch from its files", async () => {

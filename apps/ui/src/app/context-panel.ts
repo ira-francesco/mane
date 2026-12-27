@@ -165,6 +165,7 @@ type Item = StepContext["items"][number];
               [line]="line()"
               [canTest]="canRestart()"
               [hasOtherChanges]="changes().size > 1"
+              [recordedRule]="recorded()?.rule ?? null"
               [problem]="
                 testProblem()?.itemId === item.id ? testProblem()!.error : null
               "
@@ -556,7 +557,7 @@ export class ContextPanel {
         state: this.#stateOf(item),
         /** Switched off now, and shown once for a file read twice. */
         canTest:
-          !this.recorded() &&
+          this.#hasTestLeft() &&
           item.id === this.#changeId(item) &&
           this.changes().get(item.id)?.state === "off",
         test,
@@ -602,10 +603,16 @@ export class ContextPanel {
     const recorded = this.recorded();
     if (!recorded) return true;
     return (
-      !recorded.done &&
+      (!recorded.done || this.#hasTestLeft()) &&
       recorded.stepId === this.context().stepId &&
       recorded.changes.some(({ itemId }) => itemId === changeId)
     );
+  }
+
+  /** In a recorded session there is one test at most, and it is played once. */
+  #hasTestLeft(): boolean {
+    const recorded = this.recorded();
+    return !recorded || (recorded.rule !== null && !recorded.tested);
   }
 
   protected toggle(id: string): void {

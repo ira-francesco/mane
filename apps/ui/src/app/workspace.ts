@@ -64,6 +64,10 @@ export interface RecordedRestart {
   changes: ItemChange[];
   /** The other branch is there: it cannot be made twice. */
   done: boolean;
+  /** Of the recorded test of the same item; `null` if there is none. */
+  rule: MistakeRule | null;
+  /** The recorded test was played, or is being played. */
+  tested: boolean;
 }
 
 /** The least time between two savings of what the user types. */

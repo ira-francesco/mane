@@ -1,4 +1,4 @@
-import { type AppState, recordingSchema } from "@mane/shared";
+import { type AppState, type ItemTest, recordingSchema } from "@mane/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import session from "../recorded/session.json";
 import { RecordedBridge } from "./recorded-bridge";
@@ -88,6 +88,78 @@ it("takes away a new file that is rejected", async () => {
   await bridge.decideBlock(NEW_FILE, id, "reject");
   expect((await bridge.listFiles()).files).not.toContain(NEW_FILE);
   expect(await textOf(NEW_FILE)).toBeNull();
+});
+
+/** Invented counts: here only how they are played matters. */
+function withTest() {
+  const none = { mistake: 0, "no-mistake": 0, unusable: 0 };
+  const pending: ItemTest = {
+    id: "test",
+    stepId,
+    itemId: changes[0]?.itemId ?? "",
+    rule: { text: "return null", mistakeIf: "present" },
+    status: "pending",
+    verdict: null,
+    repeats: 5,
+    counts: { with: none, without: none },
+    costUsd: 0,
+    message: "",
+  };
+  const done: ItemTest = {
+    ...pending,
+    status: "done",
+    verdict: "probable-cause",
+    counts: {
+      with: { ...none, mistake: 5 },
+      without: { ...none, "no-mistake": 5 },
+    },
+  };
+  bridge = new RecordedBridge({ ...recording, testing: [pending, done] }, 100);
+  const { itemId, rule } = pending;
+  return { pending, done, start: () => bridge.startTest(stepId, itemId, rule) };
+}
+
+it("plays the recorded test once, and keeps its outcome", async () => {
+  const { pending, done, start } = withTest();
+  const refused = { error: "agent-not-running" };
+  const { itemId } = pending;
+  const other = { ...pending.rule, text: "other" };
+  expect(await bridge.startTest(stepId, itemId, other)).toEqual(refused);
+  expect(await bridge.startTest(stepId, "other", pending.rule)).toEqual(
+    refused,
+  );
+  expect(bridge.state.tests).toEqual([]);
+
+  expect(await start()).toEqual({ error: null });
+  expect(bridge.state.tests).toEqual([pending]);
+  // As in the app, one thing at a time.
+  expect(await bridge.restartFrom(stepId, changes, false)).toEqual(refused);
+  vi.runAllTimers();
+  expect(bridge.state.tests).toEqual([done]);
+  expect(await start()).toEqual(refused);
+
+  await bridge.restartFrom(stepId, changes, false);
+  vi.runAllTimers();
+  expect(bridge.state.branches).toHaveLength(2);
+  expect(bridge.state.tests).toEqual([done]);
+});
+
+it("can play the test again only if it was cancelled", async () => {
+  const { pending, start } = withTest();
+  await start();
+  await bridge.cancelTest();
+  vi.runAllTimers();
+  expect(bridge.state.tests).toEqual([]);
+  await start();
+  expect(bridge.state.tests).toEqual([pending]);
+});
+
+it("has no test to play if none was recorded", async () => {
+  const { itemId, rule } = withTest().pending;
+  bridge = new RecordedBridge({ ...recording, testing: [] }, 100);
+  expect(await bridge.startTest(stepId, itemId, rule)).toEqual({
+    error: "agent-not-running",
+  });
 });
 
 it("stops when it is closed", async () => {

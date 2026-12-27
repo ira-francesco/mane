@@ -53,6 +53,9 @@ import { visibleText } from "./visible-text";
           <code>{{ visible(last.rule.text) }}</code>
         </p>
         <p class="muted">{{ strings.testCost }} {{ cost(last.costUsd) }}.</p>
+        @if (recordedRule()) {
+          <p class="muted">{{ strings.recordedCounts }}</p>
+        }
         @if (last.status === "pending") {
           <button class="btn" type="button" (click)="cancelTest.emit()">
             {{ strings.cancelTest }}
@@ -72,7 +75,8 @@ import { visibleText } from "./visible-text";
                   <input
                     type="radio"
                     name="mistake-if"
-                    [checked]="mistakeIf() === kind"
+                    [checked]="rule().mistakeIf === kind"
+                    [disabled]="recordedRule() !== null"
                     (change)="mistakeIf.set(kind)"
                   />
                   {{ strings.mistakeIf[kind] }}
@@ -87,13 +91,18 @@ import { visibleText } from "./visible-text";
               spellcheck="false"
               [attr.aria-label]="strings.mistakeText"
               [placeholder]="strings.mistakePlaceholder"
-              [value]="text()"
+              [value]="rule().text"
+              [readOnly]="recordedRule() !== null"
               (input)="text.set($any($event.target).value)"
             ></textarea>
             <p class="muted">
-              {{ strings.upTo }} {{ most.requests }} {{ strings.requestsAbout }}
-              {{ cost(most.costUsd) }}.
-              {{ strings.testNote }}
+              @if (recordedRule()) {
+                {{ strings.recordedTest }}
+              } @else {
+                {{ strings.upTo }} {{ most.requests }}
+                {{ strings.requestsAbout }} {{ cost(most.costUsd) }}.
+                {{ strings.testNote }}
+              }
               @if (hasOtherChanges()) {
                 {{ strings.testAlone }}
               }
@@ -101,7 +110,7 @@ import { visibleText } from "./visible-text";
             <button
               class="btn main"
               type="submit"
-              [disabled]="!canTest() || isBlank(text())"
+              [disabled]="!canTest() || isBlank(rule().text)"
             >
               {{ strings.runTest }}
             </button>
@@ -238,6 +247,8 @@ export class ItemTest {
   readonly canTest = input.required<boolean>();
   /** The test looks only at this item. */
   readonly hasOtherChanges = input.required<boolean>();
+  /** In a recorded session, the only rule that can be tested. */
+  readonly recordedRule = input.required<MistakeRule | null>();
   /** Why the test did not start. */
   readonly problem = input.required<CommandError | null>();
   readonly startTest = output<MistakeRule>();
@@ -261,6 +272,10 @@ export class ItemTest {
     computation: (line, previous) =>
       line === "" ? (previous?.value ?? "") : line,
   });
+  protected readonly rule = computed<MistakeRule>(
+    () =>
+      this.recordedRule() ?? { text: this.text(), mistakeIf: this.mistakeIf() },
+  );
   protected readonly rows = computed(() => {
     const test = this.test();
     if (!test) return [];
@@ -303,7 +318,7 @@ export class ItemTest {
 
   protected submit(event: Event): void {
     event.preventDefault();
-    if (isBlank(this.text())) return;
-    this.startTest.emit({ text: this.text(), mistakeIf: this.mistakeIf() });
+    if (isBlank(this.rule().text)) return;
+    this.startTest.emit(this.rule());
   }
 }

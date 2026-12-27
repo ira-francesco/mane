@@ -31,6 +31,9 @@ export const STRINGS = {
   recordedElsewhere: "Here you can only start again from step",
   recordedAtStep: "at step",
   recordedDone: "The recording has one other branch, and it is already there.",
+  recordedTest:
+    "This test was recorded: nothing is sent now, and nothing is spent.",
+  recordedCounts: "Recorded with the real model. Nothing was spent now.",
   openNote: "Your files change only when you accept.",
   keyCost: "A small task usually costs less than a cent.",
   exampleItems: [

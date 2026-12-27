@@ -66,6 +66,8 @@ export class RecordedSession {
   protected readonly restart = computed<RecordedRestart>(() => ({
     ...RECORDING.restart,
     done: this.state().branches.length > 1,
+    rule: RECORDING.testing[0]?.rule ?? null,
+    tested: this.state().tests.length > 0,
   }));
 
   constructor() {

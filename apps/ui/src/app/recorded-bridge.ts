@@ -9,6 +9,8 @@ import type {
   FileContentResult,
   FileList,
   ItemChange,
+  ItemTest,
+  MistakeRule,
   RecordedView,
   Recording,
   StepContextResult,
@@ -31,6 +33,9 @@ export class RecordedBridge implements AppBridge {
   /** Files of the active branch whose change was decided. */
   #decided = new Map<string, Decision>();
   #timer: ReturnType<typeof setTimeout> | null = null;
+  /** The recorded test, as far as it has been played. It outlives the branch. */
+  #test: ItemTest | null = null;
+  #testTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(recording: Recording, waitMs = 900) {
     this.#recording = recording;
@@ -39,13 +44,16 @@ export class RecordedBridge implements AppBridge {
   }
 
   get state(): AppState {
-    return this.#view.state;
+    return { ...this.#view.state, tests: this.#test ? [this.#test] : [] };
   }
 
-  /** Stops the branch that is growing. */
+  /** Stops the branch that is growing, or the test. */
   close(): void {
-    if (this.#timer !== null) clearTimeout(this.#timer);
+    for (const timer of [this.#timer, this.#testTimer]) {
+      if (timer !== null) clearTimeout(timer);
+    }
     this.#timer = null;
+    this.#testTimer = null;
     this.#listeners.clear();
   }
 
@@ -99,7 +107,7 @@ export class RecordedBridge implements AppBridge {
     if (
       !this.#isRecorded(stepId, changes) ||
       this.state.branches.length > 1 ||
-      this.#timer !== null
+      this.#isBusy()
     ) {
       return Promise.resolve(REFUSED);
     }
@@ -115,7 +123,7 @@ export class RecordedBridge implements AppBridge {
     const view = views.find(
       (one) => one && activeOf(one.state.branches)?.id === tipId,
     );
-    if (!view || this.#timer !== null) return Promise.resolve(REFUSED);
+    if (!view || this.#isBusy()) return Promise.resolve(REFUSED);
     if (this.#hasAccepted() && !confirmed) {
       return Promise.resolve({ error: "accepted-elsewhere" });
     }
@@ -152,6 +160,39 @@ export class RecordedBridge implements AppBridge {
     return this.#decide(path, blockIds, "accept");
   }
 
+  /** Only the recorded test, once: again it would say the same. */
+  startTest(
+    stepId: string,
+    itemId: string,
+    rule: MistakeRule,
+  ): Promise<CommandResult> {
+    const recorded = this.#recording.testing[0];
+    if (
+      !recorded ||
+      this.#test !== null ||
+      this.#isBusy() ||
+      stepId !== recorded.stepId ||
+      itemId !== recorded.itemId ||
+      rule.text !== recorded.rule.text ||
+      rule.mistakeIf !== recorded.rule.mistakeIf
+    ) {
+      return Promise.resolve(REFUSED);
+    }
+    this.#playTest(0);
+    return Promise.resolve(DONE);
+  }
+
+  /** Nothing of it is left: it can be played again. */
+  cancelTest(): Promise<void> {
+    if (this.#testTimer !== null) {
+      clearTimeout(this.#testTimer);
+      this.#testTimer = null;
+      this.#test = null;
+      this.#publish();
+    }
+    return Promise.resolve();
+  }
+
   writeFile(): Promise<FileContentResult> {
     return Promise.resolve({ kind: "error", error: "write-failed" });
   }
@@ -173,12 +214,6 @@ export class RecordedBridge implements AppBridge {
   cancelTurn(): Promise<void> {
     return Promise.resolve();
   }
-  startTest(): Promise<CommandResult> {
-    return Promise.resolve(REFUSED);
-  }
-  cancelTest(): Promise<void> {
-    return Promise.resolve();
-  }
   answerClose(): Promise<void> {
     return Promise.resolve();
   }
@@ -195,6 +230,10 @@ export class RecordedBridge implements AppBridge {
         ),
       )
     );
+  }
+
+  #isBusy(): boolean {
+    return this.#timer !== null || this.#testTimer !== null;
   }
 
   #hasAccepted(): boolean {
@@ -238,7 +277,26 @@ export class RecordedBridge implements AppBridge {
   #show(view: RecordedView): void {
     this.#view = view;
     this.#decided = new Map();
-    for (const listener of this.#listeners) listener(view.state);
+    this.#publish();
+  }
+
+  #playTest(index: number): void {
+    const { testing } = this.#recording;
+    const test = testing[index];
+    if (!test) return;
+    this.#testTimer =
+      index + 1 < testing.length
+        ? setTimeout(() => {
+            this.#playTest(index + 1);
+          }, this.#waitMs / 3)
+        : null;
+    this.#test = test;
+    this.#publish();
+  }
+
+  #publish(): void {
+    const { state } = this;
+    for (const listener of this.#listeners) listener(state);
   }
 }
 

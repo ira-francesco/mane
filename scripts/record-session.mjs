@@ -1,9 +1,11 @@
 // `npm run record:session`: plays the saved answers of the model in the real
 // app, and writes what its window receives. No network, no costs. The folders
 // it works in are left in the temporary folder of the system.
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { _electron as electron } from "@playwright/test";
 import { recordingSchema } from "../packages/shared/dist/index.js";
 
@@ -11,6 +13,11 @@ const root = join(import.meta.dirname, "..");
 const answers = JSON.parse(
   await readFile(join(root, "recordings/invoices.json"), "utf8"),
 );
+// Paid for later, on the same step: see `npm run record:test`.
+const testFile = join(root, "recordings/invoices-test.json");
+const tested = existsSync(testFile)
+  ? JSON.parse(await readFile(testFile, "utf8"))
+  : null;
 const target = join(root, "apps/ui/src/recorded/session.json");
 const KEY = "sk-test-FAKE-0123456789";
 
@@ -24,7 +31,11 @@ const script = join(base, "script.json");
 // Slow enough to read every file between one step and the next.
 await writeFile(
   script,
-  JSON.stringify({ delayMs: 2000, responses: answers.responses }),
+  JSON.stringify({
+    delayMs: 2000,
+    responses: answers.responses,
+    answers: tested?.answers ?? [],
+  }),
 );
 
 const app = await electron.launch({
@@ -39,7 +50,7 @@ try {
   const page = await app.firstWindow();
 
   const recording = await page.evaluate(
-    async ({ key, message, restart }) => {
+    async ({ key, message, restart, rule }) => {
       const api = globalThis.agentApi;
       const wait = (ms) => new Promise((done) => setTimeout(done, ms));
       const until = async (test) => {
@@ -107,6 +118,21 @@ try {
         await until((state) => state.branches[0].active),
       );
       comparisons[two] = (await api.compareBranch(two)).files;
+
+      // Last: only now the answers left are those of the test.
+      const testing = [];
+      if (rule) {
+        const stopTest = api.onState(({ tests }) => {
+          const test = tests.at(-1);
+          const text = JSON.stringify(test);
+          if (!test || text === JSON.stringify(testing.at(-1))) return;
+          testing.push(test);
+        });
+        check(await api.startTest(stepId, item.id, rule));
+        await until(({ tests }) => tests.at(-1)?.status !== "pending");
+        await wait(500);
+        stopTest();
+      }
       return {
         first,
         restart: { stepId, changes, preview },
@@ -114,12 +140,27 @@ try {
         firstAgain,
         contexts,
         comparisons,
+        testing,
       };
     },
-    { key: KEY, message: answers.message, restart: answers.restart },
+    {
+      key: KEY,
+      message: answers.message,
+      restart: answers.restart,
+      rule: tested?.rule ?? null,
+    },
   );
 
   recordingSchema.parse(recording);
+  if (tested) {
+    const { status, message, verdict, counts } = recording.testing.at(-1);
+    if (
+      status !== "done" ||
+      !isDeepStrictEqual({ verdict, counts }, tested.result)
+    ) {
+      throw new Error(`The test came out in another way: ${status} ${message}`);
+    }
+  }
   const text = `${JSON.stringify(recording, null, 1)}\n`;
   // It is published: nothing of this computer may be in it.
   for (const word of [KEY, basename(base), basename(homedir())]) {

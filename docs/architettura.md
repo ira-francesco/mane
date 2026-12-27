@@ -56,12 +56,13 @@ L'interfaccia non sa di essere dentro Electron: usa un contratto con comandi (ap
 - `ElectronBridge`: la versione vera, che passa dal preload.
 - `RecordedBridge`: riproduce una sessione salvata. Serve a "Try a recorded session" e alla demo online, dove la stessa interfaccia gira in un sito statico.
 
-La sessione registrata nasce in due passaggi:
+La sessione registrata nasce in tre passaggi:
 
 1. `npm run record` esegue l'esempio guida con il modello vero, **a pagamento**, e salva le risposte in una cartella temporanea. Quelle del tentativo scelto si copiano in `recordings/invoices.json`.
-2. `npm run record:session` le ripete gratis nell'app vera, con il modello finto, e salva ciò che la finestra riceve in `apps/ui/src/recorded/session.json`. Va rilanciato quando cambiano i dati mandati alla finestra.
+2. `npm run record:test -- --pay` ripete gratis quel turno fino al passo con l'errore e lì prova l'elemento con il modello vero, **a pagamento** e una volta sola. Le risposte vanno in `recordings/invoices-test.json`, ognuna con l'impronta della sua richiesta: le ripetizioni vanno tre alla volta e l'ordine può cambiare.
+3. `npm run record:session` le ripete gratis nell'app vera, con il modello finto, e salva ciò che la finestra riceve in `apps/ui/src/recorded/session.json`. Va rilanciato quando cambiano i dati mandati alla finestra.
 
-Il file contiene risposte già pronte, controllate con uno schema: non c'è un agente che gira. Quindi si può ripartire in un solo modo, quello registrato, e l'interfaccia lo dice.
+Il file contiene risposte già pronte, controllate con uno schema: non c'è un agente che gira. Quindi si può ripartire in un solo modo e provare un solo elemento con un solo testo, quelli registrati, e l'interfaccia lo dice. Turno e prova vengono da due momenti diversi, ma la richiesta provata è la stessa.
 
 ## Concetti
 
