@@ -134,6 +134,16 @@ type Item = StepContext["items"][number];
               <span class="tokens">~{{ format(item.tokens) }}</span>
             }
           </div>
+          @if (item.left; as left) {
+            <div class="traces" role="status">
+              @if (left.model) {
+                <p>{{ strings.traceModel }}</p>
+              }
+              @if (left.searches) {
+                <p>{{ strings.traceSearches }} {{ left.searches }}</p>
+              }
+            </div>
+          }
           @if (editing()?.id === item.id) {
             <form (submit)="saveText($event, item)">
               <textarea
@@ -319,6 +329,12 @@ type Item = StepContext["items"][number];
       font-size: 12.5px;
       line-height: 15px;
     }
+    .traces p {
+      padding: 0 10px 8px;
+      color: var(--thread-ink);
+      font-size: 12.5px;
+      line-height: 15px;
+    }
     small b {
       color: var(--thread-ink);
       font-weight: 600;
@@ -463,9 +479,11 @@ export class ContextPanel {
         note: named ? `${label},` : "",
         isNew: item.enteredAtStep === this.context().stepId,
         controls: ITEM_CONTROLS[item.kind],
-        change: this.changes().get(item.id),
+        change: this.changes().get(this.#changeId(item)),
         /** As it would be sent now. */
         state: this.#stateOf(item),
+        /** What is left of it, shown once it is off. */
+        left: this.#stateOf(item) === "off" ? this.#tracesOf(item) : null,
       };
     }),
   );
@@ -486,8 +504,34 @@ export class ContextPanel {
     });
   }
 
+  /**
+   * A file is switched as a whole, so all its reads share one change, kept
+   * under the first of them.
+   */
+  #changeId(item: Item): string {
+    if (item.kind !== "file") return item.id;
+    const first = this.context().items.find(
+      (one) => one.kind === "file" && one.source === item.source,
+    );
+    return first?.id ?? item.id;
+  }
+
   #stateOf(item: Item): Item["state"] {
-    return this.changes().get(item.id)?.state ?? item.state;
+    return this.changes().get(this.#changeId(item))?.state ?? item.state;
+  }
+
+  /** Only the searches that are still given to the model count. */
+  #tracesOf(item: Item): { model: boolean; searches: string } | null {
+    if (!item.traces) return null;
+    const { model, searches } = item.traces;
+    const names = this.context()
+      .items.filter(
+        (one) => searches.includes(one.id) && this.#stateOf(one) !== "off",
+      )
+      .map((one) => visibleText(one.source));
+    return model || names.length > 0
+      ? { model, searches: names.join(", ") }
+      : null;
   }
 
   /** The text as it is now. An item switched off still shows what it was. */
@@ -504,9 +548,10 @@ export class ContextPanel {
     return visibleLines(this.#textOf(item));
   }
 
-  protected toggleGiven({ id }: Item): void {
-    const item = this.context().items.find((one) => one.id === id);
+  protected toggleGiven({ id: shownId }: Item): void {
+    const item = this.context().items.find((one) => one.id === shownId);
     if (!item) return;
+    const id = this.#changeId(item);
     const wasOff = item.state === "off";
     const isOff = this.#stateOf(item) === "off";
     // Back to how it was sent is not a change.
@@ -517,9 +562,11 @@ export class ContextPanel {
     });
   }
 
-  protected undo(itemId: string): void {
-    if (this.editing()?.id === itemId) this.editing.set(null);
-    this.changeItem.emit({ itemId, change: null });
+  protected undo(shownId: string): void {
+    if (this.editing()?.id === shownId) this.editing.set(null);
+    const item = this.context().items.find((one) => one.id === shownId);
+    if (!item) return;
+    this.changeItem.emit({ itemId: this.#changeId(item), change: null });
   }
 
   protected startEditing(item: Item): void {

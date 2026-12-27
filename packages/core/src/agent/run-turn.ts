@@ -6,7 +6,7 @@ import type {
   Step,
   Usage,
 } from "@mane/shared";
-import { applyChanges } from "../context.js";
+import { applyChanges, excludedFrom } from "../context.js";
 import { buildRequest, type RequestParams } from "../model/build-request.js";
 import {
   MAX_TOKENS,
@@ -23,7 +23,12 @@ import type {
 import { reachedLimit, usageOf } from "../model/pricing.js";
 import type { SnapshotRepository } from "../snapshot-repo.js";
 import type { StepLog } from "../step-log.js";
-import { executeTool, toolDefinitions, type FileEdit } from "../tools/index.js";
+import {
+  executeTool,
+  toolDefinitions,
+  type Excluded,
+  type FileEdit,
+} from "../tools/index.js";
 import { SYSTEM_PROMPT } from "./system-prompt.js";
 
 export const MAX_STEPS = 20;
@@ -139,16 +144,18 @@ async function runTools(
   calls: ToolCall[],
   workTree: string,
   signal: AbortSignal,
+  excluded: Excluded,
 ) {
   const items: ContextItem[] = [];
   const edits: FileEdit[] = [];
   for (const call of calls) {
     signal.throwIfAborted();
-    const result = await executeTool(workTree, call.name, call.input);
+    const result = await executeTool(workTree, call.name, call.input, excluded);
     const kind = result.isError
       ? "tool-error"
       : (RESULT_KINDS[call.name] ?? "tool-error");
-    items.push(newItem(kind, sourceOf(call), result.content, call.id));
+    const source = result.source ?? sourceOf(call);
+    items.push(newItem(kind, source, result.content, call.id));
     if (result.edit) edits.push(result.edit);
   }
   signal.throwIfAborted();
@@ -196,8 +203,8 @@ export async function restartTurn(
 }
 
 /**
- * Goes on step by step until the model stops asking for tools. A step that fails or is cancelled leaves the files as they were
- * before it. Errors of the log or of the snapshots are thrown: the step stays
+ * Goes on step by step until the model stops asking for tools. A step that
+ * fails or is cancelled leaves the files as they were before it. Errors of the log or of the snapshots are thrown: the step stays
  * pending and is recovered at the next start.
  */
 async function runSteps(
@@ -245,7 +252,12 @@ async function runSteps(
       response = await model.send(step.request as MessageRequest, signal);
       usage = usageOf(session.model, response.usage);
       const calls = toolCalls(response);
-      const tools = await runTools(calls, workTree, signal);
+      const tools = await runTools(
+        calls,
+        workTree,
+        signal,
+        excludedFrom(step.items),
+      );
       finished = calls.length === 0;
       closed = log.completeStep(step.id, {
         status: "done",

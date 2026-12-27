@@ -866,9 +866,18 @@ test("starting again from a step makes a new branch from its files", async () =>
   expect(await original()).toContain("two");
   const saved = [savedRequest(1), savedRequest(2), savedRequest(3)];
 
+  const context = page.getByRole("complementary", { name: "Context" });
+  // The model wrote after reading: switching the file off does not undo that.
+  await steps().nth(2).getByRole("button").click();
+  const warning = context.getByText(/^The model wrote after reading this/);
+  await context.getByRole("switch").last().click();
+  await expect(warning).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("trace.png") });
+  await context.getByRole("switch").last().click();
+  await expect(warning).toHaveCount(0);
+
   // From the line to its step, without the file that was read.
   await editorLine().click();
-  const context = page.getByRole("complementary", { name: "Context" });
   await expect(context).toContainText("Given to the model at step 2");
   await context.getByRole("switch").last().click();
   await context.getByRole("button", { name: "Restart from here" }).click();

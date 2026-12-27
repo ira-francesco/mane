@@ -92,6 +92,7 @@ export function stepContext(
         state,
         path: items[index]?.path ? [...items[index].path] : null,
         tokens: items[index]?.tokens ?? null,
+        traces: items[index]?.traces ?? null,
       }),
     ),
     settingsTokens: settings.tokens,

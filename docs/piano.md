@@ -72,7 +72,7 @@ Se la verifica della cronologia fallisce, **fermati**: cambia il modello o l'app
   Verifica: Francesco approva gli screenshot in chiaro, scuro e con la finestra piccola; i contrasti rispettano WCAG AA e tutto si usa da tastiera.
 - [x] **3.2 "Riparti da qui"** con ramo nuovo.
   Verifica: file identici a `filesBefore`, ramo originale invariato.
-- [ ] **3.3 Esclusione nel ramo e avviso sulle tracce.**
+- [x] **3.3 Esclusione nel ramo e avviso sulle tracce.**
   Verifica: un file spento non torna con `read_file` né con `search`.
 - [ ] **3.4 Vista dei rami** e confronto affiancato.
   Verifica: si passa da un ramo all'altro e si vedono le differenze.

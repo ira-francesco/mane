@@ -1,8 +1,8 @@
-import { mkdir, realpath, writeFile } from "node:fs/promises";
-import { dirname, relative, sep } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import * as z from "zod";
 import { resolveInside } from "../safe-path.js";
-import { defineTool, readTextFile, ToolError } from "./tool.js";
+import { defineTool, nameIn, readTextFile, ToolError } from "./tool.js";
 
 /**
  * Models write `\n` even for files that use `\r\n`. When every line ending of
@@ -27,10 +27,7 @@ export const editFileTool = defineTool(
   }),
   async (root, { path, old_text, new_text }) => {
     const file = await resolveInside(root, path);
-    // The real name of the file, so that one file has one name in the history.
-    const name = relative(await realpath(root), file)
-      .split(sep)
-      .join("/");
+    const name = await nameIn(root, file);
 
     if (old_text === "") {
       await mkdir(dirname(file), { recursive: true });

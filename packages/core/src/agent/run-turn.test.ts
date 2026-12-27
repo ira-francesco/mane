@@ -10,6 +10,7 @@ import { SnapshotRepository } from "../snapshot-repo.js";
 import { StepLog } from "../step-log.js";
 import { makeTempDir, removeDir, writeFiles } from "../test-helpers.js";
 import { recoverInterruptedSteps } from "../recovery.js";
+import { describeContext } from "../context.js";
 import {
   createAgentSession,
   restartTurn,
@@ -54,6 +55,7 @@ const call = (name: string, input: unknown) => ({
   input,
 });
 const read = (path: string) => call("read_file", { path });
+const search = (query: string) => call("search", { query });
 const edit = (path: string, old_text: string, new_text: string) =>
   call("edit_file", { path, old_text, new_text });
 const asks = (...content: unknown[]) => ({
@@ -501,6 +503,47 @@ describe("restartTurn", { timeout: 30_000 }, () => {
     expect(log.headStep(sessionId)?.id).toBe(steps()[3]?.id);
     expect(await contentOf("a.ts")).toBe("const a = 1;\n");
     expect(await contentOf("b.ts")).toBe("const b = 22;\n");
+  });
+
+  it("does not give a file switched off back, also in later turns", async () => {
+    await turn(
+      new FakeModelClient([
+        asks(read("./a.ts"), search("const")),
+        asks(read("a.ts")),
+        says("Done."),
+      ]),
+    );
+    const last = steps()[2];
+    if (!last) throw new Error("Three steps expected");
+    const reads = last.items.filter(({ kind }) => kind === "file");
+    expect(reads.map(({ source }) => source)).toEqual(["a.ts", "a.ts"]);
+    const found = last.items.find(({ kind }) => kind === "search");
+    const [file] = describeContext(last).items.filter(
+      ({ itemId }) => itemId === reads[0]?.id,
+    );
+    expect(file?.traces).toEqual({ model: true, searches: [found?.id] });
+
+    // One change switches off every read of the file.
+    const model = new FakeModelClient([
+      asks(read("a.ts"), search("const")),
+      says("Without it."),
+    ]);
+    await restart(model, last.id, {
+      changes: [
+        { itemId: reads[0]?.id ?? "", state: "off" },
+        { itemId: found?.id ?? "", state: "off" },
+      ],
+    });
+    const next = new FakeModelClient([
+      asks(read("a.ts"), search("a =")),
+      says("No."),
+    ]);
+    await turn(next, { message: "Read it again" });
+
+    const sent = JSON.stringify([...model.requests, ...next.requests]);
+    expect(sent).not.toContain("const a");
+    expect(sent).toContain("This file is not available");
+    expect(sent).toContain("This search is not available");
   });
 
   it("refuses the step of another session", async () => {

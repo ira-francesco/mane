@@ -117,6 +117,7 @@ describe("read_file", () => {
     await expect(read("bom.txt")).resolves.toEqual({
       content: "one\r\ntwo",
       isError: false,
+      source: "bom.txt",
     });
   });
 
@@ -300,5 +301,63 @@ describe("edit_file", () => {
     expect(new Uint8Array(await readFile(join(root, "latin1.txt")))).toEqual(
       binaries["latin1.txt"],
     );
+  });
+});
+
+describe("files and searches switched off", () => {
+  const excluded = { files: ["src/old.ts"], queries: ["secret word"] };
+  const run = (name: string, input: unknown) =>
+    executeTool(root, name, input, excluded);
+
+  beforeEach(async () => {
+    await writeFiles(root, { "src/old.ts": "const a = 'hidden';\n" });
+  });
+
+  it("does not give a file back, however its path is written", async () => {
+    const spellings = ["src/old.ts", "./src//old.ts", "src\\old.ts"];
+    for (const path of spellings) {
+      const result = await run("read_file", { path });
+      expect(result.isError).toBe(true);
+      expect(result.content).not.toContain("hidden");
+    }
+    // Only where names ignore case is this the same file.
+    const upper = await run("read_file", { path: "SRC/OLD.ts" });
+    expect(upper.content).not.toContain("hidden");
+    expect((await run("read_file", { path: "src/app.ts" })).isError).toBe(
+      false,
+    );
+  });
+
+  it("leaves it out of every search", async () => {
+    const { content } = await run("search", { query: "const a" });
+    expect(content).toBe("src/app.ts:1: const a = 1;");
+  });
+
+  it("does not repeat a search switched off", async () => {
+    const result = await run("search", { query: "secret word" });
+    expect(result).toEqual({
+      content: "This search is not available",
+      isError: true,
+    });
+  });
+
+  it("still lets the agent change the file", async () => {
+    const input = { path: "src/old.ts", old_text: "hidden", new_text: "new" };
+    expect((await run("edit_file", input)).isError).toBe(false);
+  });
+
+  it("goes on if a file switched off is not there", async () => {
+    const gone = { files: ["gone.ts", "src/app.ts/x"], queries: [] };
+    const result = await executeTool(
+      root,
+      "search",
+      { query: "const a" },
+      gone,
+    );
+    expect(result.isError).toBe(false);
+  });
+
+  it("names what was read with its real name", async () => {
+    expect((await read("./src//app.ts")).source).toBe("src/app.ts");
   });
 });

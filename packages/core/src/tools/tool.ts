@@ -1,6 +1,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { relative, sep } from "node:path";
 import * as z from "zod";
+import type { Excluded } from "./excluded.js";
 
 /** A failure the model can understand and react to. */
 export class ToolError extends Error {
@@ -20,6 +22,8 @@ export interface ToolResult {
   content: string;
   isError: boolean;
   edit?: FileEdit;
+  /** The real name of the file that was read. */
+  source?: string;
 }
 
 export type ToolOutput = Omit<ToolResult, "isError">;
@@ -34,14 +38,18 @@ export interface ToolDefinition {
 export interface Tool {
   definition: ToolDefinition;
   /** Validates the input of the model, then runs. */
-  run(root: string, input: unknown): Promise<ToolOutput>;
+  run(root: string, input: unknown, excluded: Excluded): Promise<ToolOutput>;
 }
 
 export function defineTool<Schema extends z.ZodType>(
   name: string,
   description: string,
   schema: Schema,
-  run: (root: string, input: z.output<Schema>) => Promise<ToolOutput>,
+  run: (
+    root: string,
+    input: z.output<Schema>,
+    excluded: Excluded,
+  ) => Promise<ToolOutput>,
 ): Tool {
   const inputSchema: Record<string, unknown> = z.toJSONSchema(schema);
   delete inputSchema.$schema;
@@ -53,12 +61,12 @@ export function defineTool<Schema extends z.ZodType>(
       description,
       input_schema: { ...inputSchema, type: "object" },
     },
-    async run(root, input) {
+    async run(root, input, excluded) {
       const parsed = schema.safeParse(input);
       if (!parsed.success) {
         throw new ToolError(`Invalid input:\n${z.prettifyError(parsed.error)}`);
       }
-      return run(root, parsed.data);
+      return run(root, parsed.data, excluded);
     },
   };
 }
@@ -79,6 +87,16 @@ export function decodeText(bytes: Uint8Array): string | null {
 
 export function stripBom(text: string): string {
   return text.startsWith("\uFEFF") ? text.slice(1) : text;
+}
+
+/**
+ * The real name of a file resolved inside the folder, so that one file has one
+ * name in the history.
+ */
+export async function nameIn(root: string, file: string): Promise<string> {
+  return relative(await realpath(root), file)
+    .split(sep)
+    .join("/");
 }
 
 /** Reads an existing text file. `path` is the one to show in error messages. */

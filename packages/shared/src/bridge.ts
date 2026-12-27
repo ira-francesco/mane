@@ -143,6 +143,14 @@ export const stepContextSchema = z.strictObject({
       enteredAtStep: z.string().nullable(),
       /** How it was sent: the user may have changed it when starting again. */
       state: contextItemSchema.shape.state,
+      /** What would be left of it if it were off; `null` if it cannot be. */
+      traces: z
+        .strictObject({
+          model: z.boolean(),
+          /** Ids of the search results with lines of the file. */
+          searches: z.array(z.string()),
+        })
+        .nullable(),
       /** Keys that lead to it in the request; `null` if it left nothing. */
       path: z.array(z.union([z.string(), z.int().nonnegative()])).nullable(),
       /** An estimate. */

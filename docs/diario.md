@@ -101,3 +101,7 @@ Una voce per ogni scelta non ovvia: data, scelta, alternativa scartata, motivo. 
 - **Un ramo nuovo esiste solo se il suo primo passo riesce;** altrimenti tornano i file e il ramo di prima. Scartato restare su un ramo vuoto: si perderebbe di vista il lavoro senza avere nulla in cambio.
 - **I file di prima si salvano nel passo, prima di toccarli.** Scartato tenerli in memoria: con un arresto improvviso i file resterebbero quelli vecchi sotto la conversazione nuova.
 - **Le modifiche già accettate non tornano indietro nei file dell'utente:** si avvisa e ricompaiono da decidere. Scartato ripristinare anche gli originali: cambierebbero senza un Accetta.
+- **L'esclusione si ricava dagli elementi spenti** (3.3). Scartata una tabella delle esclusioni: un secondo dato da tenere allineato agli elementi.
+- **Un file escluso si riconosce dalla sua identità su disco.** Scartato il confronto dei nomi: maiuscole, `./` e barre rovesciate lo aggirerebbero.
+- **Spegnendo una ricerca si rifiuta la stessa ricerca, non i file che aveva trovato,** per scelta di Francesco: escluderli poteva togliere al modello mezzo progetto. Limite: una ricerca diversa ritrova le righe.
+- **`edit_file` resta permesso su un file escluso,** per scelta di Francesco: non restituisce il contenuto e spesso è il file da modificare. Limite: un `old_text` di prova rivela se quel testo c'è.

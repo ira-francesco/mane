@@ -2,7 +2,8 @@ import { readdir, readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import * as z from "zod";
 import { isUnsupportedName, protectedReason } from "../exclusions.js";
-import { decodeText, defineTool, stripBom } from "./tool.js";
+import { excludedIds, fileId } from "./excluded.js";
+import { decodeText, defineTool, stripBom, ToolError } from "./tool.js";
 
 export const MAX_RESULTS = 50;
 const MAX_LINE_LENGTH = 200;
@@ -18,9 +19,13 @@ function excerpt(line: string, match: number): string {
   return `${start > 0 ? "…" : ""}${line.slice(start, end)}${end < line.length ? "…" : ""}`;
 }
 
-/** Text files in a stable order. Links and protected files are never opened. */
+/**
+ * Text files in a stable order. Links, protected files and the ones switched off
+ * are never opened.
+ */
 async function* textFiles(
   root: string,
+  hidden: ReadonlySet<string>,
   prefix = "",
 ): AsyncGenerator<{ path: string; text: string }> {
   const entries = await readdir(join(root, prefix), { withFileTypes: true });
@@ -30,8 +35,11 @@ async function* textFiles(
     if (protectedReason(entry.name) !== null || isUnsupportedName(entry.name))
       continue;
     const path = prefix + entry.name;
-    if (entry.isDirectory()) yield* textFiles(root, `${path}/`);
+    if (entry.isDirectory()) yield* textFiles(root, hidden, `${path}/`);
     else if (entry.isFile()) {
+      if (hidden.size > 0 && hidden.has(await fileId(join(root, path)))) {
+        continue;
+      }
       const text = decodeText(await readFile(join(root, path)));
       if (text !== null) yield { path, text };
     }
@@ -48,9 +56,16 @@ export const searchTool = defineTool(
       .regex(/^[^\r\n]*$/, "Search for a single line")
       .describe("The exact text to look for"),
   }),
-  async (root, { query }) => {
+  async (root, { query }, excluded) => {
+    if (excluded.queries.includes(query)) {
+      throw new ToolError("This search is not available");
+    }
+    const hidden = await excludedIds(root, excluded.files);
     const results: string[] = [];
-    for await (const { path, text } of textFiles(await realpath(root))) {
+    for await (const { path, text } of textFiles(
+      await realpath(root),
+      hidden,
+    )) {
       for (const [index, line] of stripBom(text).split(/\r?\n/).entries()) {
         const match = line.indexOf(query);
         if (match === -1) continue;

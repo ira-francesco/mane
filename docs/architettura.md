@@ -247,9 +247,13 @@ Un elemento già spento o modificato in una ripartenza precedente si può riport
 
 Il testo originale resta in `content`, quello nuovo va in `editedText` e non può essere vuoto. Finché non si riparte, i cambiamenti sono una bozza nella finestra, una per passo: si perde aprendo un'altra cartella o chiudendo l'app. `previewStep` restituisce la richiesta che ne verrebbe, costruita con `buildRequest` come quella vera, senza salvare né inviare nulla.
 
-**Esclusione nel ramo:** se un file è spento, `read_file` e `search` non devono restituirlo nei passi successivi di quel ramo. Altrimenti l'agente lo rilegge e la prova non vale più.
+**Esclusione nel ramo:** `read_file` e `search` non restituiscono ciò che è spento, nei passi successivi di quel ramo. Altrimenti l'agente lo rilegge e la prova non vale più. Non si salva nulla a parte: `excludedFrom` ricava l'elenco dagli elementi spenti, che passano di passo in passo.
 
-**Tracce:** un messaggio dell'assistente scritto dopo la lettura può contenere ciò che è stato tolto. Se ce n'è uno tra l'elemento e il passo, mostra un avviso.
+- **File:** si spegne per intero, con tutte le sue letture. Il nome di un elemento `file` è quello vero restituito da `read_file`, e al momento della chiamata il file si riconosce dalla sua identità su disco: un altro modo di scrivere il percorso non lo aggira. `read_file` risponde "This file is not available", `search` lo salta.
+- **Ricerca:** la stessa identica ricerca viene rifiutata. **Limite:** una ricerca diversa può ritrovare le stesse righe.
+- **`edit_file`** resta permesso: non restituisce il contenuto, e il file spento spesso è quello da modificare. **Limite:** provando un `old_text` il modello scopre se quel testo c'è.
+
+**Tracce:** ciò che resta dopo aver spento un elemento. `describeContext` indica per ogni `file` e `search` se dopo la lettura c'è un messaggio dell'assistente, che può contenere ciò che è stato tolto, e quali risultati di ricerca mostrano righe del file. Il pannello avvisa quando l'elemento è spento.
 
 **Decisioni già prese:** i file originali non tornano indietro da soli. Se dopo quel passo è stato accettato un blocco (o preso un file dal disco), prima di ripartire si avvisa: quelle modifiche ricompaiono come differenze da decidere. La tabella `acceptances` ricorda con quale passo attivo è stata presa ogni decisione.
 

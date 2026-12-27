@@ -133,6 +133,9 @@ export const STRINGS = {
   closeRequest: "Close request",
   previewOf: "Preview, not sent: step",
   giveToModel: "Give to the model",
+  traceModel:
+    "The model wrote after reading this: what it wrote may still tell of it.",
+  traceSearches: "These search results still show lines of this file:",
   itemStates: { on: "on again", off: "off", edited: "edited" },
   editItem: "Edit",
   saveItem: "Save text",
