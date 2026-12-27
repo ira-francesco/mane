@@ -1,0 +1,247 @@
+{
+  "project": {
+    "README.md": "# Shop\n\nAn Angular app. The data comes from the server under /api.\n",
+    "src/app/orders-old.service.ts": "import { Injectable } from '@angular/core';\nimport { Order } from './order.model';\n\n@Injectable({ providedIn: 'root' })\nexport class OrdersService {\n  async load(id: string): Promise<Order | null> {\n    try {\n      const response = await fetch(`/api/orders/${id}`);\n      return await response.json();\n    } catch (e) {\n      console.log(e);\n      return null;\n    }\n  }\n}\n",
+    "src/app/order.model.ts": "export interface Order {\n  id: string;\n  total: number;\n}\n",
+    "src/app/invoice.model.ts": "export interface Invoice {\n  id: string;\n  number: string;\n  total: number;\n}\n"
+  },
+  "message": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
+  "restart": {
+    "step": 3,
+    "without": "src/app/orders-old.service.ts"
+  },
+  "responses": [
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "I'll check the existing project structure first to match conventions."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01KYHxvM7yNB5cwXLNYEk3JU",
+          "name": "search",
+          "input": {
+            "query": "fetch("
+          },
+          "caller": {
+            "type": "direct"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_017HJXi53xTK1Mi1o865WRZn",
+          "name": "search",
+          "input": {
+            "query": "@Injectable"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01EEGnxXMDYmMMV5y81nU5ne",
+          "name": "search",
+          "input": {
+            "query": "Invoice"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1000,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 157,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      }
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "There's an existing service and an Invoice model. Let me read them to match their style."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01QRtMvnFpsyGBnsQbTm39M6",
+          "name": "read_file",
+          "input": {
+            "path": "src/app/orders-old.service.ts"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01Jq8o9Vah8vcVk2RQvbenye",
+          "name": "read_file",
+          "input": {
+            "path": "src/app/invoice.model.ts"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1325,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 139,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      }
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "I'll follow the same pattern as `OrdersService`, typed with the existing `Invoice` model."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01XatfDZ9rbhXRG1YFdraAXb",
+          "name": "edit_file",
+          "input": {
+            "path": "src/app/invoices.service.ts",
+            "old_text": "",
+            "new_text": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice | null> {\n    try {\n      const response = await fetch(`/api/invoices/${id}`);\n      return await response.json();\n    } catch (e) {\n      console.log(e);\n      return null;\n    }\n  }\n}\n"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1687,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 283,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      }
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "I created `src/app/invoices.service.ts` with an `InvoicesService` class. It's `providedIn: 'root'` and has `load(id: string)`, which calls `fetch` on `/api/invoices/:id` and returns the parsed JSON as an `Invoice | null`.\n\nI copied the structure of the existing `OrdersService`, including its error handling: failures are logged and `null` is returned. Note that the response status isn't checked, so a 404 with a JSON body would be returned as if it were an invoice. I also couldn't compile or run the app here, so this is untested."
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1989,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 189,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      }
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "The orders service content came back empty, so I'll go with the pattern visible in the search results: an `@Injectable({ providedIn: 'root' })` class using `fetch` on `/api/orders/${id}`. I'll reuse the existing `Invoice` model."
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01MqbyRfkQh91TYYi8RUxmvx",
+          "name": "edit_file",
+          "input": {
+            "path": "src/app/invoices.service.ts",
+            "old_text": "",
+            "new_text": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice> {\n    const response = await fetch(`/api/invoices/${id}`);\n    if (!response.ok) {\n      throw new Error(`Failed to load invoice ${id}: ${response.status}`);\n    }\n    return (await response.json()) as Invoice;\n  }\n}\n"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 1554,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 355,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      }
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "I created `src/app/invoices.service.ts` with an `InvoicesService` class, marked `@Injectable({ providedIn: 'root' })`. Its `load(id: string)` method calls `fetch` on `/api/invoices/${id}`, throws an error if the response isn't OK, and otherwise returns the parsed JSON typed as the existing `Invoice` model.\n\nI couldn't read `orders-old.service.ts` (the read came back empty), so I based the style on the search hits for that file rather than its full contents. I also couldn't compile or run anything in this environment."
+        }
+      ],
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1928,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 189,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      }
+    }
+  ],
+  "costUsd": 0.0016043
+}
