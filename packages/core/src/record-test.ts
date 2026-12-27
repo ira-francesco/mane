@@ -1,7 +1,7 @@
 // The guide example with its item put to the test. The turn is played from the
 // answers already saved, up to the step with the mistake; only the repetitions
 // are new. `record-test-main.ts` asks the real model, which costs money.
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { MistakeRule } from "@mane/shared";
 import * as z from "zod";
@@ -12,12 +12,8 @@ import {
   runComparison,
   type ComparisonResult,
 } from "./comparison.js";
-import { FakeModelClient } from "./model/fake-model-client.js";
-import type {
-  MessageRequest,
-  ModelClient,
-  ModelResponse,
-} from "./model/model-client.js";
+import { FakeModelClient, messagesKey } from "./model/fake-model-client.js";
+import type { ModelClient, ModelResponse } from "./model/model-client.js";
 import { openExample } from "./record.js";
 
 /** The turn played again counts too: what is really spent stays below. */
@@ -40,14 +36,6 @@ export const savedExampleSchema = z.looseObject({
   responses: z.array(z.unknown()),
 });
 export type SavedExample = z.infer<typeof savedExampleSchema>;
-
-/**
- * Tells which request an answer belongs to. The repetitions go a few at a time,
- * so the order in which they ask is not always the same.
- */
-export function messagesKey({ messages }: Pick<MessageRequest, "messages">) {
-  return createHash("sha256").update(JSON.stringify(messages)).digest("hex");
-}
 
 export interface TestAnswer {
   /** The `messagesKey` of its request. */

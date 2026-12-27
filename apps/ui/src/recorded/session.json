@@ -5,14 +5,14 @@
    "apiKey": "saved",
    "git": true,
    "project": {
-    "id": "a0e58df1-4dcd-4ed6-b05f-da4556011ccb",
+    "id": "c49e15c2-2071-4152-85cd-988725fb2c8a",
     "name": "shop",
     "copiedFiles": 4,
     "skippedItems": 0
    },
    "steps": [
     {
-     "id": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "id": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "status": "done",
      "prompt": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
      "entries": [
@@ -36,7 +36,7 @@
      "costUsd": 0.0001785
     },
     {
-     "id": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "id": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "status": "done",
      "prompt": null,
      "entries": [
@@ -56,7 +56,7 @@
      "costUsd": 0.000202
     },
     {
-     "id": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+     "id": "f860055a-df8c-49fc-9eae-2df23e29fe18",
      "status": "done",
      "prompt": null,
      "entries": [
@@ -72,7 +72,7 @@
      "costUsd": 0.00031020000000000006
     },
     {
-     "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+     "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
      "status": "done",
      "prompt": null,
      "entries": [
@@ -86,7 +86,7 @@
    ],
    "branches": [
     {
-     "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+     "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
      "active": true,
      "fromStep": null,
      "changed": [],
@@ -158,77 +158,77 @@
     "content": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice | null> {\n    try {\n      const response = await fetch(`/api/invoices/${id}`);\n      return await response.json();\n    } catch (e) {\n      console.log(e);\n      return null;\n    }\n  }\n}\n",
     "origins": [
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      }
@@ -381,10 +381,10 @@
   }
  },
  "restart": {
-  "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+  "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
   "changes": [
    {
-    "itemId": "57ab43e8-eee6-421f-a97c-0da6c0942ab4",
+    "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
     "state": "off"
    }
   ],
@@ -588,14 +588,14 @@
     "apiKey": "saved",
     "git": true,
     "project": {
-     "id": "a0e58df1-4dcd-4ed6-b05f-da4556011ccb",
+     "id": "c49e15c2-2071-4152-85cd-988725fb2c8a",
      "name": "shop",
      "copiedFiles": 4,
      "skippedItems": 0
     },
     "steps": [
      {
-      "id": "dab56c9c-6513-4007-b4c1-09256354704b",
+      "id": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
       "status": "done",
       "prompt": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
       "entries": [
@@ -619,7 +619,7 @@
       "costUsd": 0.0001785
      },
      {
-      "id": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+      "id": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -641,7 +641,7 @@
     ],
     "branches": [
      {
-      "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+      "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
       "active": true,
       "fromStep": null,
       "changed": [],
@@ -713,77 +713,77 @@
      "content": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice | null> {\n    try {\n      const response = await fetch(`/api/invoices/${id}`);\n      return await response.json();\n    } catch (e) {\n      console.log(e);\n      return null;\n    }\n  }\n}\n",
      "origins": [
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       }
@@ -941,14 +941,14 @@
     "apiKey": "saved",
     "git": true,
     "project": {
-     "id": "a0e58df1-4dcd-4ed6-b05f-da4556011ccb",
+     "id": "c49e15c2-2071-4152-85cd-988725fb2c8a",
      "name": "shop",
      "copiedFiles": 4,
      "skippedItems": 0
     },
     "steps": [
      {
-      "id": "dab56c9c-6513-4007-b4c1-09256354704b",
+      "id": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
       "status": "done",
       "prompt": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
       "entries": [
@@ -972,7 +972,7 @@
       "costUsd": 0.0001785
      },
      {
-      "id": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+      "id": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -992,7 +992,7 @@
       "costUsd": 0.000202
      },
      {
-      "id": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+      "id": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
       "status": "pending",
       "prompt": null,
       "entries": [],
@@ -1001,7 +1001,7 @@
     ],
     "branches": [
      {
-      "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+      "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
       "active": true,
       "fromStep": null,
       "changed": [],
@@ -1073,77 +1073,77 @@
      "content": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice | null> {\n    try {\n      const response = await fetch(`/api/invoices/${id}`);\n      return await response.json();\n    } catch (e) {\n      console.log(e);\n      return null;\n    }\n  }\n}\n",
      "origins": [
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+       "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
        "movedAtStep": null,
        "editedByUser": false
       }
@@ -1301,14 +1301,14 @@
     "apiKey": "saved",
     "git": true,
     "project": {
-     "id": "a0e58df1-4dcd-4ed6-b05f-da4556011ccb",
+     "id": "c49e15c2-2071-4152-85cd-988725fb2c8a",
      "name": "shop",
      "copiedFiles": 4,
      "skippedItems": 0
     },
     "steps": [
      {
-      "id": "dab56c9c-6513-4007-b4c1-09256354704b",
+      "id": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
       "status": "done",
       "prompt": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
       "entries": [
@@ -1332,7 +1332,7 @@
       "costUsd": 0.0001785
      },
      {
-      "id": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+      "id": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -1352,7 +1352,7 @@
       "costUsd": 0.000202
      },
      {
-      "id": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+      "id": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -1370,7 +1370,7 @@
     ],
     "branches": [
      {
-      "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+      "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
       "active": true,
       "fromStep": null,
       "changed": [],
@@ -1442,67 +1442,67 @@
      "content": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice> {\n    const response = await fetch(`/api/invoices/${id}`);\n    if (!response.ok) {\n      throw new Error(`Failed to load invoice ${id}: ${response.status}`);\n    }\n    return (await response.json()) as Invoice;\n  }\n}\n",
      "origins": [
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       }
@@ -1658,14 +1658,14 @@
     "apiKey": "saved",
     "git": true,
     "project": {
-     "id": "a0e58df1-4dcd-4ed6-b05f-da4556011ccb",
+     "id": "c49e15c2-2071-4152-85cd-988725fb2c8a",
      "name": "shop",
      "copiedFiles": 4,
      "skippedItems": 0
     },
     "steps": [
      {
-      "id": "dab56c9c-6513-4007-b4c1-09256354704b",
+      "id": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
       "status": "done",
       "prompt": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
       "entries": [
@@ -1689,7 +1689,7 @@
       "costUsd": 0.0001785
      },
      {
-      "id": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+      "id": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -1709,7 +1709,7 @@
       "costUsd": 0.000202
      },
      {
-      "id": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+      "id": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -1725,7 +1725,7 @@
       "costUsd": 0.00033289999999999996
      },
      {
-      "id": "3594124a-f90a-4d8d-b20f-d144e560917a",
+      "id": "97b1d450-667c-4191-904d-de6fbf09b217",
       "status": "pending",
       "prompt": null,
       "entries": [],
@@ -1734,7 +1734,7 @@
     ],
     "branches": [
      {
-      "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+      "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
       "active": true,
       "fromStep": null,
       "changed": [],
@@ -1806,67 +1806,67 @@
      "content": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice> {\n    const response = await fetch(`/api/invoices/${id}`);\n    if (!response.ok) {\n      throw new Error(`Failed to load invoice ${id}: ${response.status}`);\n    }\n    return (await response.json()) as Invoice;\n  }\n}\n",
      "origins": [
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       }
@@ -2022,14 +2022,14 @@
     "apiKey": "saved",
     "git": true,
     "project": {
-     "id": "a0e58df1-4dcd-4ed6-b05f-da4556011ccb",
+     "id": "c49e15c2-2071-4152-85cd-988725fb2c8a",
      "name": "shop",
      "copiedFiles": 4,
      "skippedItems": 0
     },
     "steps": [
      {
-      "id": "dab56c9c-6513-4007-b4c1-09256354704b",
+      "id": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
       "status": "done",
       "prompt": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
       "entries": [
@@ -2053,7 +2053,7 @@
       "costUsd": 0.0001785
      },
      {
-      "id": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+      "id": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -2073,7 +2073,7 @@
       "costUsd": 0.000202
      },
      {
-      "id": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+      "id": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -2089,7 +2089,7 @@
       "costUsd": 0.00033289999999999996
      },
      {
-      "id": "3594124a-f90a-4d8d-b20f-d144e560917a",
+      "id": "97b1d450-667c-4191-904d-de6fbf09b217",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -2103,7 +2103,7 @@
     ],
     "branches": [
      {
-      "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+      "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
       "active": true,
       "fromStep": null,
       "changed": [],
@@ -2175,67 +2175,67 @@
      "content": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice> {\n    const response = await fetch(`/api/invoices/${id}`);\n    if (!response.ok) {\n      throw new Error(`Failed to load invoice ${id}: ${response.status}`);\n    }\n    return (await response.json()) as Invoice;\n  }\n}\n",
      "origins": [
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       }
@@ -2391,14 +2391,14 @@
     "apiKey": "saved",
     "git": true,
     "project": {
-     "id": "a0e58df1-4dcd-4ed6-b05f-da4556011ccb",
+     "id": "c49e15c2-2071-4152-85cd-988725fb2c8a",
      "name": "shop",
      "copiedFiles": 4,
      "skippedItems": 0
     },
     "steps": [
      {
-      "id": "dab56c9c-6513-4007-b4c1-09256354704b",
+      "id": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
       "status": "done",
       "prompt": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
       "entries": [
@@ -2422,7 +2422,7 @@
       "costUsd": 0.0001785
      },
      {
-      "id": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+      "id": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -2442,7 +2442,7 @@
       "costUsd": 0.000202
      },
      {
-      "id": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+      "id": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -2458,7 +2458,7 @@
       "costUsd": 0.00033289999999999996
      },
      {
-      "id": "3594124a-f90a-4d8d-b20f-d144e560917a",
+      "id": "97b1d450-667c-4191-904d-de6fbf09b217",
       "status": "done",
       "prompt": null,
       "entries": [
@@ -2472,14 +2472,14 @@
     ],
     "branches": [
      {
-      "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+      "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
       "active": false,
       "fromStep": null,
       "changed": [],
       "steps": 4
      },
      {
-      "id": "3594124a-f90a-4d8d-b20f-d144e560917a",
+      "id": "97b1d450-667c-4191-904d-de6fbf09b217",
       "active": true,
       "fromStep": 3,
       "changed": [
@@ -2557,67 +2557,67 @@
      "content": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice> {\n    const response = await fetch(`/api/invoices/${id}`);\n    if (!response.ok) {\n      throw new Error(`Failed to load invoice ${id}: ${response.status}`);\n    }\n    return (await response.json()) as Invoice;\n  }\n}\n",
      "origins": [
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       },
       {
-       "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+       "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
        "movedAtStep": null,
        "editedByUser": false
       }
@@ -2774,14 +2774,14 @@
    "apiKey": "saved",
    "git": true,
    "project": {
-    "id": "a0e58df1-4dcd-4ed6-b05f-da4556011ccb",
+    "id": "c49e15c2-2071-4152-85cd-988725fb2c8a",
     "name": "shop",
     "copiedFiles": 4,
     "skippedItems": 0
    },
    "steps": [
     {
-     "id": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "id": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "status": "done",
      "prompt": "Create InvoicesService in src/app/invoices.service.ts, with load(id: string), which reads an invoice from /api/invoices/:id with fetch.",
      "entries": [
@@ -2805,7 +2805,7 @@
      "costUsd": 0.0001785
     },
     {
-     "id": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "id": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "status": "done",
      "prompt": null,
      "entries": [
@@ -2825,7 +2825,7 @@
      "costUsd": 0.000202
     },
     {
-     "id": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+     "id": "f860055a-df8c-49fc-9eae-2df23e29fe18",
      "status": "done",
      "prompt": null,
      "entries": [
@@ -2841,7 +2841,7 @@
      "costUsd": 0.00031020000000000006
     },
     {
-     "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+     "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
      "status": "done",
      "prompt": null,
      "entries": [
@@ -2855,14 +2855,14 @@
    ],
    "branches": [
     {
-     "id": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+     "id": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
      "active": true,
      "fromStep": null,
      "changed": [],
      "steps": 4
     },
     {
-     "id": "3594124a-f90a-4d8d-b20f-d144e560917a",
+     "id": "97b1d450-667c-4191-904d-de6fbf09b217",
      "active": false,
      "fromStep": 3,
      "changed": [
@@ -2937,77 +2937,77 @@
     "content": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice | null> {\n    try {\n      const response = await fetch(`/api/invoices/${id}`);\n      return await response.json();\n    } catch (e) {\n      console.log(e);\n      return null;\n    }\n  }\n}\n",
     "origins": [
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      },
      {
-      "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+      "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
       "movedAtStep": null,
       "editedByUser": false
      }
@@ -3160,8 +3160,8 @@
   }
  },
  "contexts": {
-  "dab56c9c-6513-4007-b4c1-09256354704b": {
-   "stepId": "dab56c9c-6513-4007-b4c1-09256354704b",
+  "61691a21-6af4-4493-a7c8-dbf21bfc17b2": {
+   "stepId": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
    "request": {
     "model": "claude-haiku-5-5",
     "max_tokens": 16000,
@@ -3248,10 +3248,10 @@
    },
    "items": [
     {
-     "id": "5188afe3-0302-4bc0-8203-c6b6aa5d844c",
+     "id": "8d9e9cff-ab3d-4b8d-bdbe-8857dc4d273b",
      "kind": "instruction",
      "source": "system-prompt",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -3261,10 +3261,10 @@
      "tokens": 274
     },
     {
-     "id": "4c614fdf-63b2-4154-93f1-c0afbe0c7432",
+     "id": "996c9f21-d842-4fc0-81a1-41e710bceac7",
      "kind": "user",
      "source": "message",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -3278,8 +3278,8 @@
    "inputTokens": 1000,
    "test": null
   },
-  "14c9d702-d344-4022-9e69-55d9ef196ef1": {
-   "stepId": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+  "2e66b032-bb6d-4b2f-a192-a1dd5a706395": {
+   "stepId": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
    "request": {
     "model": "claude-haiku-5-5",
     "max_tokens": 16000,
@@ -3428,10 +3428,10 @@
    },
    "items": [
     {
-     "id": "5188afe3-0302-4bc0-8203-c6b6aa5d844c",
+     "id": "8d9e9cff-ab3d-4b8d-bdbe-8857dc4d273b",
      "kind": "instruction",
      "source": "system-prompt",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -3441,10 +3441,10 @@
      "tokens": 255
     },
     {
-     "id": "4c614fdf-63b2-4154-93f1-c0afbe0c7432",
+     "id": "996c9f21-d842-4fc0-81a1-41e710bceac7",
      "kind": "user",
      "source": "message",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -3454,10 +3454,10 @@
      "tokens": 77
     },
     {
-     "id": "295169f7-a8bc-4726-9cb1-6769c246f392",
+     "id": "6318edeb-dca0-42ea-91d1-6a56538a6b77",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": null,
      "path": [
@@ -3467,10 +3467,10 @@
      "tokens": 190
     },
     {
-     "id": "2ae359b6-f6e1-4c24-955f-188beebef497",
+     "id": "6c180553-3ec4-4271-aa78-5f66f641b124",
      "kind": "search",
      "source": "fetch(",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": false,
@@ -3485,10 +3485,10 @@
      "tokens": 78
     },
     {
-     "id": "d5085d93-dfa6-44e4-a8e2-786bdde64994",
+     "id": "98de1956-11f4-4c76-b8a2-adb506b27476",
      "kind": "search",
      "source": "@Injectable",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": false,
@@ -3503,10 +3503,10 @@
      "tokens": 68
     },
     {
-     "id": "06991e2f-0f81-488a-9865-63f31bd4febe",
+     "id": "2a78761b-4342-4f4c-bb87-d34832706595",
      "kind": "search",
      "source": "Invoice",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": false,
@@ -3525,8 +3525,8 @@
    "inputTokens": 1325,
    "test": null
   },
-  "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5": {
-   "stepId": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+  "f860055a-df8c-49fc-9eae-2df23e29fe18": {
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
    "request": {
     "model": "claude-haiku-5-5",
     "max_tokens": 16000,
@@ -3721,10 +3721,10 @@
    },
    "items": [
     {
-     "id": "5188afe3-0302-4bc0-8203-c6b6aa5d844c",
+     "id": "8d9e9cff-ab3d-4b8d-bdbe-8857dc4d273b",
      "kind": "instruction",
      "source": "system-prompt",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -3734,10 +3734,10 @@
      "tokens": 239
     },
     {
-     "id": "4c614fdf-63b2-4154-93f1-c0afbe0c7432",
+     "id": "996c9f21-d842-4fc0-81a1-41e710bceac7",
      "kind": "user",
      "source": "message",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -3747,10 +3747,10 @@
      "tokens": 73
     },
     {
-     "id": "295169f7-a8bc-4726-9cb1-6769c246f392",
+     "id": "6318edeb-dca0-42ea-91d1-6a56538a6b77",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": null,
      "path": [
@@ -3760,10 +3760,10 @@
      "tokens": 177
     },
     {
-     "id": "2ae359b6-f6e1-4c24-955f-188beebef497",
+     "id": "6c180553-3ec4-4271-aa78-5f66f641b124",
      "kind": "search",
      "source": "fetch(",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -3778,10 +3778,10 @@
      "tokens": 74
     },
     {
-     "id": "d5085d93-dfa6-44e4-a8e2-786bdde64994",
+     "id": "98de1956-11f4-4c76-b8a2-adb506b27476",
      "kind": "search",
      "source": "@Injectable",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -3796,10 +3796,10 @@
      "tokens": 64
     },
     {
-     "id": "06991e2f-0f81-488a-9865-63f31bd4febe",
+     "id": "2a78761b-4342-4f4c-bb87-d34832706595",
      "kind": "search",
      "source": "Invoice",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -3814,10 +3814,10 @@
      "tokens": 57
     },
     {
-     "id": "eb088682-dbca-44e5-80ea-c812df666429",
+     "id": "35f6fa4b-99e5-42bb-a9d2-804f558485e2",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+     "enteredAtStep": "f860055a-df8c-49fc-9eae-2df23e29fe18",
      "state": "on",
      "traces": null,
      "path": [
@@ -3827,16 +3827,16 @@
      "tokens": 163
     },
     {
-     "id": "57ab43e8-eee6-421f-a97c-0da6c0942ab4",
+     "id": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
      "kind": "file",
      "source": "src/app/orders-old.service.ts",
-     "enteredAtStep": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+     "enteredAtStep": "f860055a-df8c-49fc-9eae-2df23e29fe18",
      "state": "on",
      "traces": {
       "model": false,
       "searches": [
-       "2ae359b6-f6e1-4c24-955f-188beebef497",
-       "d5085d93-dfa6-44e4-a8e2-786bdde64994"
+       "6c180553-3ec4-4271-aa78-5f66f641b124",
+       "98de1956-11f4-4c76-b8a2-adb506b27476"
       ]
      },
      "path": [
@@ -3848,15 +3848,15 @@
      "tokens": 212
     },
     {
-     "id": "266e0e9c-241a-4ecf-83ed-e8c6a8394512",
+     "id": "aa48db7a-6c48-45fa-9cd9-15cf9d9ae879",
      "kind": "file",
      "source": "src/app/invoice.model.ts",
-     "enteredAtStep": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+     "enteredAtStep": "f860055a-df8c-49fc-9eae-2df23e29fe18",
      "state": "on",
      "traces": {
       "model": false,
       "searches": [
-       "06991e2f-0f81-488a-9865-63f31bd4febe"
+       "2a78761b-4342-4f4c-bb87-d34832706595"
       ]
      },
      "path": [
@@ -3875,8 +3875,8 @@
     "costUsd": 0.012408000000000002
    }
   },
-  "874d65fb-6387-4a06-a8ba-76ccc26cdafa": {
-   "stepId": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+  "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db": {
+   "stepId": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
    "request": {
     "model": "claude-haiku-5-5",
     "max_tokens": 16000,
@@ -4103,10 +4103,10 @@
    },
    "items": [
     {
-     "id": "5188afe3-0302-4bc0-8203-c6b6aa5d844c",
+     "id": "8d9e9cff-ab3d-4b8d-bdbe-8857dc4d273b",
      "kind": "instruction",
      "source": "system-prompt",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -4116,10 +4116,10 @@
      "tokens": 233
     },
     {
-     "id": "4c614fdf-63b2-4154-93f1-c0afbe0c7432",
+     "id": "996c9f21-d842-4fc0-81a1-41e710bceac7",
      "kind": "user",
      "source": "message",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -4129,10 +4129,10 @@
      "tokens": 71
     },
     {
-     "id": "295169f7-a8bc-4726-9cb1-6769c246f392",
+     "id": "6318edeb-dca0-42ea-91d1-6a56538a6b77",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": null,
      "path": [
@@ -4142,10 +4142,10 @@
      "tokens": 173
     },
     {
-     "id": "2ae359b6-f6e1-4c24-955f-188beebef497",
+     "id": "6c180553-3ec4-4271-aa78-5f66f641b124",
      "kind": "search",
      "source": "fetch(",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4160,10 +4160,10 @@
      "tokens": 72
     },
     {
-     "id": "d5085d93-dfa6-44e4-a8e2-786bdde64994",
+     "id": "98de1956-11f4-4c76-b8a2-adb506b27476",
      "kind": "search",
      "source": "@Injectable",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4178,10 +4178,10 @@
      "tokens": 62
     },
     {
-     "id": "06991e2f-0f81-488a-9865-63f31bd4febe",
+     "id": "2a78761b-4342-4f4c-bb87-d34832706595",
      "kind": "search",
      "source": "Invoice",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4196,10 +4196,10 @@
      "tokens": 55
     },
     {
-     "id": "eb088682-dbca-44e5-80ea-c812df666429",
+     "id": "35f6fa4b-99e5-42bb-a9d2-804f558485e2",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+     "enteredAtStep": "f860055a-df8c-49fc-9eae-2df23e29fe18",
      "state": "on",
      "traces": null,
      "path": [
@@ -4209,16 +4209,16 @@
      "tokens": 160
     },
     {
-     "id": "57ab43e8-eee6-421f-a97c-0da6c0942ab4",
+     "id": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
      "kind": "file",
      "source": "src/app/orders-old.service.ts",
-     "enteredAtStep": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+     "enteredAtStep": "f860055a-df8c-49fc-9eae-2df23e29fe18",
      "state": "on",
      "traces": {
       "model": true,
       "searches": [
-       "2ae359b6-f6e1-4c24-955f-188beebef497",
-       "d5085d93-dfa6-44e4-a8e2-786bdde64994"
+       "6c180553-3ec4-4271-aa78-5f66f641b124",
+       "98de1956-11f4-4c76-b8a2-adb506b27476"
       ]
      },
      "path": [
@@ -4230,15 +4230,15 @@
      "tokens": 207
     },
     {
-     "id": "266e0e9c-241a-4ecf-83ed-e8c6a8394512",
+     "id": "aa48db7a-6c48-45fa-9cd9-15cf9d9ae879",
      "kind": "file",
      "source": "src/app/invoice.model.ts",
-     "enteredAtStep": "70f1bd1c-3e9b-4bb8-8929-85e5cd6fc5c5",
+     "enteredAtStep": "f860055a-df8c-49fc-9eae-2df23e29fe18",
      "state": "on",
      "traces": {
       "model": true,
       "searches": [
-       "06991e2f-0f81-488a-9865-63f31bd4febe"
+       "2a78761b-4342-4f4c-bb87-d34832706595"
       ]
      },
      "path": [
@@ -4250,10 +4250,10 @@
      "tokens": 66
     },
     {
-     "id": "34fd1198-ef4d-4843-8cf9-ff61abc33a8c",
+     "id": "7c0831ee-c03f-40f8-9c6b-15f3b9ecd879",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+     "enteredAtStep": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
      "state": "on",
      "traces": null,
      "path": [
@@ -4263,10 +4263,10 @@
      "tokens": 299
     },
     {
-     "id": "5126e0b2-e905-48cc-ac70-56f9429f6718",
+     "id": "77df959a-c88f-48e9-8487-438ea4d12366",
      "kind": "edit",
      "source": "src/app/invoices.service.ts",
-     "enteredAtStep": "874d65fb-6387-4a06-a8ba-76ccc26cdafa",
+     "enteredAtStep": "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db",
      "state": "on",
      "traces": null,
      "path": [
@@ -4282,8 +4282,8 @@
    "inputTokens": 1989,
    "test": null
   },
-  "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9": {
-   "stepId": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+  "2071dcd4-e3dd-45d1-b6b8-e343903a46d1": {
+   "stepId": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
    "request": {
     "model": "claude-haiku-5-5",
     "max_tokens": 16000,
@@ -4478,10 +4478,10 @@
    },
    "items": [
     {
-     "id": "5188afe3-0302-4bc0-8203-c6b6aa5d844c",
+     "id": "8d9e9cff-ab3d-4b8d-bdbe-8857dc4d273b",
      "kind": "instruction",
      "source": "system-prompt",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -4491,10 +4491,10 @@
      "tokens": 245
     },
     {
-     "id": "4c614fdf-63b2-4154-93f1-c0afbe0c7432",
+     "id": "996c9f21-d842-4fc0-81a1-41e710bceac7",
      "kind": "user",
      "source": "message",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -4504,10 +4504,10 @@
      "tokens": 75
     },
     {
-     "id": "295169f7-a8bc-4726-9cb1-6769c246f392",
+     "id": "6318edeb-dca0-42ea-91d1-6a56538a6b77",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": null,
      "path": [
@@ -4517,10 +4517,10 @@
      "tokens": 182
     },
     {
-     "id": "2ae359b6-f6e1-4c24-955f-188beebef497",
+     "id": "6c180553-3ec4-4271-aa78-5f66f641b124",
      "kind": "search",
      "source": "fetch(",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4535,10 +4535,10 @@
      "tokens": 76
     },
     {
-     "id": "d5085d93-dfa6-44e4-a8e2-786bdde64994",
+     "id": "98de1956-11f4-4c76-b8a2-adb506b27476",
      "kind": "search",
      "source": "@Injectable",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4553,10 +4553,10 @@
      "tokens": 65
     },
     {
-     "id": "06991e2f-0f81-488a-9865-63f31bd4febe",
+     "id": "2a78761b-4342-4f4c-bb87-d34832706595",
      "kind": "search",
      "source": "Invoice",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4571,10 +4571,10 @@
      "tokens": 59
     },
     {
-     "id": "eb088682-dbca-44e5-80ea-c812df666429",
+     "id": "35f6fa4b-99e5-42bb-a9d2-804f558485e2",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+     "enteredAtStep": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
      "state": "on",
      "traces": null,
      "path": [
@@ -4584,16 +4584,16 @@
      "tokens": 168
     },
     {
-     "id": "57ab43e8-eee6-421f-a97c-0da6c0942ab4",
+     "id": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
      "kind": "file",
      "source": "src/app/orders-old.service.ts",
-     "enteredAtStep": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+     "enteredAtStep": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
      "state": "off",
      "traces": {
       "model": false,
       "searches": [
-       "2ae359b6-f6e1-4c24-955f-188beebef497",
-       "d5085d93-dfa6-44e4-a8e2-786bdde64994"
+       "6c180553-3ec4-4271-aa78-5f66f641b124",
+       "98de1956-11f4-4c76-b8a2-adb506b27476"
       ]
      },
      "path": [
@@ -4605,15 +4605,15 @@
      "tokens": 40
     },
     {
-     "id": "266e0e9c-241a-4ecf-83ed-e8c6a8394512",
+     "id": "aa48db7a-6c48-45fa-9cd9-15cf9d9ae879",
      "kind": "file",
      "source": "src/app/invoice.model.ts",
-     "enteredAtStep": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+     "enteredAtStep": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
      "state": "on",
      "traces": {
       "model": false,
       "searches": [
-       "06991e2f-0f81-488a-9865-63f31bd4febe"
+       "2a78761b-4342-4f4c-bb87-d34832706595"
       ]
      },
      "path": [
@@ -4632,8 +4632,8 @@
     "costUsd": 0.013315999999999998
    }
   },
-  "3594124a-f90a-4d8d-b20f-d144e560917a": {
-   "stepId": "3594124a-f90a-4d8d-b20f-d144e560917a",
+  "97b1d450-667c-4191-904d-de6fbf09b217": {
+   "stepId": "97b1d450-667c-4191-904d-de6fbf09b217",
    "request": {
     "model": "claude-haiku-5-5",
     "max_tokens": 16000,
@@ -4860,10 +4860,10 @@
    },
    "items": [
     {
-     "id": "5188afe3-0302-4bc0-8203-c6b6aa5d844c",
+     "id": "8d9e9cff-ab3d-4b8d-bdbe-8857dc4d273b",
      "kind": "instruction",
      "source": "system-prompt",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -4873,10 +4873,10 @@
      "tokens": 236
     },
     {
-     "id": "4c614fdf-63b2-4154-93f1-c0afbe0c7432",
+     "id": "996c9f21-d842-4fc0-81a1-41e710bceac7",
      "kind": "user",
      "source": "message",
-     "enteredAtStep": "dab56c9c-6513-4007-b4c1-09256354704b",
+     "enteredAtStep": "61691a21-6af4-4493-a7c8-dbf21bfc17b2",
      "state": "on",
      "traces": null,
      "path": [
@@ -4886,10 +4886,10 @@
      "tokens": 72
     },
     {
-     "id": "295169f7-a8bc-4726-9cb1-6769c246f392",
+     "id": "6318edeb-dca0-42ea-91d1-6a56538a6b77",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": null,
      "path": [
@@ -4899,10 +4899,10 @@
      "tokens": 175
     },
     {
-     "id": "2ae359b6-f6e1-4c24-955f-188beebef497",
+     "id": "6c180553-3ec4-4271-aa78-5f66f641b124",
      "kind": "search",
      "source": "fetch(",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4917,10 +4917,10 @@
      "tokens": 73
     },
     {
-     "id": "d5085d93-dfa6-44e4-a8e2-786bdde64994",
+     "id": "98de1956-11f4-4c76-b8a2-adb506b27476",
      "kind": "search",
      "source": "@Injectable",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4935,10 +4935,10 @@
      "tokens": 63
     },
     {
-     "id": "06991e2f-0f81-488a-9865-63f31bd4febe",
+     "id": "2a78761b-4342-4f4c-bb87-d34832706595",
      "kind": "search",
      "source": "Invoice",
-     "enteredAtStep": "14c9d702-d344-4022-9e69-55d9ef196ef1",
+     "enteredAtStep": "2e66b032-bb6d-4b2f-a192-a1dd5a706395",
      "state": "on",
      "traces": {
       "model": true,
@@ -4953,10 +4953,10 @@
      "tokens": 56
     },
     {
-     "id": "eb088682-dbca-44e5-80ea-c812df666429",
+     "id": "35f6fa4b-99e5-42bb-a9d2-804f558485e2",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+     "enteredAtStep": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
      "state": "on",
      "traces": null,
      "path": [
@@ -4966,16 +4966,16 @@
      "tokens": 162
     },
     {
-     "id": "57ab43e8-eee6-421f-a97c-0da6c0942ab4",
+     "id": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
      "kind": "file",
      "source": "src/app/orders-old.service.ts",
-     "enteredAtStep": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+     "enteredAtStep": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
      "state": "off",
      "traces": {
       "model": true,
       "searches": [
-       "2ae359b6-f6e1-4c24-955f-188beebef497",
-       "d5085d93-dfa6-44e4-a8e2-786bdde64994"
+       "6c180553-3ec4-4271-aa78-5f66f641b124",
+       "98de1956-11f4-4c76-b8a2-adb506b27476"
       ]
      },
      "path": [
@@ -4987,15 +4987,15 @@
      "tokens": 39
     },
     {
-     "id": "266e0e9c-241a-4ecf-83ed-e8c6a8394512",
+     "id": "aa48db7a-6c48-45fa-9cd9-15cf9d9ae879",
      "kind": "file",
      "source": "src/app/invoice.model.ts",
-     "enteredAtStep": "fa36aab9-cfb5-4b1b-afb8-5defe1e071d9",
+     "enteredAtStep": "2071dcd4-e3dd-45d1-b6b8-e343903a46d1",
      "state": "on",
      "traces": {
       "model": true,
       "searches": [
-       "06991e2f-0f81-488a-9865-63f31bd4febe"
+       "2a78761b-4342-4f4c-bb87-d34832706595"
       ]
      },
      "path": [
@@ -5007,10 +5007,10 @@
      "tokens": 67
     },
     {
-     "id": "bdd31455-f2f8-41af-a3ca-e1580eb27cba",
+     "id": "7d4eada1-69e2-4bbb-8637-5455e69483db",
      "kind": "assistant",
      "source": "assistant",
-     "enteredAtStep": "3594124a-f90a-4d8d-b20f-d144e560917a",
+     "enteredAtStep": "97b1d450-667c-4191-904d-de6fbf09b217",
      "state": "on",
      "traces": null,
      "path": [
@@ -5020,10 +5020,10 @@
      "tokens": 385
     },
     {
-     "id": "3c3b6425-d32d-4c37-bcd6-c49534532345",
+     "id": "4605efa0-0c93-4a74-930b-17fdc64f63a2",
      "kind": "edit",
      "source": "src/app/invoices.service.ts",
-     "enteredAtStep": "3594124a-f90a-4d8d-b20f-d144e560917a",
+     "enteredAtStep": "97b1d450-667c-4191-904d-de6fbf09b217",
      "state": "on",
      "traces": null,
      "path": [
@@ -5041,7 +5041,7 @@
   }
  },
  "comparisons": {
-  "874d65fb-6387-4a06-a8ba-76ccc26cdafa": [
+  "0f9fc711-71a7-49d9-8fd4-3e759e9fc0db": [
    {
     "path": "src/app/invoices.service.ts",
     "current": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice> {\n    const response = await fetch(`/api/invoices/${id}`);\n    if (!response.ok) {\n      throw new Error(`Failed to load invoice ${id}: ${response.status}`);\n    }\n    return (await response.json()) as Invoice;\n  }\n}\n",
@@ -5049,7 +5049,7 @@
     "binary": false
    }
   ],
-  "3594124a-f90a-4d8d-b20f-d144e560917a": [
+  "97b1d450-667c-4191-904d-de6fbf09b217": [
    {
     "path": "src/app/invoices.service.ts",
     "current": "import { Injectable } from '@angular/core';\nimport { Invoice } from './invoice.model';\n\n@Injectable({ providedIn: 'root' })\nexport class InvoicesService {\n  async load(id: string): Promise<Invoice | null> {\n    try {\n      const response = await fetch(`/api/invoices/${id}`);\n      return await response.json();\n    } catch (e) {\n      console.log(e);\n      return null;\n    }\n  }\n}\n",
@@ -5058,5 +5058,578 @@
    }
   ]
  },
- "testing": []
+ "testing": [
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.00030620000000000007,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 1,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.00030620000000000007,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 1,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0006114000000000001,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 2,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0006114000000000001,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 2,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0009166000000000002,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 3,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0009166000000000002,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 3,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0012268000000000001,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0012268000000000001,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 0,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0015705000000000003,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0015705000000000003,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 0,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0019044000000000003,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 1,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0019044000000000003,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 1,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0022388000000000004,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 2,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0022388000000000004,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 2,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0025792000000000002,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 3,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0025792000000000002,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 3,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0029191,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 4,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0029191,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 4,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0032545,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "pending",
+   "verdict": null,
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 5,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0032545,
+   "message": ""
+  },
+  {
+   "id": "eb40998e-c7f7-4943-a36a-75e819db2208",
+   "stepId": "f860055a-df8c-49fc-9eae-2df23e29fe18",
+   "itemId": "cf30d98e-7138-43f8-a27b-136bd320c4ca",
+   "rule": {
+    "text": "return null",
+    "mistakeIf": "present"
+   },
+   "status": "done",
+   "verdict": "probable-cause",
+   "repeats": 5,
+   "counts": {
+    "with": {
+     "mistake": 4,
+     "no-mistake": 1,
+     "unusable": 0
+    },
+    "without": {
+     "mistake": 0,
+     "no-mistake": 5,
+     "unusable": 0
+    }
+   },
+   "costUsd": 0.0032545,
+   "message": ""
+  }
+ ]
 }

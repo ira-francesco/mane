@@ -1,9 +1,18 @@
+import { createHash } from "node:crypto";
 import {
   parseModelResponse,
   type MessageRequest,
   type ModelClient,
   type ModelResponse,
 } from "./model-client.js";
+
+/**
+ * Tells which request an answer belongs to. The repetitions go a few at a time,
+ * so the order in which they ask is not always the same.
+ */
+export function messagesKey({ messages }: Pick<MessageRequest, "messages">) {
+  return createHash("sha256").update(JSON.stringify(messages)).digest("hex");
+}
 
 /** A model that answers from a script. Used by the tests, never the network. */
 export class FakeModelClient implements ModelClient {

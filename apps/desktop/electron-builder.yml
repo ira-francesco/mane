@@ -18,7 +18,7 @@ files:
   - "!**/*.{map,d.ts,d.cts,d.mts,tsbuildinfo}"
   - "!node_modules/@mane/*/{src,tsconfig.json}"
   - "!node_modules/{zod,@anthropic-ai/sdk}/src"
-  - "!node_modules/@mane/core/dist/{smoke,record}*"
+  - "!node_modules/@mane/core/dist/{smoke,record,proof}*"
   - from: ../ui/dist/ui/browser
     to: ui
   - from: ../../brand/png

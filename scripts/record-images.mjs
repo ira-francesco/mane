@@ -53,6 +53,15 @@ try {
   await shoot("trace", 46);
   await culprit.getByRole("switch").click();
   await shoot("switch-off", 322);
+  await culprit.getByRole("button", { name: "Test this item" }).click();
+  await culprit.getByRole("button", { name: "Run test" }).click();
+  const outcome = culprit.getByText("Probable cause");
+  await outcome.waitFor({ timeout: 20_000 });
+  await context
+    .locator("button:enabled", { hasText: "Restart from here" })
+    .waitFor();
+  await culprit.scrollIntoViewIfNeeded();
+  await shoot("test", 200);
   await context.getByRole("button", { name: "Restart from here" }).click();
   await line("throw new Error").first().waitFor({ timeout: 20_000 });
   // Nothing can be accepted until the turn is over.

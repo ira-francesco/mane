@@ -1,14 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { messagesKey } from "./model/fake-model-client.js";
 import type { MessageRequest, ModelClient } from "./model/model-client.js";
 import { parseModelResponse } from "./model/model-client.js";
-import {
-  messagesKey,
-  recordTest,
-  savedExampleSchema,
-  TEST_LIMITS,
-} from "./record-test.js";
+import { recordTest, savedExampleSchema, TEST_LIMITS } from "./record-test.js";
 import { makeTempDir } from "./test-helpers.js";
 
 const saved = savedExampleSchema.parse(

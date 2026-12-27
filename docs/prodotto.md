@@ -23,6 +23,8 @@ Usalo per i test, la demo e i dati di esempio.
 
 Con il modello vero, in tre tentativi: 2 volte su 3 con il file, 0 su 2 senza (il terzo non aveva l'errore, quindi non è ripartito). Sono pochi per una conclusione: la prova vera è la fase 4.
 
+Prova registrata nell'app (4.6), sul passo del tentativo scelto: 4 volte su 5 con il file, 0 su 5 senza.
+
 I test dell'app con il modello finto seguono lo stesso percorso anche con un esempio precedente (`BehaviorSubject` al posto dei Signals), che con il modello vero non si è ripetuto.
 
 ## Schermata

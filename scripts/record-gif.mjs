@@ -101,6 +101,17 @@ try {
       .getByRole("switch"),
     2.5,
   );
+  // Is it really the cause? The request is repeated with and without it.
+  await click(context.getByRole("button", { name: "Test this item" }), 2);
+  await click(context.getByRole("button", { name: "Run test" }), 0.3);
+  const outcome = context.getByText("Probable cause");
+  for (let i = 0; i < 40 && (await outcome.count()) === 0; i++) {
+    await page.waitForTimeout(250);
+    await shoot(0.3);
+  }
+  await outcome.waitFor();
+  await page.waitForTimeout(500);
+  await shoot(4);
   await click(context.getByRole("button", { name: "Restart from here" }), 0.4);
   for (let i = 0; i < 40; i++) {
     if (await line("throw new Error").count()) break;

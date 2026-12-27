@@ -118,6 +118,7 @@ La fase 0 è riuscita (4 casi su 5). Si ripete la richiesta di un passo con e se
   Esito della seconda prova (2026-12-27): **soglia raggiunta, 4 casi su 5** (107 richieste, 0,029 $, `prova/risultati-confronto-2.md`). Nei quattro casi l'errore c'è 5 volte su 5 con il colpevole e mai senza; nessun elemento innocuo è risultato una causa. In `stato-rxjs` l'errore è tornato 1 volta su 4: "Not repeated". La correzione nasce da questi stessi casi, quindi il risultato vale meno che su casi nuovi.
 - [ ] **4.6 Sessione registrata** con la prova dentro (**a pagamento**), README e versione 0.2.0.
   Verifica: si segue senza chiave e senza rete, e la release è pronta in bozza.
+  Prova registrata (2026-12-27): `npm run record:test -- --pay`, una volta sola. Errore 4 volte su 5 con `orders-old.service.ts` e 0 su 5 senza: "Probable cause" (10 richieste, 0,0033 $, `recordings/invoices-test.json`).
 
 **Fermati qui.** Fine della fase 4.
 

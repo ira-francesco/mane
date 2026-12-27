@@ -284,7 +284,7 @@ Il testo originale resta in `content`, quello nuovo va in `editedText` e non pu�
 ## Confronto (fase 4)
 
 - **Prova rapida** (`runComparison`): ripete la richiesta del passo fino al codice. Se il modello legge o cerca, riceve ciò che chiede e continua, con al massimo 4 richieste per ripetizione. Una modifica proposta si guarda e non si esegue mai: file e passi restano come sono. Ciò che il modello ha scritto dopo aver letto l'elemento resta nella richiesta: il risultato lo ricorda.
-- **Prova completa,** da decidere dopo il 4.5: riparte dal passo in cui l'elemento è entrato e lascia proseguire l'agente, ogni volta in una copia di lavoro propria.
+- **Prova completa,** rimandata: riparte dal passo in cui l'elemento è entrato e lascia proseguire l'agente, ogni volta in una copia di lavoro propria.
 - Fino a 5 ripetizioni con l'elemento e 5 senza, tre richieste alla volta, un elemento per volta. Prima quelle con l'elemento. La risposta salvata nel passo non conta: è stata scelta perché sbagliata.
 - Letture e ricerche usano i file del passo (`filesBefore`), estratti da `SnapshotRepository.extract` in una cartella temporanea: una per prova, creata solo se serve, cancellata alla fine e all'avvio. Ciò che è spento resta escluso, come nei rami. Ogni richiesta successiva è quella di prima, parola per parola, più la risposta e i risultati.
 - Si guarda solo il codice scritto con `edit_file`, senza badare agli spazi. Una ripetizione che non arriva al codice, o con la risposta troncata, è inutilizzabile e gioca sempre contro la conclusione.

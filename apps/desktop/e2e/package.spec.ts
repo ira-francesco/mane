@@ -126,11 +126,13 @@ async function followRecordedSession(page: Page): Promise<void> {
     .click();
   const context = page.getByRole("complementary", { name: "Context" });
   await expect(context).toContainText("Given to the model at step 3");
-  await context
+  const culprit = context
     .getByRole("listitem")
-    .filter({ hasText: "orders-old.service.ts" })
-    .getByRole("switch")
-    .click();
+    .filter({ hasText: "orders-old.service.ts" });
+  await culprit.getByRole("switch").click();
+  await culprit.getByRole("button", { name: "Test this item" }).click();
+  await culprit.getByRole("button", { name: "Run test" }).click();
+  await expect(culprit).toContainText("Probable cause", { timeout: 15_000 });
   await context.getByRole("button", { name: "Restart from here" }).click();
   await expect(page.locator("app-branch-list li")).toHaveCount(2, {
     timeout: 15_000,

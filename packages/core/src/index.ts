@@ -65,7 +65,7 @@ export {
   type RequestPath,
 } from "./model/build-request.js";
 export { MAX_TOKENS, MODEL } from "./model/config.js";
-export { FakeModelClient } from "./model/fake-model-client.js";
+export { FakeModelClient, messagesKey } from "./model/fake-model-client.js";
 export {
   contentBlockSchema,
   parseModelResponse,
@@ -74,7 +74,6 @@ export {
   type ModelClient,
   type ModelResponse,
 } from "./model/model-client.js";
-export { messagesKey } from "./record-test.js";
 export {
   createAgentSession,
   MAX_STEPS,
