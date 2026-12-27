@@ -43,23 +43,27 @@ import {
 import { contentSecurityPolicy } from "./csp.js";
 import { commandRegistry } from "./ipc.js";
 
-const UI_ROOT = join(import.meta.dirname, "../../ui/dist/ui/browser");
+/** The package holds the interface beside `dist`: see electron-builder.yml. */
+const UI_ROOT = join(
+  import.meta.dirname,
+  app.isPackaged ? "../ui" : "../../ui/dist/ui/browser",
+);
 const PRELOAD = join(import.meta.dirname, "preload.cjs");
 const AGENT = join(import.meta.dirname, "agent-process.js");
 
 /**
- * Only when running from the source code: an installed app has the icon in its
- * package. macOS has no icon in the window.
+ * Once installed, Windows takes the icon from the program and Linux needs it
+ * here too. macOS has no icon in the window.
  */
-const WINDOW_ICON = app.isPackaged
-  ? {}
-  : {
-      icon: join(
-        import.meta.dirname,
-        "../../../brand",
-        process.platform === "win32" ? "icon.ico" : "png/512x512.png",
-      ),
-    };
+function windowIcon(): { icon?: string } {
+  if (app.isPackaged) {
+    return process.platform === "linux"
+      ? { icon: join(import.meta.dirname, "../512x512.png") }
+      : {};
+  }
+  const file = process.platform === "win32" ? "icon.ico" : "png/512x512.png";
+  return { icon: join(import.meta.dirname, "../../../brand", file) };
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -186,7 +190,7 @@ function openExternal(url: string): void {
 async function createWindow(controller: AppController): Promise<void> {
   window = new BrowserWindow({
     title: APP_NAME,
-    ...WINDOW_ICON,
+    ...windowIcon(),
     width: 1200,
     height: 800,
     webPreferences: {
