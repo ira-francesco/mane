@@ -39,6 +39,7 @@ Ogni comando nasce nel compito che lo rende possibile.
 - `npm run smoke`: una prova con l'API vera. **A pagamento**
 - `npm run record`: esegue l'esempio guida con l'API vera e salva le risposte. **A pagamento**
 - `npm run proof`: mostra piano e costo stimato della prova sui 5 casi della fase 0, senza inviare nulla. Con `-- --pay` la esegue con l'API vera. **A pagamento**
+- `npm run record:test`: mostra piano e costo stimato della prova della causa sull'esempio guida, senza inviare nulla. Con `-- --pay` la registra con l'API vera. **A pagamento**
 - `npm run record:session`: ripete le risposte salvate nell'app e rigenera la sessione registrata. Gratis
 - `npm run record:media`: rigenera la GIF e le schermate del README dalla sessione registrata. Gratis, richiede `ffmpeg`
 - `npm run dev`: apre l'app in sviluppo, con ricarica automatica
@@ -77,5 +78,5 @@ Ognuno ha un test. Se una modifica ne rompe uno, è sbagliata la modifica.
 - Il ragionamento va tenuto spento: nei modelli recenti i blocchi di ragionamento sono legati ai messaggi precedenti, e modificare la cronologia può dare errore 400.
 - Il tuo addestramento può essere più vecchio di questi modelli, di Angular 22 e di Electron 45. Prima di scrivere codice che li usa, controlla la documentazione: `platform.claude.com/docs`, `angular.dev` ed `electronjs.org/docs`.
 - I test automatici usano sempre il modello finto, mai la rete.
-- **Non lanciare `npm run smoke`, `npm run record`, `npm run proof -- --pay` né `prova/prova-contesto.ts` senza il mio ok:** costano denaro.
+- **Non lanciare `npm run smoke`, `npm run record`, `npm run proof -- --pay`, `npm run record:test -- --pay` né `prova/prova-contesto.ts` senza il mio ok:** costano denaro.
 - Non leggere e non stampare il contenuto di `.env`.

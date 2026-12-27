@@ -74,6 +74,7 @@ export {
   type ModelClient,
   type ModelResponse,
 } from "./model/model-client.js";
+export { messagesKey } from "./record-test.js";
 export {
   createAgentSession,
   MAX_STEPS,

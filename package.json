@@ -20,6 +20,7 @@
     "smoke": "tsc -b && node --env-file-if-exists=.env packages/core/dist/smoke-main.js",
     "proof": "tsc -b && node --env-file-if-exists=.env packages/core/dist/proof-main.js",
     "record": "tsc -b && node --env-file-if-exists=.env packages/core/dist/record-main.js",
+    "record:test": "tsc -b && node --env-file-if-exists=.env packages/core/dist/record-test-main.js",
     "record:session": "npm run build && node scripts/record-session.mjs",
     "record:media": "npm run build && node scripts/record-gif.mjs && node scripts/record-images.mjs",
     "check": "npm run format:check && npm run typecheck && npm run lint && npm test",

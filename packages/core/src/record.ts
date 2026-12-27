@@ -80,6 +80,24 @@ export interface RecordResult {
   services: (string | null)[];
 }
 
+/** Lays out a project in `base`, an empty folder, and opens a session on it. */
+export async function openExample(base: string, files: Record<string, string>) {
+  const project = join(base, "shop");
+  for (const [path, content] of Object.entries(files)) {
+    await mkdir(dirname(join(project, path)), { recursive: true });
+    await writeFile(join(project, path), content);
+  }
+  const workTree = join(base, "copy");
+  await createWorkingCopy(project, workTree);
+  const snapshots = await SnapshotRepository.open({
+    dataDir: join(base, "data"),
+    workTree,
+  });
+  const log = StepLog.open(join(base, "steps.db"));
+  const { id: sessionId } = createAgentSession(log, project);
+  return { workTree, snapshots, log, sessionId };
+}
+
 /**
  * Records one attempt in `base`, an empty folder. The answers are given as they
  * arrived, whatever the outcome.
@@ -99,20 +117,11 @@ export async function recordExample(
     },
   };
 
-  const project = join(base, "shop");
-  for (const [path, content] of Object.entries(PROJECT)) {
-    await mkdir(dirname(join(project, path)), { recursive: true });
-    await writeFile(join(project, path), content);
-  }
-  const workTree = join(base, "copy");
-  await createWorkingCopy(project, workTree);
-  const snapshots = await SnapshotRepository.open({
-    dataDir: join(base, "data"),
-    workTree,
-  });
-  const log = StepLog.open(join(base, "steps.db"));
+  const { workTree, snapshots, log, sessionId } = await openExample(
+    base,
+    PROJECT,
+  );
   try {
-    const { id: sessionId } = createAgentSession(log, project);
     const options = {
       sessionId,
       log,
